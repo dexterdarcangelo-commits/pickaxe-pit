@@ -68,7 +68,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v29</div>
+  <div id="ver">v30</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
@@ -1427,7 +1427,7 @@ function updateHud() {
   const list = document.getElementById('storeList'); list.innerHTML = '';
   { // dynamite sticks: carry up to three
     const n = save.dynamite || 0, d = document.createElement('div'); d.className = 'item';
-    d.innerHTML = `<b>Dynamite <span style="opacity:.7">${n}/${DYN_MAX}</span></b><p>Chisel a narrow hole, push a stick in, rub a match on the rock to light it and touch it to the fuse. Breaks anything but bedrock.</p>`;
+    d.innerHTML = `<b>Dynamite <span style="opacity:.7">${n}/${DYN_MAX}</span></b><p>Push a stick into the rock (or into a hole), rub a match on the rock to light it and touch it to the fuse. Breaks anything but bedrock.</p>`;
     const b = document.createElement('button'); b.type = 'button';
     b.textContent = n >= DYN_MAX ? 'Full' : `Buy \u00b7 ${DYN_PRICE} coins`; b.disabled = n >= DYN_MAX || save.coins < DYN_PRICE;
     b.addEventListener('click', () => { if ((save.dynamite || 0) >= DYN_MAX || save.coins < DYN_PRICE) return; save.coins -= DYN_PRICE; save.dynamite = (save.dynamite || 0) + 1; persist(); buzz(30); sfx('buy', 1, 0.2); updateHud(); });
@@ -1855,17 +1855,17 @@ function stickSeat(x, y, a) {
   const nx = -Math.sin(a), ny = Math.cos(a); let n = 0, tip = 0;
   for (let k = 1; k <= 8; k++) {
     const t = STICK_L * k / 8, px = x + Math.cos(a) * t, py = y + Math.sin(a) * t;
-    let l = false, r = false; for (let d = 3; d <= 12; d += 3) { if (solidPx(px + nx * d, py + ny * d)) l = true; if (solidPx(px - nx * d, py - ny * d)) r = true; }
+    let l = false, r = false; for (let d = 3; d <= 20; d += 3) { if (solidPx(px + nx * d, py + ny * d)) l = true; if (solidPx(px - nx * d, py - ny * d)) r = true; }
     if (l && r) { n++; if (k >= 6) tip++; }
   }
-  return n >= 6 && tip >= 2;
+  return n >= 4 && tip >= 2;
 }
 function startItem(mode) {
   if (mode === 'stick') {
     const g = wpt(0, 0); let sx = g.x;
     for (let d = 0; d < 400 && !segClear(sx, g.y, 0, STICK_L); d += 8) sx = g.x - d; // start in open air
     dyn.stick = { x: sx, y: g.y, a: 0, planted: false, fuse: -1 };
-    popups.push({ x: g.x, y: g.y - 24, text: 'Push it into a chiselled hole', t: 0 });
+    popups.push({ x: g.x, y: g.y - 24, text: 'Push it into the rock', t: 0 });
   } else {
     const s = dyn.stick, bx = s.x - Math.cos(s.a) * (FUSE_L + 30), by = s.y - Math.sin(s.a) * (FUSE_L + 30);
     const p = solidPx(bx, by) ? wpt(0, 0) : { x: bx, y: by };
@@ -1905,12 +1905,24 @@ function stepItems() {
   const s = dyn.stick, m = dyn.match;
   if (dyn.mode === 'stick' && s && !s.planted) {
     moveItem(s, STICK_L, true);
-    if (stickSeat(s.x, s.y, s.a)) {
+    // pressing the tip into any rock wedges it in: it bores its own snug hole
+    const ux = Math.cos(s.a), uy = Math.sin(s.a), tx = s.x + ux * STICK_L, ty = s.y + uy * STICK_L;
+    const pushing = pick.held && fingerCur && solidPx(tx + ux * 8, ty + uy * 8) && (fingerCur.x - tx) * ux + (fingerCur.y - ty) * uy > 2;
+    s.press = pushing ? (s.press || 0) + DT : Math.max(0, (s.press || 0) - DT * 2);
+    if (pushing && Math.random() < 0.15) spawnDust(tx, ty, -ux * 60, -uy * 60, 1, 'rgb(170,155,140)');
+    if (s.press > 0.2 && !stickSeat(s.x, s.y, s.a)) {
+      let go = 0;
+      for (let t = 0; t <= STICK_L * 0.6; t += 2) { const qx = tx + ux * t, qy = ty + uy * t, gx = Math.floor(qx / CS), gy = Math.floor(qy / CS); if (gx < 0 || gy < 0 || gx >= cols || gy >= rows || grid[gy * cols + gx] === 9) break; go = t; }
+      for (let t = 0; t <= go + 3; t += 2) { const gx = Math.floor((tx + ux * t) / CS), gy = Math.floor((ty + uy * t) / CS); const i = gy * cols + gx; if (grid[i] && grid[i] !== 9) { grid[i] = 0; broken++; markDirty(gx, gy); } }
+      s.x += ux * go; s.y += uy * go;
+      spawnDust(tx, ty, -ux * 120, -uy * 120, 8, 'rgb(170,155,140)'); shake = Math.min(6, shake + 2);
+    }
+    if (stickSeat(s.x, s.y, s.a) || s.press > 0.2) {
       // the fuse trails back out of the hole so the match can reach it
       s.fuseL = FUSE_L;
       for (let t = 0; t < 90; t += 2) {
         const px = s.x - Math.cos(s.a) * t, py = s.y - Math.sin(s.a) * t, nx = -Math.sin(s.a), ny = Math.cos(s.a);
-        let l = false, r = false; for (let d = 3; d <= 12; d += 3) { if (solidPx(px + nx * d, py + ny * d)) l = true; if (solidPx(px - nx * d, py - ny * d)) r = true; }
+        let l = false, r = false; for (let d = 3; d <= 20; d += 3) { if (solidPx(px + nx * d, py + ny * d)) l = true; if (solidPx(px - nx * d, py - ny * d)) r = true; }
         if (!(l && r)) { s.fuseL = Math.max(FUSE_L, t + 10); break; }
       }
       s.planted = true; save.dynamite = Math.max(0, (save.dynamite || 0) - 1); persist();
@@ -1925,11 +1937,11 @@ function stepItems() {
     const hx = m.x + Math.cos(m.a) * MATCH_L, hy = m.y + Math.sin(m.a) * MATCH_L;
     // striking: rub the head fast along rock
     if (!m.lit) {
-      let near = false; for (let k = 0; k < 8 && !near; k++) near = solidPx(hx + Math.cos(k * Math.PI / 4) * 5, hy + Math.sin(k * Math.PI / 4) * 5);
-      if (near && sp > 180) {
+      let near = false; for (let k = 0; k < 8 && !near; k++) near = solidPx(hx + Math.cos(k * Math.PI / 4) * 7, hy + Math.sin(k * Math.PI / 4) * 7);
+      if (near && sp > 140) {
         m.rub += Math.hypot(m.x - ox, m.y - oy); sfx('scratch', 1, 0.06);
         if (Math.random() < 0.3) spawnSparks(hx, hy, 0, -100, 1, true);
-        if (m.rub > 45) { m.lit = 14; sfx('ignite', 1, 0.3); spawnSparks(hx, hy, 0, -150, 10, true); buzz(15); popups.push({ x: hx, y: hy - 20, text: 'Touch it to the fuse', t: 0 }); }
+        if (m.rub > 35) { m.lit = 14; sfx('ignite', 1, 0.3); spawnSparks(hx, hy, 0, -150, 10, true); buzz(15); popups.push({ x: hx, y: hy - 20, text: 'Touch it to the fuse', t: 0 }); }
       } else m.rub = Math.max(0, m.rub - DT * 15);
     } else {
       m.lit -= DT;
@@ -2004,7 +2016,7 @@ function drawMatch(m) {
     ctx.fillStyle = `rgba(255,170,60,${0.9 * fade})`; ctx.beginPath(); ctx.ellipse(hx, hy - 4 * fl, 3 * fade + 1, 6 * fl * fade + 1, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = `rgba(255,245,200,${fade})`; ctx.beginPath(); ctx.ellipse(hx, hy - 2.5 * fl, 1.5, 3 * fl * fade + 0.5, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-  } else if (m.rub > 0) { ctx.fillStyle = `rgba(255,200,120,${Math.min(0.8, m.rub / 45)})`; ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2); ctx.fill(); }
+  } else if (m.rub > 0) { ctx.fillStyle = `rgba(255,200,120,${Math.min(0.8, m.rub / 35)})`; ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2); ctx.fill(); }
 }
 function drawItems() {
   if (dyn.stick) drawStick(dyn.stick);
