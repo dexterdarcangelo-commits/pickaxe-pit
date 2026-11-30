@@ -68,7 +68,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v31</div>
+  <div id="ver">v32</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
@@ -186,7 +186,7 @@ function setDepth(d, slide, carryBag) {
     if (dyn.stick && dyn.stick.planted && dyn.stick.fuse < 0) save.dynamite = Math.min(DYN_MAX, (save.dynamite || 0) + 1);
     dyn.stick = null; dyn.match = null; dyn.mode = null; if (typeof updateHud === 'function' && W) setTimeout(updateHud, 0);
   }
-  depth = d; genGrid(d);
+  depth = d; genGrid(d); save.depth = d; persist();
   wctx.clearRect(0, 0, cols * CS, rows * CS);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) drawCell(x, y);
   dirty.clear();
@@ -218,7 +218,7 @@ function genWorld() {
   grid = new Uint8Array(cols * rows);
   hp = new Float32Array(cols * rows);
   maxhp = new Float32Array(cols * rows);
-  depth = 1; depthSlide = null;
+  depth = Math.max(1, save.depth || 1); depthSlide = null; // your depth is kept, between trips and between sessions
   const floorTop = genGrid(depth);
   wallCv = document.createElement('canvas');
   wallCv.width = Math.ceil(cols * CS * DPR); wallCv.height = Math.ceil(rows * CS * DPR);
@@ -231,6 +231,7 @@ function genWorld() {
   layoutShop(floorTop);
   camX = camTarget = 0;
   makeBag(floorTop * CS);
+  updateHud();
 }
 
 // ---------- the shop: a room to the left of the mine (x < 0), one screen wide ----------
@@ -368,6 +369,7 @@ const TOOLS = {
   fist:   { name: 'Fists',   price: 0 },
   chisel: { name: 'Chisel',  price: 15 },
   shovel: { name: 'Shovel',  price: 30 },
+  sieve:  { name: 'Sieve',   price: 60 },
   pick:   { name: 'Pickaxe', price: 80 }
 };
 const save = { coins: 0, owned: ['fist'], tool: 'fist' };
@@ -395,7 +397,7 @@ function setupTool() {
     pick.samples = [{ a: -6, b: 0 }, { a: L * 0.3, b: 0 }, { a: L * 0.65, b: 0 }];
     pick.spike = [pick.tipLoc];
     pick.aim = 0; pick.aimT = 0;
-  } else if (t === 'shovel') {
+  } else if (t === 'shovel' || t === 'sieve') { // the sieve is a shovel with a mesh blade
     const L = clamp(H * 0.3, 80, 125), bl = L * 0.26; Object.assign(pick, { Ls: L, bl, Lh: L });
     pick.blade0 = L * 0.62; pick.blade1 = L * 0.62 + bl;
     Object.assign(pick, inertiaOf([{ m: 1, a: L * 0.25, b: 0, k: L * L / 12 }, { m: 1.6, a: pick.blade0 + bl / 2, b: 0, k: bl * bl / 12 }]));
@@ -404,10 +406,11 @@ function setupTool() {
   } else return false;
   return true;
 }
+function isScoop() { return pick.tool === 'shovel' || pick.tool === 'sieve'; }
 function resetPick() {
   pick.trail = []; pick.heat = pick.heat || 0;
   if (setupTool()) {
-    pick.th = save.tool === 'chisel' ? 0 : save.tool === 'shovel' ? -0.3 : 0; pick.w = 0; pick.vx = pick.vy = 0;
+    pick.th = save.tool === 'chisel' ? 0 : (save.tool === 'shovel' || save.tool === 'sieve') ? -0.3 : 0; pick.w = 0; pick.vx = pick.vy = 0;
     const r = rel(0, 0); pick.cx = W * 0.32 - r.x; pick.cy = H * 0.62 - r.y;
     pick.held = false; pick.stuck = null; pick.spikePrev = [];
     for (const r2 of rocks) delete r2.sh;
@@ -647,6 +650,7 @@ const SFX = {
   buy() { [0, 2, 4, 5].forEach((n, i) => voice({ w: 'triangle', f: NOTES[n] * 2, d: 0.4, v: 0.08, dl: i * 0.07 })); },
   click() { voice({ w: 'sine', f: 900, d: 0.035, v: 0.06 }); },
   depth() { voice({ w: 'noise', fl: 'bandpass', ff: 200, ff2: 2400, q: 1.4, d: 0.75, v: 0.24, a: 0.25 }); voice({ w: 'sine', f: 55, d: 0.9, v: 0.25, a: 0.1 }); ping(784, 0.06, 0.5, 0.45); ping(1174.7, 0.06, 0.6, 0.55); },
+  sift() { for (let i = 0; i < 4; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(1800, 4200), q: 4, d: 0.02, v: rnd(0.04, 0.08), dl: i * 0.018 }); voice({ w: 'triangle', f: rnd(2400, 2900), d: 0.05, v: 0.025 }); },
   plant() { voice({ w: 'sine', f: 160, f2: 80, d: 0.12, v: 0.25 }); voice({ w: 'noise', fl: 'bandpass', ff: 900, ff2: 400, q: 1.5, d: 0.18, v: 0.18 }); },
   scratch() { voice({ w: 'noise', fl: 'bandpass', ff: rnd(2500, 4500), q: 2, d: 0.05, v: 0.12 }); },
   ignite() { voice({ w: 'noise', fl: 'highpass', ff: 1200, ff2: 4000, d: 0.35, v: 0.2, a: 0.02 }); voice({ w: 'noise', fl: 'lowpass', ff: 700, d: 0.3, v: 0.12, a: 0.05 }); for (let i = 0; i < 5; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(2000, 6000), q: 5, d: 0.015, v: 0.08, dl: rnd(0, 0.25) }); },
@@ -1370,7 +1374,7 @@ function release(e) {
 cvs.addEventListener('pointerup', release);
 cvs.addEventListener('pointercancel', release);
 cvs.addEventListener('contextmenu', e => e.preventDefault());
-document.getElementById('reset').addEventListener('click', () => { if (W) setDepth(1, false); sfx('click', 1, 0.05); });
+document.getElementById('reset').addEventListener('click', () => { if (W) setDepth(depth, false); sfx('click', 1, 0.05); });
 { // sound on/off, remembered
   const el = document.getElementById('snd');
   const show = () => { el.innerHTML = sfxOn ? '&#9834; On' : '&#9834; Off'; el.style.opacity = sfxOn ? '1' : '.6'; };
@@ -1398,6 +1402,7 @@ const navEl = document.getElementById('nav');
 const TOOL_INFO = {
   chisel: 'Aims itself at the wall. Ram it in: the harder you ram, the more breaks. Stone and gold.',
   shovel: 'Scoops up loose rocks on its blade. Hold the blade over the pouch opening and they slide in.',
+  sieve: 'A shovel with a wire mesh. Plain rock falls straight through; only gold and gems stay on it. Tip them into the pouch.',
   pick: 'Swing it. Rock it back and forth until it glows, then strike. Breaks everything but bedrock; the flat side cracks dark rock when glowing.'
 };
 function updateHud() {
@@ -1405,7 +1410,7 @@ function updateHud() {
   document.getElementById('coinN').textContent = save.coins;
   document.getElementById('coinN2').textContent = save.coins;
   const bar = document.getElementById('tools'); bar.innerHTML = '';
-  for (const k of ['fist', 'chisel', 'shovel', 'pick']) if (save.owned.includes(k)) {
+  for (const k of ['fist', 'chisel', 'shovel', 'sieve', 'pick']) if (save.owned.includes(k)) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = TOOLS[k].name; b.setAttribute('aria-pressed', save.tool === k ? 'true' : 'false');
     b.addEventListener('click', () => { if (dyn.mode) endItem(); if (save.tool === k) return; save.tool = k; persist(); resetPick(); updateHud(); });
     bar.appendChild(b);
@@ -1433,7 +1438,7 @@ function updateHud() {
     b.addEventListener('click', () => { if ((save.dynamite || 0) >= DYN_MAX || save.coins < DYN_PRICE) return; save.coins -= DYN_PRICE; save.dynamite = (save.dynamite || 0) + 1; persist(); buzz(30); sfx('buy', 1, 0.2); updateHud(); });
     d.appendChild(b); list.appendChild(d);
   }
-  for (const k of ['chisel', 'shovel', 'pick']) {
+  for (const k of ['chisel', 'shovel', 'sieve', 'pick']) {
     const d = document.createElement('div'); d.className = 'item';
     const own = save.owned.includes(k);
     d.innerHTML = `<b>${TOOLS[k].name}</b><p>${TOOL_INFO[k]}</p>`;
@@ -1503,14 +1508,14 @@ function stepPick() {
     const e = wrapA(pick.aim - pick.th); pick.w += (e * 1500 - pick.w * 70) * DT; // a firm wrist: pulling back doesn't swing it round
   }
   // the shovel: your wrist keeps the blade roughly level, so it scoops along the ground; a quick flick tips it
-  if (pick.tool === 'shovel' && pick.held) {
+  if (isScoop() && pick.held) {
     const right = Math.cos(pick.th) >= 0; let target = right ? 0 : Math.PI;
     // with room on the blade and loose rocks on the ground ahead, the blade dips toward them to scoop
     let load = 0; for (const r of rocks) if (r.sh) load++;
     if (load < 18) {
       const g = wpt(0, 0), dir = right ? 1 : -1; let best = null, bd = 1e9;
       for (const r of rocks) {
-        if (r.inside || r.held || r.sh || r.feed > 0) continue;
+        if (r.inside || r.held || r.sh || r.feed > 0 || (pick.tool === 'sieve' && !(r.ore || r.gem))) continue;
         const dx = (r.x - g.x) * dir, dy = r.y - g.y;
         if (dx < pick.blade0 * 0.6 || dx > pick.blade1 + 40 || dy < -6 || dy > pick.blade1) continue;
         const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = Math.atan2(dy, dx); }
@@ -1657,7 +1662,7 @@ function chiselHit(x, y, vx, vy, along, mat) {
 }
 // the shovel's blade carries loose rocks that land on it, and lets them slide off when it's tipped
 function shovelRocks() {
-  if (pick.tool !== 'shovel') return;
+  if (!isScoop()) return;
   const ux = Math.cos(pick.th), uy = Math.sin(pick.th), nx = -uy, ny = ux; // +b side normal
   let n = 0; for (const r of rocks) if (r.sh) n++;
   for (const r of rocks) {
@@ -1671,7 +1676,7 @@ function shovelRocks() {
       r.x = p.x; r.y = p.y; r.px = p.x - v.x * DT; r.py = p.y - v.y * DT;
       continue;
     }
-    if (r.inside || r.held || r.feed > 0 || n >= 18) continue;
+    if (r.inside || r.held || r.feed > 0 || n >= 18 || (pick.tool === 'sieve' && !(r.ore || r.gem))) continue;
     const dx = r.x - pick.cx, dy = r.y - pick.cy;
     const g = rel(0, 0); const la = (dx - g.x) * ux + (dy - g.y) * uy, lb = (dx - g.x) * nx + (dy - g.y) * ny;
     if (la < pick.Ls * 0.1 || la > pick.blade1 + r.r + 8 || Math.abs(lb) > r.r + 10) continue; // anything resting on the upper side rides along
@@ -1685,7 +1690,7 @@ function pickCapsules() {
   const L = (a, b) => wpt(a, b);
   if (pick.tool === 'fist') { const c = L(0, 0); return [[c, c, pick.rf]]; }
   if (pick.tool === 'chisel') return [[L(-6, 0), L(pick.Lc, 0), 3]];
-  if (pick.tool === 'shovel') return [[L(-pick.Ls * 0.2, 0), L(pick.blade0, 0), 3], [L(pick.blade0, 0), L(pick.blade1, 0), 2.5]];
+  if (isScoop()) return [[L(-pick.Ls * 0.2, 0), L(pick.blade0, 0), 3], [L(pick.blade0, 0), L(pick.blade1, 0), 2.5]];
   const { Lg, Lb, hf, thk } = pick;
   return [
     [L(-Lb, 0), L(Lg, 0), 3.5],
@@ -1776,7 +1781,10 @@ function stepRocks() {
     if (r.inside) { const cx = r.x - bx0, cy = r.y - by0, c = Math.hypot(cx, cy), BC = 0.5;
       if (c > BC) { r.px += cx - cx * BC / c; r.py += cy - cy * BC / c; } }
     collideRockGrid(r);
-    if (!r.inside && !r.sh && !(r.feed > 0 && pick.tool === 'shovel')) rockVsPick(r, caps); // rocks tipped off the shovel into the pouch pass the blade
+    // plain rock rattles straight through the sieve's mesh; only gold and gems stay on it
+    const sifted = pick.tool === 'sieve' && !(r.ore || r.gem);
+    if (sifted && !r.inside && !r.held && Math.hypot(r.x - pick.cx, r.y - pick.cy) < pick.Ls && Math.hypot(pick.vx, pick.vy) > 150) sfx('sift', 1, 0.07);
+    if (!r.inside && !r.sh && !sifted && !(r.feed > 0 && isScoop())) rockVsPick(r, caps); // rocks tipped off the shovel into the pouch pass the blade
     if (!r.held && (r.floor || r.touch)) {
       let vx = r.x - r.px, vy = r.y - r.py;
       const f = r.floor ? 0.6 : (r.inside ? 0.975 : 0.85); // rocks in the pouch slide over each other, so a full pouch slumps
@@ -2072,7 +2080,7 @@ function drawTool() {
     ctx.strokeStyle = '#5c4630'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(back[0], back[1]); ctx.lineTo(mid[0] - ux * L * 0.15, mid[1] - uy * L * 0.15); ctx.stroke();
     ctx.strokeStyle = '#7d6142'; ctx.lineWidth = 6; ctx.stroke();
     const e = P(-7, 0); ctx.fillStyle = '#6b737a'; ctx.beginPath(); ctx.arc(e[0], e[1], 5, 0, Math.PI * 2); ctx.fill();
-  } else if (pick.tool === 'shovel') {
+  } else if (isScoop()) {
     const L = pick.Ls, top = P(-L * 0.22, 0), b0 = P(pick.blade0, 0);
     ctx.strokeStyle = '#2a190f'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.lineTo(b0[0], b0[1]); ctx.stroke();
     ctx.strokeStyle = '#9a6a3c'; ctx.lineWidth = 4.5; ctx.stroke();
@@ -2082,7 +2090,14 @@ function drawTool() {
     ctx.beginPath(); let q = P(pick.blade0 - 4, -5); ctx.moveTo(q[0], q[1]);
     q = P(pick.blade1, -7); ctx.lineTo(q[0], q[1]); q = P(pick.blade1 + 4, 0); ctx.lineTo(q[0], q[1]); q = P(pick.blade1, 7); ctx.lineTo(q[0], q[1]); q = P(pick.blade0 - 4, 5); ctx.lineTo(q[0], q[1]); ctx.closePath();
     const gr = ctx.createLinearGradient(b0[0] + nx * 6, b0[1] + ny * 6, b0[0] - nx * 6, b0[1] - ny * 6); gr.addColorStop(0, '#5d666d'); gr.addColorStop(0.5, '#aab3b9'); gr.addColorStop(1, '#5d666d');
-    ctx.fillStyle = gr; ctx.fill(); ctx.strokeStyle = '#1d2024'; ctx.lineWidth = 1.2; ctx.stroke();
+    if (pick.tool === 'sieve') { // a wire mesh in a metal frame
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = 'rgba(20,16,12,.55)'; ctx.fill();
+      ctx.strokeStyle = '#9aa3a9'; ctx.lineWidth = 0.9;
+      for (let a = pick.blade0 - 4; a <= pick.blade1 + 4; a += 4) { const m0 = P(a, -8), m1 = P(a, 8); ctx.beginPath(); ctx.moveTo(m0[0], m0[1]); ctx.lineTo(m1[0], m1[1]); ctx.stroke(); }
+      for (let b = -8; b <= 8; b += 4) { const m0 = P(pick.blade0 - 4, b), m1 = P(pick.blade1 + 4, b); ctx.beginPath(); ctx.moveTo(m0[0], m0[1]); ctx.lineTo(m1[0], m1[1]); ctx.stroke(); }
+      ctx.restore(); ctx.strokeStyle = '#3a4046'; ctx.lineWidth = 2; ctx.stroke();
+    } else { ctx.fillStyle = gr; ctx.fill(); ctx.strokeStyle = '#1d2024'; ctx.lineWidth = 1.2; ctx.stroke(); }
   }
   fingerGuide();
 }
@@ -2642,8 +2657,6 @@ function tick(now) {
   // dug all the way through the boulder at the far right: on to the next depth
   // (the pouch has to make it through: carry or throw it into the hole at the far right edge)
   if (!depthSlide && camTarget === 0 && bag.bbox && bag.bbox.x1 >= W - 5 && bag.cen.x > W * 0.75) setDepth(depth + 1, true, true);
-  // taking the pouch back to the shop resets the run: the mine starts again from depth 1
-  if (camX <= -SW + 2 && bag.cen && bag.cen.x < 0 && (depth > 1 || broken > 0)) setDepth(1, false);
   pick.heat = Math.max(0, pick.heat - dt * 0.05);
   if (pick.tool === 'pick' && pick.heat > 0.9 && Math.random() < (pick.heat - 0.9) * 0.5) { const h = wpt(pick.Lg, 0); spawnSmoke(h.x, h.y - 3, 1); }
   shake *= Math.pow(0.0005, dt);
@@ -2681,6 +2694,7 @@ window.__pit = {
     charge: +pick.charge.toFixed(2), w: +pick.w.toFixed(1), G: { x: g.x, y: g.y }, tip: { x: t.x, y: t.y }, W, H, bag: bag.count, gold: bag.gold, growth: +bag.growth.toFixed(2),
     bagBox: bag.bbox, maxRockV: Math.max(0, ...rocks.map(r => Math.hypot(r.x - r.px, r.y - r.py) / DT)) }; },
   rocks: () => rocks.filter(r => !r.inside).map(r => ({ x: r.x, y: r.y })),
+  carried: () => ({ ore: rocks.filter(r => r.sh && (r.ore || r.gem)).length, plain: rocks.filter(r => r.sh && !(r.ore || r.gem)).length }),
   spawn: (x, y, n) => { for (let k = 0; k < n; k++) spawnRock(x + (Math.random() - 0.5) * 30, y - k * 3, 0, 0, Math.random() < 0.4 ? 3 : 1); },
   heat: () => +pick.heat.toFixed(2),
   fx: () => ({ smoke: smoke.length, sparks: sparks.length }),
