@@ -35,26 +35,49 @@ body{position:relative}
 #tools button[aria-pressed="true"]{border-color:var(--lamp);color:var(--lamp)}
 #tools button.dyn{border-color:rgba(224,74,58,.6);color:#ff9a8a}
 #tools button.dyn[aria-pressed="true"]{background:rgba(184,35,28,.35);color:#ffd2c8}
-#storeBtn{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));border-color:rgba(243,181,74,.45);display:none}
-#tools button:focus-visible,#storeBtn:focus-visible,#store button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
-#store{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,5,3,.6);pointer-events:auto;padding:12px}
-#store[hidden]{display:none}
-#store .card{background:#1d1510;border:2px solid #5a3d22;border-radius:10px;width:min(560px,100%);max-height:100%;overflow:auto;padding:12px 14px;font-family:var(--display)}
-#store .head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-#store .head #storeT{font-weight:700;font-size:16px;flex:1}
-#store .have{display:flex;align-items:center;gap:6px;color:#f3c25a;font-weight:700}
-#storeX{background:none;border:0;color:var(--ink);font-size:16px;width:36px;height:36px;border-radius:8px}
-#storeList{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
-.item{background:rgba(255,255,255,.04);border:1px solid rgba(234,223,206,.12);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
-.item b{font-size:14px}.item p{margin:0;color:var(--muted);font-size:12px;line-height:1.35;flex:1}
-.item button{font:700 13px var(--display);border-radius:6px;padding:8px;border:1px solid var(--lamp);background:rgba(243,181,74,.14);color:var(--lamp);min-height:36px}
-.item button:disabled{opacity:.45;border-color:rgba(234,223,206,.2);color:var(--muted);background:none}
+#storeBtn{pointer-events:auto;position:absolute;right:calc(62px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));border-color:rgba(243,181,74,.45);display:none}
+#tools button:focus-visible,#storeBtn:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+#tree{position:absolute;inset:0;pointer-events:auto;background:#0c0806;font-family:var(--display)}
+#tree[hidden]{display:none}
+#treeCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#treeTop{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:12px;pointer-events:none}
+#treeTop b{font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--lamp)}
+#treeCoins{display:flex;align-items:center;gap:5px;background:var(--panel);padding:6px 12px;border-radius:999px;font-weight:700;font-size:14px;color:#f3c25a}
+#treeCoins .gemi{margin-left:8px}
+#treeX{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));background:var(--panel);border:1px solid rgba(234,223,206,.2);color:var(--ink);font-size:16px;width:40px;height:40px;border-radius:8px}
+#treePanel{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(60px + env(safe-area-inset-top,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(230px,38vw);
+  background:rgba(22,16,12,.88);border:1px solid rgba(243,181,74,.28);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+#treeInfo b{font-size:15px;display:block}
+#treeInfo .lvl{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--lamp);margin-top:2px}
+#treeInfo p{margin:6px 0 0;font-size:12px;line-height:1.4;color:var(--ink)}
+#treeInfo p.dim{color:var(--muted)}
+#treeCost{display:flex;gap:12px;font-weight:700;font-size:14px;color:#f3dcae;align-items:center}
+#treeCost:empty{display:none}
+#treeCost>span{display:flex;align-items:center;gap:5px}
+#treeCost .gemi{margin-left:0}
+#treeCost .short{color:#ff8a7a}
+#treePath{display:flex;flex-direction:column;gap:2px;border-top:1px solid rgba(234,223,206,.1);padding-top:6px}
+#treePath:empty{display:none}
+#treePath button{display:flex;align-items:center;gap:8px;background:none;border:0;border-radius:6px;color:var(--muted);font:500 12px var(--display);padding:5px 6px;text-align:left;min-height:30px}
+#treePath button i{width:9px;height:9px;transform:rotate(45deg);border:1.5px solid rgba(234,223,206,.3);flex:none}
+#treePath button.owned{color:#ffe2a0}#treePath button.owned i{background:#f3b54a;border-color:#ffe2a0}
+#treePath button.next{color:var(--ink)}#treePath button.next i{border-color:var(--lamp)}
+#treePath button.on{background:rgba(243,181,74,.12)}
+#treePanel .row{display:flex;flex-direction:column;gap:6px;margin-top:auto}
+#treeBuy,#treeEquip{font:700 14px var(--display);border-radius:8px;min-height:44px;padding:8px;color:var(--lamp);border:1px solid var(--lamp)}
+#treeBuy{--p:0;background:linear-gradient(90deg,rgba(243,181,74,.6) calc(var(--p)*100%),rgba(243,181,74,.12) calc(var(--p)*100%));touch-action:none;-webkit-user-select:none;user-select:none}
+#treeBuy:disabled,#treeEquip:disabled{opacity:.5;border-color:rgba(234,223,206,.25);color:var(--muted);background:none}
+#treeEquip{background:none}
+#treeBuy[hidden],#treeEquip[hidden]{display:none}
+#tree button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #fs{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));font:600 16px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(234,223,206,.18);border-radius:8px;min-width:40px;min-height:36px}
 #nav{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));
   font:500 13px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.35);
   padding:8px 12px;border-radius:8px;letter-spacing:.04em;text-transform:uppercase}
 #ver{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));top:calc(50px + env(safe-area-inset-top,0px));font:600 11px var(--display);color:rgba(243,181,74,.6);letter-spacing:.06em;pointer-events:none}
 #snd{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(56px + env(safe-area-inset-top,0px));font:500 12px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.25);padding:6px 10px;border-radius:8px;letter-spacing:.04em;text-transform:uppercase}
+.gemi{display:inline-block;width:10px;height:10px;transform:rotate(45deg);margin-left:6px;border-radius:2px}
+.gemi.em{background:linear-gradient(135deg,#b4ffd6,#2fa86e)}.gemi.ru{background:linear-gradient(135deg,#ffc2cf,#c0213f)}
 #rotate{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;
   background:var(--bg);font-family:var(--display);text-align:center;padding:24px;pointer-events:auto}
 #rotate .big{font-size:22px;font-weight:700}
@@ -68,16 +91,16 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v32</div>
+  <div id="ver">v33</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
-  <div id="coins"><span class="coin"></span><span id="coinN">0</span><span id="depthN" class="depth">Depth 1</span></div>
+  <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
-  <button id="storeBtn" type="button">Buy tools</button>
-  <div id="store" role="dialog" aria-modal="true" aria-labelledby="storeT" hidden>
-    <div class="card">
-      <div class="head"><div id="storeT">Tools</div><div class="have"><span class="coin"></span><span id="coinN2">0</span></div><button id="storeX" type="button" aria-label="Close">&#10005;</button></div>
-      <div id="storeList"></div>
-    </div>
+  <button id="storeBtn" type="button">Upgrades</button>
+  <div id="tree" role="dialog" aria-modal="true" aria-label="Upgrades" hidden>
+    <canvas id="treeCv" aria-label="Upgrade tree: drag to look around, tap a node to see it"></canvas>
+    <div id="treeTop"><b>Upgrades</b><div id="treeCoins"></div></div>
+    <button id="treeX" type="button" aria-label="Close">&#10005;</button>
+    <div id="treePanel"><div id="treeInfo"></div><div id="treeCost"></div><div id="treePath"></div><div class="row"><button id="treeBuy" type="button">Hold to unlock</button><button id="treeEquip" type="button">Equip</button></div></div>
   </div>
   <div id="rotate"><div class="big">Turn your phone sideways</div><div class="small">The mine is built for landscape.</div></div>
 </div>
@@ -101,9 +124,11 @@ const MAT = {
   3: { hp: 1.35, c: [104, 92, 80] },         // ore-bearing stone
   5: { hp: 2.2, c: [112, 70, 56] },          // the big boulder at the end of each depth: slow to dig through
   6: { hp: 1.35, c: [62, 168, 118] },        // gem (emerald)
+  7: { hp: 1.6, c: [176, 38, 58] },          // gem (ruby), from depth 4
   9: { hp: Infinity, c: [38, 33, 32] }      // bedrock
 };
 const UNBREAKABLE = m => m === 2 || m === 9;
+const isGem = m => m === 6 || m === 7;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
@@ -150,7 +175,7 @@ function genGrid(d) {
       const ft = x < cols * 0.2 ? floorTop : floorTop + (vnoise(x * 0.08, 11.1) - 0.5) * 4;
       if (!(x >= face || y >= ft || x >= bandX)) continue;
       let m = 1;
-      if (vnoise(x * 0.09 + 40, y * 0.09) > 0.68) m = 2;
+      if (vnoise(x * 0.09 + 40, y * 0.09) > 0.68 - Math.min(0.1, 0.012 * (d - 1))) m = 2; // more dark rock deeper
       if (m === 1 && vnoise(x * 0.2 + 90, y * 0.2 + 90) > oreT) m = 3;
       if (x >= bandX + (vnoise(y * 0.2, 5.5) - 0.5) * 2) m = 5;
       if (y >= rows - 2) m = 9;
@@ -158,22 +183,22 @@ function genGrid(d) {
       grid[y * cols + x] = m;
     }
   }
-  // emeralds: at least one on every second depth, sometimes one on the others, a few more the deeper you go
-  if (d >= 2) {
-    let n = (d % 2 === 0 ? 1 : (Math.random() < 0.5 ? 1 : 0)) + Math.floor((d - 2) / 4);
-    for (let tries = 0; n > 0 && tries < 400; tries++) {
+  // emeralds: at least one on every second depth, sometimes one on the others, a few more the deeper you go.
+  // rubies: from depth 4, at least one cluster every depth
+  const placeGems = (gm, n) => { for (let tries = 0; n > 0 && tries < 400; tries++) {
       const x = Math.floor(face0 + 3 + Math.random() * Math.max(1, bandX - face0 - 6)), y = 3 + Math.floor(Math.random() * (floorTop + 2));
       if (grid[y * cols + x] !== 1 && grid[y * cols + x] !== 3) continue;
-      const spot = { x: (x + 1) * CS, y: (y + 1) * CS, cells: [], seed: Math.random() * 10 };
-      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Math.random() < 0.8 || (dx === 0 && dy === 0)) { const i = (y + dy) * cols + x + dx; if (grid[i] === 1 || grid[i] === 3 || grid[i] === 2 || grid[i] === 6) { grid[i] = 6; spot.cells.push(i); } }
+      const spot = { x: (x + 1) * CS, y: (y + 1) * CS, cells: [], seed: Math.random() * 10, m: gm };
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Math.random() < 0.8 || (dx === 0 && dy === 0)) { const i = (y + dy) * cols + x + dx; if (grid[i] === 1 || grid[i] === 3 || grid[i] === 2) { grid[i] = gm; spot.cells.push(i); } }
       gemSpots.push(spot);
       n--;
-    }
-  }
+    } };
+  if (d >= 2) placeGems(6, (d % 2 === 0 ? 1 : (Math.random() < 0.5 ? 1 : 0)) + Math.floor((d - 2) / 4));
+  if (d >= 4) placeGems(7, 1 + Math.floor((d - 4) / 3));
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const i = y * cols + x, m = grid[i]; if (!m) continue;
-    maxhp[i] = hp[i] = MAT[m].hp * (0.85 + hash(x, y) * 0.3);
-    if ((m === 3 && hash(x + 9, y + 3) > 0.5) || m === 6) goldCells.push({ i, x, y, ph: hash(x + 1, y + 2) * 20, sp: 1.2 + hash(x + 4, y) * 1.6, gem: m === 6 });
+    maxhp[i] = hp[i] = MAT[m].hp * (0.85 + hash(x, y) * 0.3) * (m === 5 ? 1 + 0.3 * (d - 1) : 1); // and the boulder gets tougher every depth
+    if ((m === 3 && hash(x + 9, y + 3) > 0.5) || isGem(m)) goldCells.push({ i, x, y, ph: hash(x + 1, y + 2) * 20, sp: 1.2 + hash(x + 4, y) * 1.6, gem: isGem(m), ruby: m === 7 });
   }
   broken = 0;
   return floorTop;
@@ -183,7 +208,7 @@ function setDepth(d, slide, carryBag) {
   let old = null;
   if (slide) { old = document.createElement('canvas'); old.width = wallCv.width; old.height = wallCv.height; old.getContext('2d').drawImage(wallCv, 0, 0); }
   {
-    if (dyn.stick && dyn.stick.planted && dyn.stick.fuse < 0) save.dynamite = Math.min(DYN_MAX, (save.dynamite || 0) + 1);
+    if (dyn.stick && dyn.stick.planted && dyn.stick.fuse < 0) save.dynamite = Math.min(dynMax(), (save.dynamite || 0) + 1);
     dyn.stick = null; dyn.match = null; dyn.mode = null; if (typeof updateHud === 'function' && W) setTimeout(updateHud, 0);
   }
   depth = d; genGrid(d); save.depth = d; persist();
@@ -275,6 +300,7 @@ function drawCell(x, y) {
   if (m === 2 && hash(x + 5, y + 1) > 0.8) { r += 30; g += 32; b += 44; }
   if (m === 5) { const h = hash(x * 5 + 2, y * 3 + 1); if (h > 0.75) { r += 22; g += 12; b += 6; } else if (h < 0.15) { r -= 18; g -= 14; b -= 10; } }
   if (m === 6) { const h = hash(x + 3, y + 8); r = 52 + h * 40; g = 176 + h * 50; b = 122 + h * 40; }
+  if (m === 7) { const h = hash(x + 3, y + 8); r = 168 + h * 60; g = 28 + h * 30; b = 48 + h * 30; }
   if (!solidCell(x, y - 1)) { r += 26; g += 22; b += 16; }
   if (!solidCell(x - 1, y)) { r += 14; g += 11; b += 7; }
   if (!solidCell(x, y + 1)) { r -= 20; g -= 20; b -= 18; }
@@ -369,13 +395,44 @@ const TOOLS = {
   fist:   { name: 'Fists',   price: 0 },
   chisel: { name: 'Chisel',  price: 15 },
   shovel: { name: 'Shovel',  price: 30 },
-  sieve:  { name: 'Sieve',   price: 60 },
   pick:   { name: 'Pickaxe', price: 80 }
 };
-const save = { coins: 0, owned: ['fist'], tool: 'fist' };
-const DYN_MAX = 3, DYN_PRICE = 20, STICK_L = 30, FUSE_L = 11, MATCH_L = 18, FUSE_TIME = 3;
+// Upgrade ladders: tools and gear get better in levels, each level changing how it plays. Prices climb steeply;
+// deeper rock pays more, so going deeper is how you afford the next level (and the next level is how you go deeper).
+const LADDERS = {
+  chisel: [
+    { name: 'Chisel', price: 15, info: 'Aims itself at the wall. Ram it in: the harder you ram, the more breaks. Stone and gold.' },
+    { name: 'Hard chisel', price: 140, em: 2, info: 'A hardened point: it cuts dark rock too.' }],
+  shovel: [
+    { name: 'Shovel', price: 30, info: 'Scoops up loose rocks on its blade (18). Hold it over the pouch opening and they slide in.' },
+    { name: 'Wide shovel', price: 90, info: 'A wider blade that carries 28 rocks.' },
+    { name: 'Sieve', price: 240, ru: 1, info: 'A wire-mesh blade: plain rock falls straight through, gold and gems stay on it.' }],
+  pick: [
+    { name: 'Pickaxe', price: 80, info: 'Swing it. Spin it a full turn to charge it, then strike. The flat side cracks dark rock when glowing.', mul: 1, spin: 1, col: [[85, 92, 98], [170, 178, 186], [110, 118, 124]] },
+    { name: 'Iron pick', price: 260, em: 2, info: 'Hits 40% harder.', mul: 1.4, spin: 1, col: [[62, 64, 70], [138, 142, 150], [86, 90, 96]] },
+    { name: 'Steel pick', price: 650, ru: 2, info: 'Hits 80% harder and charges in three quarters of a turn.', mul: 1.8, spin: 0.75, col: [[78, 94, 116], [196, 214, 232], [112, 130, 152]] },
+    { name: 'Diamond pick', price: 1500, em: 4, ru: 4, info: 'Hits 2.4 times harder and charges in half a turn.', mul: 2.4, spin: 0.5, col: [[40, 120, 140], [170, 245, 255], [80, 175, 195]] }],
+  pouch: [
+    { name: 'Pouch', price: 0, info: 'Holds 40 rocks.', cap: 40 },
+    { name: 'Big pouch', price: 70, info: 'Holds 50 rocks.', cap: 50 },
+    { name: 'Sack', price: 260, ru: 1, info: 'Holds 60 rocks.', cap: 60 },
+    { name: 'Hauling sack', price: 650, em: 3, ru: 2, info: 'Holds 72 rocks.', cap: 72 }],
+  belt: [
+    { name: 'Dynamite belt', price: 0, info: 'Carries 3 sticks.', slots: 3, R: 88 },
+    { name: 'Bigger belt', price: 160, em: 1, info: 'Carries 4 sticks, and blasts are wider.', slots: 4, R: 100 },
+    { name: 'Bandolier', price: 450, ru: 2, info: 'Carries 5 sticks, and blasts are wider still.', slots: 5, R: 115 }]
+};
+const save = { coins: 0, owned: ['fist'], tool: 'fist', lv: {} };
+const tree = { open: false, cx: 0, cy: 0, vx: 0, vy: 0, zoom: 1, sel: 'root', drag: null, glide: null, hold: null, fx: [], parts: [], pop: {}, shake: 0, nodes: [], cv: null, ctx: null, raf: 0 };
+const DYN_PRICE = 20, STICK_L = 30, FUSE_L = 11, MATCH_L = 18, FUSE_TIME = 3;
 const dyn = { mode: null, stick: null, match: null, blasts: [] }; // mode: null | 'stick' | 'match'
 try { const d = JSON.parse(localStorage.getItem('pickaxe-pit-save') || 'null'); if (d && Array.isArray(d.owned)) Object.assign(save, d); } catch (e) { }
+// levels: 0 = don't have it yet. Older saves: owning a tool means level 1; the old separate sieve becomes the shovel's sieve level.
+save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1 }, save.lv || {});
+if (save.owned.includes('sieve')) { save.lv.shovel = 3; if (!save.owned.includes('shovel')) save.owned.push('shovel'); save.owned = save.owned.filter(k => k !== 'sieve'); if (save.tool === 'sieve') save.tool = 'shovel'; }
+const lvOf = k => LADDERS[k][Math.max(0, (save.lv[k] || 1) - 1)];
+const bagMax = () => lvOf('pouch').cap, dynMax = () => lvOf('belt').slots;
+const toolName = k => LADDERS[k] ? lvOf(k).name : TOOLS[k].name;
 function persist() { try { localStorage.setItem('pickaxe-pit-save', JSON.stringify(save)); } catch (e) { } }
 function inertiaOf(parts) { // parts: [{m, a, b, k}] point masses with a little spread k
   let m = 0, ca = 0, cb = 0; for (const q of parts) { m += q.m; ca += q.m * q.a; cb += q.m * q.b; }
@@ -383,7 +440,7 @@ function inertiaOf(parts) { // parts: [{m, a, b, k}] point masses with a little 
   return { m, com: { a: ca, b: cb }, I: Math.max(I, 1) };
 }
 function setupTool() {
-  const t = pick.tool = save.tool;
+  const t = pick.tool = save.tool === 'shovel' && save.lv.shovel >= 3 ? 'sieve' : save.tool;
   pick.spike = []; pick.flatOK = false; pick.charge = 0; pick.locked = false; pick.assist = 0;
   if (t === 'fist') {
     const rf = clamp(H * 0.036, 10, 16); pick.rf = rf; pick.Lh = 90;
@@ -527,10 +584,10 @@ function spawnRock(x, y, vx, vy, m) {
   }
   const r = CS * (0.55 + Math.random() * 0.45);
   const base = MAT[m].c;
-  const ore = m === 3 && (chiselling || Math.random() < 0.6), gem = m === 6;
+  const ore = m === 3 && (chiselling || Math.random() < 0.6), gem = isGem(m), ruby = m === 7;
   const v = (Math.random() - 0.5) * 20;
-  const col = gem ? `rgb(${70 + v | 0},${200 + v | 0},${140 + v | 0})` : ore ? `rgb(${218 + v | 0},${168 + v | 0},${70})` : `rgb(${base[0] + 14 + v | 0},${base[1] + 12 + v | 0},${base[2] + 10 + v | 0})`;
-  const shade = gem ? '#1d5c3c' : ore ? '#6e4a18' : `rgb(${base[0] * 0.5 | 0},${base[1] * 0.5 | 0},${base[2] * 0.5 | 0})`;
+  const col = ruby ? `rgb(${214 + v | 0},${46 + v | 0},${70 + v | 0})` : gem ? `rgb(${70 + v | 0},${200 + v | 0},${140 + v | 0})` : ore ? `rgb(${218 + v | 0},${168 + v | 0},${70})` : `rgb(${base[0] + 14 + v | 0},${base[1] + 12 + v | 0},${base[2] + 10 + v | 0})`;
+  const shade = ruby ? '#5c1220' : gem ? '#1d5c3c' : ore ? '#6e4a18' : `rgb(${base[0] * 0.5 | 0},${base[1] * 0.5 | 0},${base[2] * 0.5 | 0})`;
   const shape = [];
   const nv = 6 + (Math.random() * 3 | 0);
   for (let k = 0; k < nv; k++) {
@@ -538,7 +595,7 @@ function spawnRock(x, y, vx, vy, m) {
     shape.push(Math.cos(a) * r * (0.8 + Math.random() * 0.3), Math.sin(a) * r * (0.8 + Math.random() * 0.3));
   }
   return rocks[rocks.push({ x, y, px: x - vx * DT, py: y - vy * DT, r, m: r * r * (ore ? 0.03 : 0.02), col, shade, shape, ore,
-    mat: m, gem, ph: Math.random() * 20, inside: false, held: false, feed: 0, ox: 0, oy: 0, ix: 0, iy: 0 }) - 1];
+    mat: m, gem, ruby, ph: Math.random() * 20, inside: false, held: false, feed: 0, ox: 0, oy: 0, ix: 0, iy: 0 }) - 1];
 }
 function spawnDust(x, y, vx, vy, n, col) {
   for (let k = 0; k < n; k++) {
@@ -649,6 +706,17 @@ const SFX = {
   },
   buy() { [0, 2, 4, 5].forEach((n, i) => voice({ w: 'triangle', f: NOTES[n] * 2, d: 0.4, v: 0.08, dl: i * 0.07 })); },
   click() { voice({ w: 'sine', f: 900, d: 0.035, v: 0.06 }); },
+  tick(p) { // a wooden tick that climbs as the hold fills
+    voice({ w: 'triangle', f: 700 + p * 1100, d: 0.035, v: 0.06 + p * 0.03 });
+    voice({ w: 'noise', fl: 'bandpass', ff: 2500 + p * 2500, q: 5, d: 0.012, v: 0.05 });
+  },
+  unlockRun() { voice({ w: 'sine', f: 220, f2: 1500, d: 0.42, v: 0.1, a: 0.03 }); voice({ w: 'noise', fl: 'bandpass', ff: 800, ff2: 6000, q: 2, d: 0.42, v: 0.08, a: 0.05 }); },
+  unlock() { // the node bursts open: a thump, a bright chord and a sparkle tail
+    voice({ w: 'sine', f: 110, f2: 45, d: 0.35, v: 0.4 });
+    voice({ w: 'noise', fl: 'lowpass', ff: 1800, ff2: 200, d: 0.3, v: 0.25 });
+    [0, 2, 4, 7].forEach((n, i) => { voice({ w: 'triangle', f: NOTES[n], d: 1, v: 0.08, dl: i * 0.03 }); voice({ w: 'sine', f: NOTES[n] * 2, d: 0.7, v: 0.04, dl: i * 0.03 }); });
+    for (let i = 0; i < 7; i++) ping(NOTES[5 + (i % 6)] * 1.5, 0.035, 0.3, 0.12 + i * 0.05);
+  },
   depth() { voice({ w: 'noise', fl: 'bandpass', ff: 200, ff2: 2400, q: 1.4, d: 0.75, v: 0.24, a: 0.25 }); voice({ w: 'sine', f: 55, d: 0.9, v: 0.25, a: 0.1 }); ping(784, 0.06, 0.5, 0.45); ping(1174.7, 0.06, 0.6, 0.55); },
   sift() { for (let i = 0; i < 4; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(1800, 4200), q: 4, d: 0.02, v: rnd(0.04, 0.08), dl: i * 0.018 }); voice({ w: 'triangle', f: rnd(2400, 2900), d: 0.05, v: 0.025 }); },
   plant() { voice({ w: 'sine', f: 160, f2: 80, d: 0.12, v: 0.25 }); voice({ w: 'noise', fl: 'bandpass', ff: 900, ff2: 400, q: 1.5, d: 0.18, v: 0.18 }); },
@@ -685,15 +753,15 @@ function damageCell(gx, gy, dmg, vx, vy) {
   if (hp[i] <= 0) {
     grid[i] = 0; broken++;
     if (Math.random() < 0.6) spawnSmoke(gx * CS + CS / 2, gy * CS + CS / 2, 1);
-    if (chiselling && m === 6) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m); // the chisel splits an emerald cell into two pieces
-    if (m === 6 || Math.random() < (chiselling && m === 3 ? 0.75 : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
-    if (m === 6) { spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -200, 10, false); buzz(25); sfx('gem', 1, 0.12); }
+    if (chiselling && isGem(m)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m); // the chisel splits an emerald cell into two pieces
+    if (isGem(m) || Math.random() < (chiselling && m === 3 ? 0.75 : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
+    if (isGem(m)) { spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -200, 10, false); buzz(25); sfx('gem', m === 7 ? 0.7 : 1, 0.12); }
     return true;
   }
   return false;
 }
 function impact(x, y, vx, vy, s, charge) {
-  const power = ((s - IMPACT) / 700 + 0.25) * (1 + charge * 3.2);
+  const power = ((s - IMPACT) / 700 + 0.25) * (1 + charge * 3.2) * (pick.tool === 'pick' ? lvOf('pick').mul : 1);
   pick.heat = Math.min(1.4, pick.heat + 0.11 + Math.min(0.12, power * 0.04));
   const rad = CS * (0.9 + Math.min(4.2, power * 0.55));
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
@@ -730,7 +798,7 @@ function breakLoose(i, chance) {
   const m = grid[i]; if (!m || m === 9) return;
   const x = i % cols, y = (i / cols) | 0, px = x * CS + CS / 2, py = y * CS + CS / 2;
   grid[i] = 0; broken++; markDirty(x, y);
-  if (m === 6 || Math.random() < chance) spawnRock(px, py, (Math.random() - 0.5) * 140, -60 - Math.random() * 90, m);
+  if (isGem(m) || Math.random() < chance) spawnRock(px, py, (Math.random() - 0.5) * 140, -60 - Math.random() * 90, m);
   if (m === 2 || m === 5) { if (Math.random() < 0.4) spawnSparks(px, py, 0, -100, 2, false); } else if (Math.random() < 0.3) spawnSmoke(px, py, 1);
 }
 // after breaking: anything left hanging in the air with nothing holding it falls away, and small leftover bits of
@@ -859,7 +927,7 @@ function lootBreak(f, i) {
   const x = i % cols, y = (i / cols) | 0;
   grid[i] = 0; broken++; markDirty(x, y);
   // plain rock just crumbles away; gold and gems drop out right where they were in the wall
-  if (m === 6 || (m === 3 && Math.random() < 0.5)) { chiselling = true; spawnRock(x * CS + CS / 2, y * CS + CS / 2, 0, 0, m); chiselling = false; }
+  if (isGem(m) || (m === 3 && Math.random() < 0.5)) { chiselling = true; spawnRock(x * CS + CS / 2, y * CS + CS / 2, 0, 0, m); chiselling = false; }
   else if (Math.random() < 0.25) spawnSmoke(x * CS + CS / 2, y * CS + CS / 2, 1);
 }
 // the shatter runs as a short show: light races out along every crack, bursting the rock open behind it
@@ -1190,7 +1258,7 @@ function rockVsBag(r) {
   const wr = r.held ? 0.3 : 0.6;
   // The opening is just a gap in the mesh: nothing stops a rock that fits through it, either way.
   // Only a full pouch closes it to rocks coming in.
-  const segs = !r.inside && bag.count >= BAG_MAX ? N : N - 1;
+  const segs = !r.inside && bag.count >= bagMax() ? N : N - 1;
   // a rock you've brought to the opening gets eased in: it stretches the drawstring round itself and slips past the neck
   const coax = !r.inside && r.feed > 0 && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap + 10;
   if (coax) {
@@ -1331,7 +1399,6 @@ cvs.addEventListener('pointermove', e => {
 });
 // the hand holds only what fits in a small circle; sweeping over more rocks tops it up
 const HAND_R = 11; // a hand only holds a few rocks; the shovel carries more
-const BAG_MAX = 40; // the pouch can't take more than this
 function sweepRocks(reach) {
   if (!grabAt) return 0;
   let area = 0; for (const r of rocks) if (r.held) area += r.r * r.r * Math.PI;
@@ -1399,19 +1466,13 @@ document.getElementById('reset').addEventListener('click', () => { if (W) setDep
 // going full screen changes the screen's shape, so rebuild the mine to fill it exactly (no black bars)
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => setTimeout(() => { W = 0; resize(); }, 300));
 const navEl = document.getElementById('nav');
-const TOOL_INFO = {
-  chisel: 'Aims itself at the wall. Ram it in: the harder you ram, the more breaks. Stone and gold.',
-  shovel: 'Scoops up loose rocks on its blade. Hold the blade over the pouch opening and they slide in.',
-  sieve: 'A shovel with a wire mesh. Plain rock falls straight through; only gold and gems stay on it. Tip them into the pouch.',
-  pick: 'Swing it. Rock it back and forth until it glows, then strike. Breaks everything but bedrock; the flat side cracks dark rock when glowing.'
-};
 function updateHud() {
   document.getElementById('depthN').textContent = `Depth ${depth}`;
   document.getElementById('coinN').textContent = save.coins;
-  document.getElementById('coinN2').textContent = save.coins;
+  document.getElementById('emN').textContent = save.emeralds || 0; document.getElementById('ruN').textContent = save.rubies || 0;
   const bar = document.getElementById('tools'); bar.innerHTML = '';
-  for (const k of ['fist', 'chisel', 'shovel', 'sieve', 'pick']) if (save.owned.includes(k)) {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = TOOLS[k].name; b.setAttribute('aria-pressed', save.tool === k ? 'true' : 'false');
+  for (const k of ['fist', 'chisel', 'shovel', 'pick']) if (save.owned.includes(k)) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = toolName(k); b.setAttribute('aria-pressed', save.tool === k ? 'true' : 'false');
     b.addEventListener('click', () => { if (dyn.mode) endItem(); if (save.tool === k) return; save.tool = k; persist(); resetPick(); updateHud(); });
     bar.appendChild(b);
   }
@@ -1429,34 +1490,277 @@ function updateHud() {
       bar.appendChild(b);
     }
   }
-  const list = document.getElementById('storeList'); list.innerHTML = '';
-  { // dynamite sticks: carry up to three
-    const n = save.dynamite || 0, d = document.createElement('div'); d.className = 'item';
-    d.innerHTML = `<b>Dynamite <span style="opacity:.7">${n}/${DYN_MAX}</span></b><p>Push a stick into the rock (or into a hole), rub a match on the rock to light it and touch it to the fuse. Breaks anything but bedrock.</p>`;
-    const b = document.createElement('button'); b.type = 'button';
-    b.textContent = n >= DYN_MAX ? 'Full' : `Buy \u00b7 ${DYN_PRICE} coins`; b.disabled = n >= DYN_MAX || save.coins < DYN_PRICE;
-    b.addEventListener('click', () => { if ((save.dynamite || 0) >= DYN_MAX || save.coins < DYN_PRICE) return; save.coins -= DYN_PRICE; save.dynamite = (save.dynamite || 0) + 1; persist(); buzz(30); sfx('buy', 1, 0.2); updateHud(); });
-    d.appendChild(b); list.appendChild(d);
-  }
-  for (const k of ['chisel', 'shovel', 'sieve', 'pick']) {
-    const d = document.createElement('div'); d.className = 'item';
-    const own = save.owned.includes(k);
-    d.innerHTML = `<b>${TOOLS[k].name}</b><p>${TOOL_INFO[k]}</p>`;
-    const b = document.createElement('button'); b.type = 'button';
-    b.textContent = own ? (save.tool === k ? 'Equipped' : 'Equip') : `Buy · ${TOOLS[k].price} coins`;
-    b.disabled = (own && save.tool === k) || (!own && save.coins < TOOLS[k].price);
-    b.addEventListener('click', () => {
-      if (!own) { if (save.coins < TOOLS[k].price) return; save.coins -= TOOLS[k].price; save.owned.push(k); buzz(30); sfx('buy', 1, 0.2); } else sfx('click', 1, 0.05);
-      save.tool = k; persist(); resetPick(); updateHud();
-    });
-    d.appendChild(b); list.appendChild(d);
-  }
+  if (tree.open) treeInfo();
 }
-const storeEl = document.getElementById('store'), storeBtn = document.getElementById('storeBtn');
-storeBtn.addEventListener('click', () => { updateHud(); storeEl.hidden = false; document.getElementById('storeX').focus(); });
-document.getElementById('storeX').addEventListener('click', () => { storeEl.hidden = true; });
-storeEl.addEventListener('click', e => { if (e.target === storeEl) storeEl.hidden = true; });
-window.addEventListener('keydown', e => { if (e.key === 'Escape') storeEl.hidden = true; });
+// ---------- the workshop: a skill tree of every tool and its upgrades ----------
+// Drag to look around (it glides and settles), tap a node to fly to it, and press and hold to unlock it:
+// light runs down the branch into the new node and it bursts open.
+const TREE_BRANCHES = [
+  { k: 'pick', ang: 0, icon: 'pick' },
+  { k: 'shovel', ang: -1.0, icon: 'shovel' },
+  { k: 'chisel', ang: -2.15, icon: 'chisel' },
+  { k: 'pouch', ang: 1.0, icon: 'pouch' },
+  { k: 'belt', ang: 2.15, icon: 'dyn' }
+];
+function treeBuild() {
+  const N = [{ id: 'root', k: null, lv: 0, x: 0, y: 0, icon: 'fist', parent: null }];
+  for (const b of TREE_BRANCHES) {
+    const lad = LADDERS[b.k], ux = Math.cos(b.ang), uy = Math.sin(b.ang), nx = -uy, ny = ux;
+    lad.forEach((L, i) => {
+      const d = 110 + i * 100, wob = Math.sin((i + 1) * 1.3 + b.ang * 2) * 16;
+      N.push({ id: `${b.k}:${i + 1}`, k: b.k, lv: i + 1, x: ux * d + nx * wob, y: uy * d + ny * wob, icon: b.icon, parent: i ? `${b.k}:${i}` : 'root' });
+    });
+  }
+  // dynamite sticks hang off the first belt node: buy them again and again
+  const belt = N.find(n => n.id === 'belt:1'), a = 2.15 - 1.35;
+  N.push({ id: 'stick', k: 'stick', lv: 1, x: belt.x + Math.cos(a) * 95, y: belt.y + Math.sin(a) * 95, icon: 'stick', parent: 'belt:1' });
+  tree.nodes = N;
+}
+const treeNode = id => tree.nodes.find(n => n.id === id);
+function nodeDef(n) { return n.k === 'stick' ? { name: 'Dynamite stick', price: DYN_PRICE, info: 'One stick of dynamite. Push it into rock, strike a match on the rock and touch it to the fuse.' } : n.k ? LADDERS[n.k][n.lv - 1] : null; }
+function nodeState(n) { // owned | next | locked
+  if (n.id === 'root') return 'owned';
+  if (n.k === 'stick') return (save.dynamite || 0) >= dynMax() ? 'owned' : 'next';
+  const lv = save.lv[n.k] || 0;
+  return lv >= n.lv ? 'owned' : lv === n.lv - 1 ? 'next' : 'locked';
+}
+function canAfford(d) { return save.coins >= (d.price || 0) && (save.emeralds || 0) >= (d.em || 0) && (save.rubies || 0) >= (d.ru || 0); }
+function treeOpen() {
+  if (!tree.cv) {
+    tree.cv = document.getElementById('treeCv'); tree.ctx = tree.cv.getContext('2d');
+    const cv = tree.cv;
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); tree.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: 0 }; tree.vx = tree.vy = 0; tree.glide = null; });
+    cv.addEventListener('pointermove', e => {
+      const d = tree.drag; if (!d || d.id !== e.pointerId) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y, now = performance.now(), dt = Math.max(1, now - d.t) / 1000;
+      tree.cx -= dx / tree.zoom; tree.cy -= dy / tree.zoom; tree.vx = tree.vx * 0.6 + (-dx / tree.zoom / dt) * 0.4; tree.vy = tree.vy * 0.6 + (-dy / tree.zoom / dt) * 0.4;
+      d.x = e.clientX; d.y = e.clientY; d.t = now; d.moved += Math.hypot(dx, dy);
+    });
+    const up = e => {
+      const d = tree.drag; if (!d || d.id !== e.pointerId) return; tree.drag = null;
+      if (performance.now() - d.t > 80) { tree.vx = tree.vy = 0; } // the finger had stopped
+      if (d.moved < 8) { // a tap: pick the node under it
+        const r = cv.getBoundingClientRect(), wx = (e.clientX - r.left - tree.ox) / tree.zoom + tree.cx, wy = (e.clientY - r.top - tree.oy) / tree.zoom + tree.cy;
+        let best = null, bd = 40; for (const n of tree.nodes) { const dd = Math.hypot(n.x - wx, n.y - wy); if (dd < bd) { bd = dd; best = n; } }
+        if (best) treeSelect(best.id);
+      }
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    const hb = document.getElementById('treeBuy');
+    const stopHold = () => { if (tree.hold && !tree.hold.done) { tree.hold = null; hb.style.setProperty('--p', '0'); } };
+    hb.addEventListener('pointerdown', e => { e.preventDefault(); const n = treeNode(tree.sel), d = n && nodeDef(n); if (!d || nodeState(n) !== 'next' || !canAfford(d)) { sfx('clang', 0.1, 0.2); return; } tree.hold = { t: 0, id: n.id, tick: 0 }; hb.setPointerCapture(e.pointerId); });
+    hb.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); const n = treeNode(tree.sel); if (n) treeBuy(n); });
+    hb.addEventListener('pointerup', stopHold); hb.addEventListener('pointercancel', stopHold); hb.addEventListener('pointerleave', stopHold);
+    document.getElementById('treeEquip').addEventListener('click', () => { const n = treeNode(tree.sel); if (!n || !TOOLS[n.k]) return; save.tool = n.k; persist(); resetPick(); updateHud(); sfx('click', 1, 0.05); treeInfo(); });
+    document.getElementById('treeX').addEventListener('click', treeClose);
+  }
+  treeBuild();
+  tree.open = true; document.getElementById('tree').hidden = false;
+  treeResize();
+  // start at the root, then glide to the first thing you can afford (if any)
+  tree.cx = 0; tree.cy = 0; tree.vx = tree.vy = 0;
+  const can = tree.nodes.find(n => n.id !== 'root' && nodeState(n) === 'next' && canAfford(nodeDef(n)));
+  treeSelect(can ? can.id : 'root', true);
+  cancelAnimationFrame(tree.raf); let last = performance.now();
+  const loop = now => { if (!tree.open) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; treeStep(dt); treeDraw(); tree.raf = requestAnimationFrame(loop); };
+  tree.raf = requestAnimationFrame(loop);
+}
+function treeClose() { tree.open = false; tree.hold = null; document.getElementById('tree').hidden = true; cancelAnimationFrame(tree.raf); updateHud(); }
+function treeResize() {
+  const cv = tree.cv, r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.max(1, r.width * dpr | 0); cv.height = Math.max(1, r.height * dpr | 0); tree.dpr = dpr;
+  tree.zoom = clamp(Math.min(r.width, r.height) / 430, 0.75, 1.2);
+  // the info panel sits on the right in landscape, along the bottom otherwise: centre the view on what's left
+  const pn = document.getElementById('treePanel'), pr = pn.getBoundingClientRect(), side = pr.height > r.height * 0.6;
+  tree.ox = side ? (r.width - pr.width - 12) / 2 : r.width / 2; tree.oy = side ? r.height / 2 + 18 : (r.height - pr.height - 12) / 2 + 24;
+}
+function treeSelect(id, quiet) {
+  const n = treeNode(id); if (!n) return;
+  tree.sel = id; tree.glide = { x: n.x, y: n.y }; tree.vx = tree.vy = 0;
+  tree.pop[id] = 1;
+  if (!quiet) sfx('tick', n.lv / 4, 0.03);
+  treeInfo();
+}
+function treeInfo() {
+  const n = treeNode(tree.sel); if (!n) return;
+  const st = nodeState(n), d = nodeDef(n);
+  const el = document.getElementById('treeInfo'), hb = document.getElementById('treeBuy'), eq = document.getElementById('treeEquip');
+  const coinTxt = document.getElementById('treeCoins'); coinTxt.innerHTML = `<span class="coin"></span>${save.coins}<span class="gemi em"></span>${save.emeralds || 0}<span class="gemi ru"></span>${save.rubies || 0}`;
+  let h = '';
+  if (n.id === 'root') h = `<b>Fists</b><p>Everything grows from here. Each branch is one tool or piece of gear: unlock along it, outwards.</p>`;
+  else {
+    const lad = LADDERS[n.k];
+    h = `<b>${d.name}</b>${lad && lad.length > 1 ? `<span class="lvl">Level ${n.lv} of ${lad.length}</span>` : ''}<p>${d.info}</p>`;
+    if (n.k === 'stick') h += `<p class="dim">Carrying ${save.dynamite || 0} of ${dynMax()}.</p>`;
+    if (st === 'locked') h += `<p class="dim">Unlock ${nodeDef(treeNode(n.parent)).name} first.</p>`;
+  }
+  el.innerHTML = h;
+  // the whole branch as a list: tap a row to fly to that node
+  const path = document.getElementById('treePath'); path.innerHTML = '';
+  const br = n.k === 'stick' ? 'belt' : n.k;
+  if (br && LADDERS[br]) LADDERS[br].forEach((L, i) => {
+    const id = `${br}:${i + 1}`, ns = nodeState(treeNode(id)), row = document.createElement('button');
+    row.type = 'button'; row.className = ns + (id === tree.sel ? ' on' : '');
+    row.innerHTML = `<i></i>${L.name}`; row.addEventListener('click', () => treeSelect(id));
+    path.appendChild(row);
+  });
+  // the cost, with what you're short of in red
+  const cost = document.getElementById('treeCost'); cost.innerHTML = '';
+  if (d && st !== 'owned') {
+    const chip = (cls, have, need) => `<span class="${have < need ? 'short' : ''}"><span class="${cls}"></span>${need}</span>`;
+    let c = chip('coin', save.coins, d.price || 0); if (d.em) c += chip('gemi em', save.emeralds || 0, d.em); if (d.ru) c += chip('gemi ru', save.rubies || 0, d.ru);
+    cost.innerHTML = c;
+  }
+  const buyable = st === 'next' && d && canAfford(d);
+  hb.hidden = !(st === 'next' && d); hb.disabled = !buyable; hb.textContent = !buyable ? 'Not enough yet' : n.k === 'stick' ? 'Hold to buy' : 'Hold to unlock';
+  hb.style.setProperty('--p', '0');
+  eq.hidden = !(TOOLS[n.k] && st === 'owned'); eq.disabled = save.tool === n.k; if (TOOLS[n.k]) eq.textContent = save.tool === n.k ? `${toolName(n.k)} in hand` : `Equip ${toolName(n.k)}`;
+}
+function treeBuy(n) {
+  const d = nodeDef(n); if (!d || !canAfford(d) || nodeState(n) !== 'next') return;
+  save.coins -= d.price || 0; save.emeralds = (save.emeralds || 0) - (d.em || 0); save.rubies = (save.rubies || 0) - (d.ru || 0);
+  if (n.k === 'stick') save.dynamite = (save.dynamite || 0) + 1;
+  else {
+    save.lv[n.k] = n.lv;
+    if (TOOLS[n.k]) { if (!save.owned.includes(n.k)) save.owned.push(n.k); save.tool = n.k; resetPick(); }
+  }
+  persist(); updateHud(); buzz(40);
+  // the light runs down the branch into the node, then it bursts open
+  const p = treeNode(n.parent);
+  tree.fx.push({ from: p, to: n, t: 0, em: !!d.em, ru: !!d.ru });
+  sfx('unlockRun', 1, 0.1);
+  treeInfo();
+}
+function treeStep(dt) {
+  // gliding to a node, or coasting after a drag
+  if (tree.glide && !tree.drag) { const k = 1 - Math.exp(-7 * dt); tree.cx += (tree.glide.x - tree.cx) * k; tree.cy += (tree.glide.y - tree.cy) * k; if (Math.hypot(tree.glide.x - tree.cx, tree.glide.y - tree.cy) < 0.5) tree.glide = null; }
+  else if (!tree.drag) { tree.cx += tree.vx * dt; tree.cy += tree.vy * dt; const f = Math.exp(-4 * dt); tree.vx *= f; tree.vy *= f; }
+  // soft edges: it springs back if you pull it past the ends of the branches
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const n of tree.nodes) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }
+  const spring = (v, a, b) => v < a ? v + (a - v) * (1 - Math.exp(-10 * dt)) : v > b ? v + (b - v) * (1 - Math.exp(-10 * dt)) : v;
+  if (!tree.drag) { tree.cx = spring(tree.cx, x0, x1); tree.cy = spring(tree.cy, y0, y1); }
+  for (const id in tree.pop) { tree.pop[id] -= dt * 3; if (tree.pop[id] <= 0) delete tree.pop[id]; }
+  // holding the button: it fills, ticking faster and higher
+  const hb = document.getElementById('treeBuy');
+  if (tree.hold && !tree.hold.done) {
+    const h = tree.hold; h.t += dt; const p = Math.min(1, h.t / 0.75); hb.style.setProperty('--p', p.toFixed(3));
+    h.tick -= dt; if (h.tick <= 0) { h.tick = 0.13 - p * 0.08; sfx('tick', p, 0.02); buzz(5); }
+    tree.shake = Math.max(tree.shake, p * 2);
+    if (p >= 1) { h.done = true; treeBuy(treeNode(h.id)); setTimeout(() => { tree.hold = null; hb.style.setProperty('--p', '0'); }, 300); }
+  }
+  for (let k = tree.fx.length - 1; k >= 0; k--) {
+    const f = tree.fx[k]; f.t += dt;
+    if (f.t >= 0.4 && !f.burst) {
+      f.burst = true; tree.pop[f.to.id] = 1.6; tree.shake = 9; sfx('unlock', 1, 0.1); buzz(70);
+      for (let i = 0; i < 70; i++) { const a = Math.random() * Math.PI * 2, s = 80 + Math.random() * 380; tree.parts.push({ x: f.to.x, y: f.to.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: 0.5 + Math.random() * 0.7, c: f.ru && i % 3 === 0 ? '255,90,120' : f.em && i % 3 === 1 ? '120,255,180' : '255,210,110' }); }
+    }
+    if (f.t > 1.2) tree.fx.splice(k, 1);
+  }
+  for (let k = tree.parts.length - 1; k >= 0; k--) { const p = tree.parts[k]; p.t += dt; if (p.t > p.life) { tree.parts.splice(k, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-3 * dt); p.vy = p.vy * Math.exp(-3 * dt) + 120 * dt; }
+  tree.shake *= Math.exp(-8 * dt);
+}
+// little line pictures for each branch
+function treeIcon(c, icon, r, col) {
+  c.save(); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round';
+  const s = r / 22;
+  c.scale(s, s);
+  if (icon === 'pick') { c.beginPath(); c.moveTo(-9, 10); c.lineTo(6, -5); c.stroke(); c.beginPath(); c.moveTo(-6, -12); c.quadraticCurveTo(6, -10, 12, 2); c.lineWidth = 4; c.stroke(); }
+  else if (icon === 'shovel') { c.beginPath(); c.moveTo(-10, -10); c.lineTo(3, 3); c.stroke(); c.beginPath(); c.moveTo(1, 5); c.lineTo(5, 1); c.lineTo(12, 8); c.lineTo(8, 12); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-13, -7); c.lineTo(-7, -13); c.stroke(); }
+  else if (icon === 'chisel') { c.beginPath(); c.moveTo(-10, 10); c.lineTo(4, -4); c.lineWidth = 5; c.stroke(); c.beginPath(); c.moveTo(4, -4); c.lineTo(11, -11); c.lineWidth = 2; c.stroke(); }
+  else if (icon === 'pouch') { c.beginPath(); c.arc(0, 3, 9, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(-4, -6); c.lineTo(0, -11); c.lineTo(4, -6); c.stroke(); }
+  else if (icon === 'dyn' || icon === 'stick') { c.save(); c.rotate(-0.6); c.fillRect(-10, -4, 20, 8); c.restore(); c.beginPath(); c.moveTo(-8, 5); c.quadraticCurveTo(-13, 9, -12, 13); c.lineWidth = 1.6; c.stroke(); if (icon === 'stick') { c.beginPath(); c.arc(-12, 13, 2.5, 0, Math.PI * 2); c.fill(); } }
+  else if (icon === 'fist') { c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.stroke(); for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 5 - 2, -6); c.lineTo(i * 5 - 2, -1); c.stroke(); } }
+  c.restore();
+}
+// the price under a node: a coin, then emeralds and rubies as little cut gems; red when you're short
+function treeCostTag(c, x, y, d) {
+  const parts = [['coin', d.price || 0, save.coins]]; if (d.em) parts.push(['em', d.em, save.emeralds || 0]); if (d.ru) parts.push(['ru', d.ru, save.rubies || 0]);
+  c.font = '700 10px "Space Grotesk", system-ui, sans-serif'; c.textAlign = 'left';
+  const ws = parts.map(p => 11 + c.measureText(String(p[1])).width + 6); let cx = x - ws.reduce((a, b) => a + b, 0) / 2 + 3;
+  parts.forEach(([k, need, have], i) => {
+    if (k === 'coin') { c.fillStyle = '#f3c25a'; c.fillRect(cx, y - 4, 8, 8); c.fillStyle = '#b8862a'; c.fillRect(cx + 5, y - 4, 3, 8); c.fillRect(cx, y + 1, 8, 3); }
+    else { c.save(); c.translate(cx + 4, y); c.rotate(Math.PI / 4); c.fillStyle = k === 'em' ? '#3fd08a' : '#e0304f'; c.fillRect(-3.5, -3.5, 7, 7); c.fillStyle = k === 'em' ? '#c4ffe0' : '#ffc6d2'; c.fillRect(-3.5, -3.5, 3, 3); c.restore(); }
+    c.fillStyle = have >= need ? '#f3dcae' : '#ff8a7a'; c.fillText(String(need), cx + 11, y + 3.5);
+    cx += ws[i];
+  });
+  c.textAlign = 'center';
+}
+function treeDraw() {
+  const c = tree.ctx, cv = tree.cv, dpr = tree.dpr, w = cv.width / dpr, h = cv.height / dpr, z = tree.zoom;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // a carved stone slab, lit from the middle
+  const bg = c.createRadialGradient(tree.ox, tree.oy, 20, tree.ox, tree.oy, Math.max(w, h) * 0.75); bg.addColorStop(0, '#2b211a'); bg.addColorStop(1, '#0c0806');
+  c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  const sx = (Math.random() - 0.5) * tree.shake, sy = (Math.random() - 0.5) * tree.shake;
+    // two layers of grit: the far one drifts at half speed, so dragging feels like sliding a slab over deep rock
+  for (const [par, step, col] of [[0.45, 52, 'rgba(255,235,200,.035)'], [1, 40, 'rgba(255,235,200,.06)']]) {
+    const px = tree.cx * par, py = tree.cy * par; c.fillStyle = col;
+    const gx0 = Math.floor((px - tree.ox / z) / step) * step, gy0 = Math.floor((py - tree.oy / z) / step) * step;
+    for (let x = gx0; x < px + w / z + step; x += step) for (let y = gy0; y < py + h / z + step; y += step) {
+      const hh = hash(x * 0.37 + par, y * 0.91), sz = (par < 1 ? 1.5 : 2) + hh * 2;
+      c.fillRect((x + hh * 30 - px) * z + tree.ox, (y + hash(y, x) * 30 - py) * z + tree.oy, sz, sz);
+    }
+  }
+  c.save(); c.translate(tree.ox + sx, tree.oy + sy); c.scale(z, z); c.translate(-tree.cx, -tree.cy);
+  const t = performance.now() / 1000;
+  // branches: dark grooves; unlocked ones run with molten gold
+  for (const n of tree.nodes) {
+    if (!n.parent) continue; const p = treeNode(n.parent), st = nodeState(n);
+    const mx = (p.x + n.x) / 2 + (n.y - p.y) * 0.08, my = (p.y + n.y) / 2 - (n.x - p.x) * 0.08;
+    c.beginPath(); c.moveTo(p.x, p.y); c.quadraticCurveTo(mx, my, n.x, n.y);
+    c.strokeStyle = '#070504'; c.lineWidth = 9; c.stroke();
+    if (st === 'owned') {
+      c.strokeStyle = '#a8701f'; c.lineWidth = 5; c.stroke();
+      c.save(); c.globalCompositeOperation = 'lighter'; c.setLineDash([6, 14]); c.lineDashOffset = -t * 40; c.strokeStyle = 'rgba(255,220,130,.85)'; c.lineWidth = 2.5; c.stroke(); c.restore();
+    } else if (st === 'next') { c.setLineDash([4, 6]); c.strokeStyle = 'rgba(243,181,74,.35)'; c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
+    else { c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = 2; c.stroke(); }
+  }
+  // the unlock run: a bright bead racing down the branch
+  for (const f of tree.fx) {
+    if (f.t > 0.4) continue; const k = f.t / 0.4, e = k * k;
+    const mx = (f.from.x + f.to.x) / 2 + (f.to.y - f.from.y) * 0.08, my = (f.from.y + f.to.y) / 2 - (f.to.x - f.from.x) * 0.08;
+    const x = (1 - e) * (1 - e) * f.from.x + 2 * (1 - e) * e * mx + e * e * f.to.x, y = (1 - e) * (1 - e) * f.from.y + 2 * (1 - e) * e * my + e * e * f.to.y;
+    c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x, y, 0, x, y, 22); g.addColorStop(0, 'rgba(255,245,210,1)'); g.addColorStop(1, 'rgba(255,170,60,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 22, 0, Math.PI * 2); c.fill(); c.restore();
+  }
+  // nodes: cut like gems
+  for (const n of tree.nodes) {
+    const st = nodeState(n), d = nodeDef(n), sel = n.id === tree.sel, can = st === 'next' && d && canAfford(d);
+    const pop = tree.pop[n.id] || 0, R = (n.id === 'root' ? 30 : n.k === 'stick' ? 20 : 25) * (1 + Math.sin(Math.min(1.6, pop) * Math.PI) * 0.18 * Math.min(1, pop));
+    const bob = can ? Math.sin(t * 3 + n.x) * 1.5 : 0;
+    c.save(); c.translate(n.x, n.y + bob);
+    if (st === 'owned' || can) { // glow
+      c.save(); c.globalCompositeOperation = 'lighter'; const gr = c.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 2.2);
+      gr.addColorStop(0, can ? `rgba(255,200,90,${0.25 + 0.2 * Math.sin(t * 4)})` : 'rgba(255,190,90,.22)'); gr.addColorStop(1, 'rgba(255,150,40,0)'); c.fillStyle = gr; c.beginPath(); c.arc(0, 0, R * 2.2, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+    c.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * R, Math.sin(a) * R); } c.closePath();
+    const fill = c.createLinearGradient(0, -R, 0, R);
+    if (st === 'owned') { fill.addColorStop(0, '#ffd37a'); fill.addColorStop(1, '#a8661c'); }
+    else if (st === 'next') { fill.addColorStop(0, '#3a2c20'); fill.addColorStop(1, '#1d150f'); }
+    else { fill.addColorStop(0, '#1c1612'); fill.addColorStop(1, '#100c09'); }
+    c.fillStyle = fill; c.fill();
+    c.lineWidth = sel ? 3.5 : 2; c.strokeStyle = sel ? '#fff1c8' : st === 'owned' ? '#ffe2a0' : can ? `rgba(255,200,90,${0.6 + 0.4 * Math.sin(t * 5)})` : st === 'next' ? 'rgba(243,181,74,.45)' : 'rgba(255,255,255,.12)';
+    c.stroke();
+    if (sel) { c.save(); c.rotate(t * 0.8); c.setLineDash([5, 7]); c.beginPath(); c.arc(0, 0, R + 7, 0, Math.PI * 2); c.strokeStyle = 'rgba(255,241,200,.6)'; c.lineWidth = 1.5; c.stroke(); c.restore(); }
+    treeIcon(c, n.icon, R * 0.8, st === 'owned' ? '#3a2410' : st === 'next' ? '#f3c25a' : 'rgba(255,255,255,.18)');
+    c.restore();
+    // labels
+    c.textAlign = 'center'; c.font = '600 11px "Space Grotesk", system-ui, sans-serif';
+    const label = n.id === 'root' ? 'Fists' : d.name;
+    c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = 'rgba(12,8,6,.85)'; c.strokeText(label, n.x, n.y + bob + R + 15);
+    c.fillStyle = st === 'owned' ? '#ffe2a0' : st === 'next' ? '#eadfce' : 'rgba(234,223,206,.3)';
+    c.fillText(label, n.x, n.y + bob + R + 15);
+    if (st === 'next' && d) treeCostTag(c, n.x, n.y + bob + R + 25, d);
+  }
+  for (const p of tree.parts) { const a = 1 - p.t / p.life; c.fillStyle = `rgba(${p.c},${a})`; c.fillRect(p.x - 1.5, p.y - 1.5, 3, 3); }
+  c.restore();
+  // the tree fades out under the title bar instead of being cut off by it
+  const top = c.createLinearGradient(0, 0, 0, 70); top.addColorStop(0, 'rgba(12,8,6,.95)'); top.addColorStop(1, 'rgba(12,8,6,0)'); c.fillStyle = top; c.fillRect(0, 0, w, 70);
+}
+
+const storeBtn = document.getElementById('storeBtn');
+storeBtn.addEventListener('click', () => { sfx('click', 1, 0.05); treeOpen(); document.getElementById('treeX').focus(); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && tree.open) treeClose(); });
+window.addEventListener('resize', () => { if (tree.open) treeResize(); });
 updateHud();
 navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
 
@@ -1542,7 +1846,7 @@ function stepPick() {
     // spinning: one full turn the same way, at a decent speed, charges it completely
     if (aw > 4 && (!pick.spinAcc || Math.sign(pick.w) === Math.sign(pick.spinAcc))) pick.spinAcc = (pick.spinAcc || 0) + pick.w * DT;
     else if (aw < 2.5 || (pick.spinAcc && Math.sign(pick.w) !== Math.sign(pick.spinAcc))) pick.spinAcc = 0;
-    const turn = Math.abs(pick.spinAcc || 0) / (Math.PI * 2);
+    const turn = Math.abs(pick.spinAcc || 0) / (Math.PI * 2 * lvOf('pick').spin);
     pick.charge = Math.max(pick.charge, Math.min(0.85, turn * 0.85));
     if (turn >= 1) { pick.charge = 1; pick.spinAcc = 0; }
     if (pick.charge >= 0.9) { if (!pick.locked) sfx('charged', 1, 0.4); pick.locked = true; pick.charge = 1; buzz(30); spawnSparks(wpt(pick.Lg, 0).x, wpt(pick.Lg, 0).y, 0, -200, 16, true); }
@@ -1639,7 +1943,7 @@ function chiselTip() {
   const v = pvel(tip.rx, tip.ry), ux = Math.cos(pick.th), uy = Math.sin(pick.th), along = v.x * ux + v.y * uy, mat = matAt(hit.sx, hit.sy);
   if (along > 130 && pick.cool <= 0) {
     pick.cool = 0.07;
-    if (UNBREAKABLE(mat)) clang(hit.sx, hit.sy, v.x, v.y, along);
+    if (UNBREAKABLE(mat) && !(mat === 2 && save.lv.chisel >= 2)) clang(hit.sx, hit.sy, v.x, v.y, along);
     else chiselHit(hit.sx, hit.sy, v.x, v.y, along, mat);
   }
   const o = pushOut(hit.sx, hit.sy);
@@ -1650,6 +1954,14 @@ function chiselHit(x, y, vx, vy, along, mat) {
   // a gentle ram flakes a cell or two; a hard one splits off a big piece
   const k = Math.pow(Math.min(1, (along - 130) / 1000), 1.4), rad = CS * (0.45 + k * 2.6);
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
+  if (save.lv.chisel >= 2) { // the hard chisel's point cuts dark rock: a smaller bite than stone
+    for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
+      if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+      const i = gy * cols + gx; if (grid[i] !== 2 || Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y) > rad * 0.6 + 2) continue;
+      grid[i] = 0; broken++; markDirty(gx, gy); if (Math.random() < 0.35) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1, -vy * 0.1 - 80, 2);
+    }
+    if (mat === 2) { spawnSparks(x, y, vx, vy, 6, false); sfx('clang', 0.3, 0.06); }
+  }
   for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
     const d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y); if (d > rad) continue;
     chiselling = true; damageCell(gx, gy, (0.45 + k * 3) * (1 - d * 0.6 / rad), vx, vy); chiselling = false;
@@ -1669,14 +1981,14 @@ function shovelRocks() {
     if (r.sh) {
       const up = r.sh.s * ny;
       // over the pouch's opening, what's on the blade slides in
-      if (Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < 45 + r.r && bag.count < BAG_MAX) { r.feed = 3; r.noFeed = 0; delete r.sh; continue; }
+      if (Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < 45 + r.r && bag.count < bagMax()) { r.feed = 3; r.noFeed = 0; delete r.sh; continue; }
       if (!pick.held && Math.random() < 0.05) { delete r.sh; continue; } // let go of the shovel and its load spills // y of the face's normal on the side the rock is on (negative = facing up)
       if (up > -0.3 || r.held || r.inside) { const v = pvel(r.x - pick.cx, r.y - pick.cy); r.px = r.x - v.x * DT; r.py = r.y - v.y * DT; delete r.sh; continue; }
       const p = wpt(r.sh.a, r.sh.b), v = pvel(p.rx, p.ry);
       r.x = p.x; r.y = p.y; r.px = p.x - v.x * DT; r.py = p.y - v.y * DT;
       continue;
     }
-    if (r.inside || r.held || r.feed > 0 || n >= 18 || (pick.tool === 'sieve' && !(r.ore || r.gem))) continue;
+    if (r.inside || r.held || r.feed > 0 || n >= (save.lv.shovel >= 2 ? 28 : 18) || (pick.tool === 'sieve' && !(r.ore || r.gem))) continue;
     const dx = r.x - pick.cx, dy = r.y - pick.cy;
     const g = rel(0, 0); const la = (dx - g.x) * ux + (dy - g.y) * uy, lb = (dx - g.x) * nx + (dy - g.y) * ny;
     if (la < pick.Ls * 0.1 || la > pick.blade1 + r.r + 8 || Math.abs(lb) > r.r + 10) continue; // anything resting on the upper side rides along
@@ -1738,8 +2050,8 @@ function stepRocks() {
     }
     if (!r.inside && !r.held) {
       if (r.noFeed > 0) r.noFeed -= DT;
-      else if (!bag.spill && bag.count < BAG_MAX && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap + 4) r.feed = Math.max(r.feed || 0, 1.5);
-      if (r.feed > 0 && !bag.spill && bag.count < BAG_MAX) { r.feed -= DT; feedRock(r); } else if (bag.count >= BAG_MAX) r.feed = 0;
+      else if (!bag.spill && bag.count < bagMax() && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap + 4) r.feed = Math.max(r.feed || 0, 1.5);
+      if (r.feed > 0 && !bag.spill && bag.count < bagMax()) { r.feed -= DT; feedRock(r); } else if (bag.count >= bagMax()) r.feed = 0;
     }
     r.ix = r.x; r.iy = r.y; r.touch = false; r.floor = false;
   }
@@ -1772,7 +2084,7 @@ function stepRocks() {
   }
   // the pickaxe's handle passes through loose rocks; only the head shoves them, so swings don't snag on rubble
   const caps = pick.tool === 'pick' ? pickCapsules().slice(1) : pickCapsules();
-  let count = 0, gold = 0, gems = 0, area = 0;
+  let count = 0, gold = 0, gems = 0, rubies = 0, area = 0;
   for (let k = 0; k < n; k++) {
     const r = rocks[k];
     const bx0 = r.x, by0 = r.y;
@@ -1793,7 +2105,7 @@ function stepRocks() {
       r.px = r.x - vx; r.py = r.y - vy;
     }
     if (r.inside) {
-      count++; area += r.r * r.r * 3.4; if (r.ore) gold++; if (r.gem) gems++;
+      count++; area += r.r * r.r * 3.4; if (r.ore) gold++; if (r.gem && !r.ruby) gems++; if (r.ruby) rubies++;
       // inside a soft pouch a rock can't rattle around fast; cap its speed relative to the pouch
       if (bag.vmx !== undefined) {
         const rx = r.x - r.px - bag.vmx, ry = r.y - r.py - bag.vmy, rv = Math.hypot(rx, ry), RC = 260 * DT;
@@ -1810,7 +2122,7 @@ function stepRocks() {
       spawnSmoke(r.x, r.y - 2, 3); spawnSparks(r.x, r.y, 0, -300, 6, true); buzz(6); sfx('lava', 1, 0.12);
     }
   }
-  bag.count = count; bag.gold = gold; bag.gems = gems;
+  bag.count = count; bag.gold = gold; bag.gems = gems; bag.rubies = rubies;
   bag.insideArea = area;
   const target = clamp(Math.sqrt(1 + area * 1.15 / bag.baseArea), 1, 4.5);
   bag.growth += (target - bag.growth) * 0.01;
@@ -1976,7 +2288,7 @@ function stepItems() {
 }
 // the blast breaks everything but bedrock, throws whatever is loose, and stresses any cracks nearby
 function explode(x, y, a) {
-  const R = 88, cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(R / CS) + 1;
+  const R = lvOf('belt').R, cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(R / CS) + 1;
   for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
     if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
     const d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y);
@@ -2157,9 +2469,10 @@ function drawPick() {
   const gr = ctx.createLinearGradient(gA[0], gA[1], gB[0], gB[1]);
   const heat = clamp(pick.heat * 0.85, 0, 1); // red-hot head after fast mining (looks only, no penalty)
   const mix = (a, b) => a + (b - a) * heat;
-  gr.addColorStop(0, `rgb(${mix(85, 170) | 0},${mix(92, 40) | 0},${mix(98, 20) | 0})`);
-  gr.addColorStop(0.55, `rgb(${mix(170, 255) | 0},${mix(178, 120) | 0},${mix(186, 40) | 0})`);
-  gr.addColorStop(1, `rgb(${mix(110, 200) | 0},${mix(118, 60) | 0},${mix(124, 25) | 0})`);
+  const hc = lvOf('pick').col; // the head's metal shows its level
+  gr.addColorStop(0, `rgb(${mix(hc[0][0], 170) | 0},${mix(hc[0][1], 40) | 0},${mix(hc[0][2], 20) | 0})`);
+  gr.addColorStop(0.55, `rgb(${mix(hc[1][0], 255) | 0},${mix(hc[1][1], 120) | 0},${mix(hc[1][2], 40) | 0})`);
+  gr.addColorStop(1, `rgb(${mix(hc[2][0], 200) | 0},${mix(hc[2][1], 60) | 0},${mix(hc[2][2], 25) | 0})`);
   if (heat > 0.15) { ctx.save(); ctx.shadowColor = `rgba(255,70,20,${heat})`; ctx.shadowBlur = 8 + heat * 22; ctx.fillStyle = gr; ctx.fill(); ctx.restore(); }
   ctx.fillStyle = gr; ctx.fill();
   if (heat > 0.05) { // the metal itself glows: a hot red-orange layer that brightens with heat
@@ -2240,11 +2553,12 @@ function drawBagFront() {
   ctx.font = '600 12px "Space Grotesk", system-ui, sans-serif';
   ctx.textBaseline = 'bottom';
   ctx.fillStyle = 'rgba(234,223,206,.85)';
-  const label = bag.count >= BAG_MAX ? `FULL (${bag.count})` : `${bag.count} rock${bag.count === 1 ? '' : 's'}`, lx = Math.max(camX + 6, b.x0), ly = b.y0 - 4;
+  const label = bag.count >= bagMax() ? `FULL (${bag.count})` : `${bag.count} rock${bag.count === 1 ? '' : 's'}`, lx = Math.max(camX + 6, b.x0), ly = b.y0 - 4;
   ctx.fillText(label, lx, ly);
   let w = ctx.measureText(label + '  ').width;
   if (bag.gold) { ctx.fillStyle = '#f3c25a'; ctx.fillText(`${bag.gold} gold`, lx + w, ly); w += ctx.measureText(`${bag.gold} gold  `).width; }
-  if (bag.gems) { ctx.fillStyle = '#7dffb8'; ctx.fillText(`${bag.gems} emerald${bag.gems > 1 ? 's' : ''}`, lx + w, ly); }
+  if (bag.gems) { ctx.fillStyle = '#7dffb8'; ctx.fillText(`${bag.gems} emerald${bag.gems > 1 ? 's' : ''}`, lx + w, ly); w += ctx.measureText(`${bag.gems} emeralds  `).width; }
+  if (bag.rubies) { ctx.fillStyle = '#ff8aa0'; ctx.fillText(`${bag.rubies} rub${bag.rubies > 1 ? 'ies' : 'y'}`, lx + w, ly); }
 }
 function drawRock(r) {
   const s = r.shape;
@@ -2253,10 +2567,10 @@ function drawRock(r) {
   ctx.closePath();
   ctx.fillStyle = r.col; ctx.fill();
   ctx.strokeStyle = r.shade; ctx.lineWidth = 1; ctx.stroke();
-  if (r.gem && !r.inside) gemRays(r.x, r.y, 28, r.ph, 1);
+  if (r.gem && !r.inside) gemRays(r.x, r.y, 28, r.ph, 1, r.ruby);
   if (r.gem) { // emeralds catch the light: a bright facet and a soft glow
-    ctx.fillStyle = 'rgba(210,255,230,.55)'; ctx.fillRect(r.x - r.r * 0.35, r.y - r.r * 0.4, r.r * 0.45, r.r * 0.3);
-    const a = 0.25 + 0.25 * Math.sin(tNow * 3 + r.ph); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * 1.6, 0, Math.PI * 2); ctx.fillStyle = `rgba(120,255,180,${a * 0.25})`; ctx.fill();
+    ctx.fillStyle = r.ruby ? 'rgba(255,215,225,.55)' : 'rgba(210,255,230,.55)'; ctx.fillRect(r.x - r.r * 0.35, r.y - r.r * 0.4, r.r * 0.45, r.r * 0.3);
+    const a = 0.25 + 0.25 * Math.sin(tNow * 3 + r.ph); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * 1.6, 0, Math.PI * 2); ctx.fillStyle = r.ruby ? `rgba(255,90,120,${a * 0.25})` : `rgba(120,255,180,${a * 0.25})`; ctx.fill();
   }
   if (r.ore || r.gem) {
     const a = Math.pow(Math.max(0, Math.sin(tNow * 2.2 + r.ph)), 6);
@@ -2268,32 +2582,33 @@ function drawRock(r) {
   }
 }
 // emeralds throw slow-turning rays of green light, with glints, both in the wall and once they're loose
-function gemRays(x, y, len, seed, alpha) {
+function gemRays(x, y, len, seed, alpha, ruby) {
+  const C = ruby ? [[255, 150, 170], [255, 50, 90], [255, 175, 190], [255, 225, 232]] : [[150, 255, 190], [60, 255, 140], [170, 255, 205], [220, 255, 235]];
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const n = 6, rot = tNow * 0.35 + seed;
   for (let k = 0; k < n; k++) {
     const a = rot + k / n * Math.PI * 2, flick = 0.55 + 0.45 * Math.sin(tNow * 2.3 + k * 1.7 + seed * 3), L = len * (0.7 + 0.5 * flick), w = 0.16;
     const g = ctx.createLinearGradient(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L);
-    g.addColorStop(0, `rgba(150,255,190,${Math.min(0.75, 0.5 * alpha * flick)})`); g.addColorStop(1, 'rgba(60,255,140,0)');
+    g.addColorStop(0, `rgba(${C[0]},${Math.min(0.75, 0.5 * alpha * flick)})`); g.addColorStop(1, `rgba(${C[1]},0)`);
     ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y);
     ctx.lineTo(x + Math.cos(a - w) * L, y + Math.sin(a - w) * L); ctx.lineTo(x + Math.cos(a + w) * L, y + Math.sin(a + w) * L); ctx.closePath(); ctx.fill();
   }
-  const hg = ctx.createRadialGradient(x, y, 0, x, y, len * 0.45); hg.addColorStop(0, `rgba(170,255,205,${0.5 * alpha})`); hg.addColorStop(1, 'rgba(60,255,140,0)');
+  const hg = ctx.createRadialGradient(x, y, 0, x, y, len * 0.45); hg.addColorStop(0, `rgba(${C[2]},${0.5 * alpha})`); hg.addColorStop(1, `rgba(${C[1]},0)`);
   ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x, y, len * 0.45, 0, Math.PI * 2); ctx.fill();
   // a few glints drifting around it
   for (let k = 0; k < 3; k++) {
     const ph = (tNow * 0.6 + k / 3 + seed) % 1, gx = x + Math.cos(seed * 7 + k * 2.1) * len * 0.5 * ph, gy = y - len * 0.6 * ph + Math.sin(seed + k) * 4;
     const ga = Math.sin(ph * Math.PI) * alpha, l = 1.5 + 2.5 * ga;
-    ctx.fillStyle = `rgba(220,255,235,${ga})`; ctx.fillRect(gx - l, gy - 0.5, l * 2, 1); ctx.fillRect(gx - 0.5, gy - l, 1, l * 2);
+    ctx.fillStyle = `rgba(${C[3]},${ga})`; ctx.fillRect(gx - l, gy - 0.5, l * 2, 1); ctx.fillRect(gx - 0.5, gy - l, 1, l * 2);
   }
   ctx.restore();
 }
 function drawGold() {
-  for (const g of gemSpots) { let n = 0; for (const i of g.cells) if (grid[i] === 6) n++; if (n) gemRays(g.x, g.y, 52 + n * 9, g.seed, 1.3); }
+  for (const g of gemSpots) { let n = 0; for (const i of g.cells) if (isGem(grid[i])) n++; if (n) gemRays(g.x, g.y, 52 + n * 9, g.seed, 1.3, g.m === 7); }
   for (const g of goldCells) {
     if (!grid[g.i]) continue;
     const s = Math.sin(tNow * g.sp + g.ph);
-    ctx.fillStyle = g.gem ? `rgba(140,255,190,${0.12 + 0.2 * (s * 0.5 + 0.5)})` : `rgba(255,226,140,${0.08 + 0.12 * (s * 0.5 + 0.5)})`;
+    ctx.fillStyle = g.ruby ? `rgba(255,120,150,${0.12 + 0.2 * (s * 0.5 + 0.5)})` : g.gem ? `rgba(140,255,190,${0.12 + 0.2 * (s * 0.5 + 0.5)})` : `rgba(255,226,140,${0.08 + 0.12 * (s * 0.5 + 0.5)})`;
     ctx.fillRect(g.x * CS, g.y * CS, CS, CS);
     const a = Math.pow(Math.max(0, s), 14);
     if (a > 0.05) {
@@ -2319,11 +2634,11 @@ function drawPower() {
 // ---------- shop drawing ----------
 const PRICE = { stone: 1, hard: 3, gold: 10, gem: 40 };
 function sell() {
-  const q = shop.quote; if (!q || !q.total) return false;
-  save.coins += q.total; persist(); sfx('sell', bag.count, 0.3);
+  const q = shop.quote; if (!q || !(q.total || q.gem || q.ruby)) return false;
+  save.coins += q.total; save.emeralds = (save.emeralds || 0) + q.gem; save.rubies = (save.rubies || 0) + q.ruby; persist(); sfx('sell', bag.count, 0.3);
   const k = shop.keeperBox;
   for (let i = rocks.length - 1; i >= 0; i--) { const r = rocks[i]; if (!r.inside) continue; if (Math.random() < 0.5) spawnSparks(r.x, r.y, (k.x0 - r.x) * 2, -200, 1, true); rocks.splice(i, 1); }
-  bag.count = 0; bag.gold = 0; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
+  bag.count = 0; bag.gold = 0; bag.gems = 0; bag.rubies = 0; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
   buzz(40); updateHud();
   return true;
 }
@@ -2334,10 +2649,11 @@ function updateQuote(dt) {
   const bx0 = shop.benchX0 * CS, bx1 = shop.benchX1 * CS, top = shop.benchRow * CS, b = bag.bbox;
   const onBench = bag.carry === null && b && bag.cen.x > bx0 && bag.cen.x < bx1 && b.y1 - 12 < top + 4 && b.y1 - 12 > top - 30 && Math.hypot(bag.vmx || 0, bag.vmy || 0) < 0.5;
   if (onBench) {
-    let stone = 0, hard = 0, gold = 0, gem = 0;
-    for (const r of rocks) if (r.inside) { if (r.gem) gem++; else if (r.ore) gold++; else if (r.mat === 2) hard++; else stone++; }
+    let stone = 0, hard = 0, gold = 0, gem = 0, ruby = 0;
+    for (const r of rocks) if (r.inside) { if (r.ruby) ruby++; else if (r.gem) gem++; else if (r.ore) gold++; else if (r.mat === 2) hard++; else stone++; }
     shop.quoteT = Math.min(1, shop.quoteT + dt * 3);
-    shop.quote = { stone, hard, gold, gem, total: stone * PRICE.stone + hard * PRICE.hard + gold * PRICE.gold + gem * PRICE.gem };
+    // gems aren't sold: you keep them to pay for the big upgrades
+    shop.quote = { stone, hard, gold, gem, ruby, total: stone * PRICE.stone + hard * PRICE.hard + gold * PRICE.gold };
   } else { shop.quoteT = Math.max(0, shop.quoteT - dt * 3); if (shop.quoteT === 0) shop.quote = null; }
 }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -2443,10 +2759,14 @@ function drawShopFront() {
   const q = shop.quote, a = shop.quoteT;
   let lines;
   if (q && a > 0) {
-    if (!q.stone && !q.hard && !q.gold && !q.gem) lines = ['Empty pouch.', 'Nothing to pay for.'];
+    if (!q.stone && !q.hard && !q.gold && !q.gem && !q.ruby) lines = ['Empty pouch.', 'Nothing to pay for.'];
     else {
-      const parts = []; if (q.stone) parts.push(`${q.stone} stone`); if (q.hard) parts.push(`${q.hard} hard`); if (q.gold) parts.push(`${q.gold} gold`); if (q.gem) parts.push(`${q.gem} emerald${q.gem > 1 ? 's' : ''}`);
-      lines = [parts.join(', '), `I'll give you ${q.total} coin${q.total === 1 ? '' : 's'}.`, 'Tap me to sell.'];
+      const parts = []; if (q.stone) parts.push(`${q.stone} stone`); if (q.hard) parts.push(`${q.hard} hard`); if (q.gold) parts.push(`${q.gold} gold`);
+      const keep = []; if (q.gem) keep.push(`${q.gem} emerald${q.gem > 1 ? 's' : ''}`); if (q.ruby) keep.push(`${q.ruby} rub${q.ruby > 1 ? 'ies' : 'y'}`);
+      lines = [];
+      if (parts.length) lines.push(parts.join(', '), `I'll give you ${q.total} coin${q.total === 1 ? '' : 's'}.`);
+      if (keep.length) lines.push(`You keep ${keep.join(' and ')}.`);
+      lines.push(parts.length ? 'Tap me to sell.' : 'Tap me to bank them.');
     }
   } else lines = shop.thanksT > 0 ? ['Pleasure doing', 'business.'] : ['Set your pouch', 'on the bench.'];
   const alpha = q ? 0.35 + a * 0.65 : 0.75;
@@ -2502,7 +2822,7 @@ function render() {
     ctx.strokeStyle = 'rgba(234,223,206,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
   }
   // a full pouch: a glowing arrow points back to the shop
-  if (bag.count >= BAG_MAX && camTarget === 0) {
+  if (bag.count >= bagMax() && camTarget === 0) {
     const p = 0.5 + 0.5 * Math.sin(tNow * 5), x = 16 - p * 5, y = H * 0.3;
     ctx.save(); ctx.shadowColor = '#ffc44d'; ctx.shadowBlur = 10 + p * 14;
     ctx.fillStyle = `rgba(255,${196 + p * 40 | 0},90,${0.75 + p * 0.25})`;
@@ -2516,9 +2836,9 @@ function render() {
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '700 34px "Space Grotesk", system-ui, sans-serif'; ctx.fillStyle = '#f3c25a'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 8;
     ctx.fillText(`Depth ${depth}`, camX + W / 2, H * 0.36);
-    const gems = goldCells.some(g => g.gem && grid[g.i]);
-    ctx.font = '600 14px "Space Grotesk", system-ui, sans-serif'; ctx.fillStyle = gems ? '#7dffb8' : '#eadfce';
-    ctx.fillText(gems ? 'Emeralds in this wall' : 'More gold in this wall', camX + W / 2, H * 0.36 + 30);
+    const gems = goldCells.some(g => g.gem && !g.ruby && grid[g.i]), rubies = goldCells.some(g => g.ruby && grid[g.i]);
+    ctx.font = '600 14px "Space Grotesk", system-ui, sans-serif'; ctx.fillStyle = rubies ? '#ff8aa0' : gems ? '#7dffb8' : '#eadfce';
+    ctx.fillText(rubies ? (gems ? 'Rubies and emeralds in this wall' : 'Rubies in this wall') : gems ? 'Emeralds in this wall' : 'More gold in this wall', camX + W / 2, H * 0.36 + 30);
     ctx.restore();
   }
 }
@@ -2720,6 +3040,13 @@ window.__pit = {
   fractures: () => fractures.map(f => `${f.stacks}/${f.need}:${f.cells.size}`),
   dyn: () => ({ mode: dyn.mode, n: save.dynamite || 0, stick: dyn.stick && { x: dyn.stick.x | 0, y: dyn.stick.y | 0, a: +dyn.stick.a.toFixed(2), planted: dyn.stick.planted, fuse: +dyn.stick.fuse.toFixed(2), fuseL: dyn.stick.fuseL | 0 }, match: dyn.match && { x: dyn.match.x | 0, y: dyn.match.y | 0, lit: +dyn.match.lit.toFixed(1), rub: dyn.match.rub | 0 } }),
   giveDyn: (n) => { save.dynamite = n; updateHud(); },
+  fillGems: (e, r) => { for (let k = 0; k < e + r; k++) setTimeout(() => spawnRock(bag.cen.x + (Math.random() - 0.5) * 6, bag.cen.y, 0, 0, k < e ? 6 : 7), k * 150); },
+  wallGems: () => ({ em: goldCells.filter(g => g.gem && !g.ruby && grid[g.i]).length, ru: goldCells.filter(g => g.ruby && grid[g.i]).length }),
+  quote: () => shop.quote,
+  gems: (e, r) => { save.emeralds = e; save.rubies = r; persist(); updateHud(); },
+  lv: () => Object.assign({}, save.lv),
+  treeState: () => tree.open ? { sel: tree.sel, cx: tree.cx | 0, cy: tree.cy | 0, nodes: tree.nodes.map(n => n.id + ':' + nodeState(n)).join(' ') } : null,
+  treeNodeScreen: (id) => { const n = treeNode(id), r = tree.cv.getBoundingClientRect(); return { x: r.left + tree.ox + (n.x - tree.cx) * tree.zoom, y: r.top + tree.oy + (n.y - tree.cy) * tree.zoom }; },
   explodeAt: (x, y) => explode(x, y, 0),
   audio: () => ({ state: AC ? AC.state : 'none', voices }),
   sfxAll: () => { audioInit(); const out = []; for (const k of Object.keys(SFX)) { try { if (AC) SFX[k](0.7); } catch (e) { out.push(k + ':' + e.message); } } return out; },
