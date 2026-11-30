@@ -68,7 +68,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v30</div>
+  <div id="ver">v31</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
@@ -823,7 +823,7 @@ function fractureCrit(x, y, mat, charged) {
   if (pick.tool !== 'pick' || !FRACTURE_NEED[mat]) return;
   let f = fractureAt(x, y);
   if (f) { addStack(f, x, y, charged ? 2 : 1); return; }
-  if (Math.random() > (charged ? 0.12 : 0.06)) return; // starting a crack takes a crit, and they're rare
+  if (Math.random() > (charged ? 0.06 : 0.03)) return; // starting a crack takes a crit, and they're rare
   const ang = inwardAngle(x, y);
   f = { x, y, ang, mat, stacks: 0, need: FRACTURE_NEED[mat], t: 0, cracks: [], cells: new Map(), boom: -1, creep: 0, loot: 0, gems: 0 };
   fractures.push(f);
@@ -865,7 +865,7 @@ function stepBoom(f, dt) {
   for (const c of f.cracks) {
     const upto = Math.floor(ease * (c.pts.length - 1));
     for (; c.done <= upto; c.done++) {
-      const p = c.pts[c.done], gx = Math.floor(p.x / CS), gy = Math.floor(p.y / CS), r = c.w > 1.3 && c.done < c.pts.length * 0.6 ? 1 : 0;
+      const p = c.pts[c.done], gx = Math.floor(p.x / CS), gy = Math.floor(p.y / CS), r = 0; // only the blocks on the crack line itself break
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         const xx = gx + dx, yy = gy + dy; if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue;
         const i = yy * cols + xx;
@@ -881,7 +881,7 @@ function stepBoom(f, dt) {
 function finishShatter(f) {
   const at = fractures.indexOf(f); if (at < 0) return;
   fractures.splice(at, 1);
-  const cx0 = f.x, cy0 = f.y, R = 18 + f.need * 6;
+  const cx0 = f.x, cy0 = f.y, R = 8 + f.need * 3;
   const cx = Math.floor(cx0 / CS), cy = Math.floor(cy0 / CS), cr = Math.ceil(R / CS) + 1;
   for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
     if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
