@@ -33,6 +33,8 @@ body{position:relative}
 #tools{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;pointer-events:auto}
 #tools button,#storeBtn{font:600 12px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(234,223,206,.18);padding:8px 10px;border-radius:8px;letter-spacing:.03em;min-height:36px}
 #tools button[aria-pressed="true"]{border-color:var(--lamp);color:var(--lamp)}
+#tools button.dyn{border-color:rgba(224,74,58,.6);color:#ff9a8a}
+#tools button.dyn[aria-pressed="true"]{background:rgba(184,35,28,.35);color:#ffd2c8}
 #storeBtn{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));border-color:rgba(243,181,74,.45);display:none}
 #tools button:focus-visible,#storeBtn:focus-visible,#store button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #store{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,5,3,.6);pointer-events:auto;padding:12px}
@@ -66,7 +68,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v28</div>
+  <div id="ver">v29</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
@@ -180,6 +182,10 @@ function genGrid(d) {
 function setDepth(d, slide, carryBag) {
   let old = null;
   if (slide) { old = document.createElement('canvas'); old.width = wallCv.width; old.height = wallCv.height; old.getContext('2d').drawImage(wallCv, 0, 0); }
+  {
+    if (dyn.stick && dyn.stick.planted && dyn.stick.fuse < 0) save.dynamite = Math.min(DYN_MAX, (save.dynamite || 0) + 1);
+    dyn.stick = null; dyn.match = null; dyn.mode = null; if (typeof updateHud === 'function' && W) setTimeout(updateHud, 0);
+  }
   depth = d; genGrid(d);
   wctx.clearRect(0, 0, cols * CS, rows * CS);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) drawCell(x, y);
@@ -365,6 +371,8 @@ const TOOLS = {
   pick:   { name: 'Pickaxe', price: 80 }
 };
 const save = { coins: 0, owned: ['fist'], tool: 'fist' };
+const DYN_MAX = 3, DYN_PRICE = 20, STICK_L = 30, FUSE_L = 11, MATCH_L = 18, FUSE_TIME = 3;
+const dyn = { mode: null, stick: null, match: null, blasts: [] }; // mode: null | 'stick' | 'match'
 try { const d = JSON.parse(localStorage.getItem('pickaxe-pit-save') || 'null'); if (d && Array.isArray(d.owned)) Object.assign(save, d); } catch (e) { }
 function persist() { try { localStorage.setItem('pickaxe-pit-save', JSON.stringify(save)); } catch (e) { } }
 function inertiaOf(parts) { // parts: [{m, a, b, k}] point masses with a little spread k
@@ -639,6 +647,18 @@ const SFX = {
   buy() { [0, 2, 4, 5].forEach((n, i) => voice({ w: 'triangle', f: NOTES[n] * 2, d: 0.4, v: 0.08, dl: i * 0.07 })); },
   click() { voice({ w: 'sine', f: 900, d: 0.035, v: 0.06 }); },
   depth() { voice({ w: 'noise', fl: 'bandpass', ff: 200, ff2: 2400, q: 1.4, d: 0.75, v: 0.24, a: 0.25 }); voice({ w: 'sine', f: 55, d: 0.9, v: 0.25, a: 0.1 }); ping(784, 0.06, 0.5, 0.45); ping(1174.7, 0.06, 0.6, 0.55); },
+  plant() { voice({ w: 'sine', f: 160, f2: 80, d: 0.12, v: 0.25 }); voice({ w: 'noise', fl: 'bandpass', ff: 900, ff2: 400, q: 1.5, d: 0.18, v: 0.18 }); },
+  scratch() { voice({ w: 'noise', fl: 'bandpass', ff: rnd(2500, 4500), q: 2, d: 0.05, v: 0.12 }); },
+  ignite() { voice({ w: 'noise', fl: 'highpass', ff: 1200, ff2: 4000, d: 0.35, v: 0.2, a: 0.02 }); voice({ w: 'noise', fl: 'lowpass', ff: 700, d: 0.3, v: 0.12, a: 0.05 }); for (let i = 0; i < 5; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(2000, 6000), q: 5, d: 0.015, v: 0.08, dl: rnd(0, 0.25) }); },
+  fuse() { voice({ w: 'noise', fl: 'highpass', ff: rnd(4500, 6500), d: 0.11, v: 0.07, a: 0.01 }); if (Math.random() < 0.4) voice({ w: 'noise', fl: 'bandpass', ff: rnd(2500, 5000), q: 6, d: 0.012, v: 0.08 }); },
+  matchOut() { voice({ w: 'noise', fl: 'lowpass', ff: 1500, ff2: 300, d: 0.25, v: 0.1, a: 0.02 }); },
+  dynamite() { // the big one: a deep blast, a roar of rock and a long tail of falling debris
+    voice({ w: 'sine', f: 90, f2: 24, d: 1.3, v: 0.75 });
+    voice({ w: 'triangle', f: 60, f2: 30, d: 0.8, v: 0.3 });
+    voice({ w: 'noise', fl: 'lowpass', ff: 2500, ff2: 90, d: 1.6, v: 0.7 });
+    voice({ w: 'noise', fl: 'highpass', ff: 2000, d: 0.3, v: 0.25 });
+    for (let i = 0; i < 26; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(700, 4000), q: 3, d: rnd(0.02, 0.06), v: rnd(0.04, 0.12), dl: 0.15 + Math.pow(Math.random(), 1.5) * 1.6 });
+  },
   rumble() { voice({ w: 'noise', fl: 'lowpass', ff: 350, d: 0.55, v: 0.28, a: 0.03 }); for (let i = 0; i < 6; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(800, 2500), q: 3, d: 0.03, v: 0.07, dl: rnd(0, 0.4) }); }
 };
 // play a sound, at most once per `gap` seconds for that sound, and never more than a few dozen voices at once
@@ -771,7 +791,7 @@ function crackLine(f, x, y, ang, len, width, delay) {
     const gx = Math.floor(px / CS), gy = Math.floor(py / CS);
     if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) break;
     const m = grid[gy * cols + gx];
-    if (m === 9) break; // bedrock stops it; it runs on through dark rock, though a shatter only breaks dark rock it started in
+    if (m === 9) break; // only bedrock stops it
     if (!m && inRock && ++gap > 4) break; // it jumps a little pocket of air, but ends where the rock does
     if (m && k * CRACK_STEP > 24) { inRock = true; gap = 0; } // (the hole right at the strike doesn't end it)
     // the stretch through the hole you just made counts too, so the next swing there lands on the crack.
@@ -803,7 +823,7 @@ function fractureCrit(x, y, mat, charged) {
   if (pick.tool !== 'pick' || !FRACTURE_NEED[mat]) return;
   let f = fractureAt(x, y);
   if (f) { addStack(f, x, y, charged ? 2 : 1); return; }
-  if (Math.random() > (charged ? 0.25 : 0.06)) return; // starting a crack takes a crit, and they're rare
+  if (Math.random() > (charged ? 0.12 : 0.06)) return; // starting a crack takes a crit, and they're rare
   const ang = inwardAngle(x, y);
   f = { x, y, ang, mat, stacks: 0, need: FRACTURE_NEED[mat], t: 0, cracks: [], cells: new Map(), boom: -1, creep: 0, loot: 0, gems: 0 };
   fractures.push(f);
@@ -831,7 +851,7 @@ function addStack(f, x, y, n, fresh) {
   if (done) { f.boom = 0; f.chained = new Set(); buzz(60); sfx('shatterStart', 1, 0.2); }
 }
 function lootBreak(f, i) {
-  const m = grid[i]; if (!m || m === 9 || (m === 2 && f.mat !== 2)) return;
+  const m = grid[i]; if (!m || m === 9) return; // a shatter breaks through anything but bedrock, dark rock too
   const x = i % cols, y = (i / cols) | 0;
   grid[i] = 0; broken++; markDirty(x, y);
   // plain rock just crumbles away; gold and gems drop out right where they were in the wall
@@ -1285,7 +1305,7 @@ cvs.addEventListener('pointerdown', e => {
   }
   // anywhere else: take hold of the tool, trackpad style. The aim starts at the tool's grip, wherever your finger is.
   if (pickPtr === null) {
-    const g = wpt(0, 0), s = screenPts.get(e.pointerId);
+    const g = itemPos() || wpt(0, 0), s = screenPts.get(e.pointerId);
     padFrom = { x: s.x, y: s.y }; padAim = { x: clamp(g.x - camX, 4, W - 4), y: clamp(g.y, 4, H - 4) };
     pick.held = true; pickPtr = e.pointerId;
     fingerFrom = fingerTo = fingerCur = padTarget(s);
@@ -1387,10 +1407,32 @@ function updateHud() {
   const bar = document.getElementById('tools'); bar.innerHTML = '';
   for (const k of ['fist', 'chisel', 'shovel', 'pick']) if (save.owned.includes(k)) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = TOOLS[k].name; b.setAttribute('aria-pressed', save.tool === k ? 'true' : 'false');
-    b.addEventListener('click', () => { if (save.tool === k) return; save.tool = k; persist(); resetPick(); updateHud(); });
+    b.addEventListener('click', () => { if (dyn.mode) endItem(); if (save.tool === k) return; save.tool = k; persist(); resetPick(); updateHud(); });
     bar.appendChild(b);
   }
+  { // dynamite: place a stick, then the match to light it
+    const n = save.dynamite || 0, s = dyn.stick, waiting = s && s.planted && s.fuse < 0;
+    if (n > 0 || waiting) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'dyn';
+      b.textContent = waiting ? 'Match' : `Dynamite \u00d7${n}`;
+      b.setAttribute('aria-pressed', dyn.mode ? 'true' : 'false');
+      b.addEventListener('click', () => {
+        sfx('click', 1, 0.05);
+        if (dyn.mode) { endItem(); return; }
+        if (waiting) startItem('match'); else if ((save.dynamite || 0) > 0 && !(s && s.fuse >= 0)) startItem('stick');
+      });
+      bar.appendChild(b);
+    }
+  }
   const list = document.getElementById('storeList'); list.innerHTML = '';
+  { // dynamite sticks: carry up to three
+    const n = save.dynamite || 0, d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = `<b>Dynamite <span style="opacity:.7">${n}/${DYN_MAX}</span></b><p>Chisel a narrow hole, push a stick in, rub a match on the rock to light it and touch it to the fuse. Breaks anything but bedrock.</p>`;
+    const b = document.createElement('button'); b.type = 'button';
+    b.textContent = n >= DYN_MAX ? 'Full' : `Buy \u00b7 ${DYN_PRICE} coins`; b.disabled = n >= DYN_MAX || save.coins < DYN_PRICE;
+    b.addEventListener('click', () => { if ((save.dynamite || 0) >= DYN_MAX || save.coins < DYN_PRICE) return; save.coins -= DYN_PRICE; save.dynamite = (save.dynamite || 0) + 1; persist(); buzz(30); sfx('buy', 1, 0.2); updateHud(); });
+    d.appendChild(b); list.appendChild(d);
+  }
   for (const k of ['chisel', 'shovel', 'pick']) {
     const d = document.createElement('div'); d.className = 'item';
     const own = save.owned.includes(k);
@@ -1794,10 +1836,191 @@ function collideRockGrid(r) {
 }
 
 function step() {
-  stepPick();
+  if (!dyn.mode) stepPick();
+  stepItems();
   stepBag();
   stepRocks();
   shovelRocks();
+}
+
+// ---------- dynamite ----------
+// Buy up to three sticks in the shop. Chisel a narrow hole, push a stick into it (it seats itself once it's deep
+// enough), then strike a match by rubbing it fast along the rock and touch the flame to the fuse.
+// While you're placing a stick or holding the match, your finger moves that instead of your tool.
+function itemPos() { return dyn.mode === 'stick' ? { x: dyn.stick.x, y: dyn.stick.y } : dyn.mode === 'match' ? { x: dyn.match.x, y: dyn.match.y } : null; }
+// a straight piece (from x,y pointing along a, length L) is clear of rock along its middle line
+function segClear(x, y, a, L) { for (let k = 0; k <= 6; k++) { const t = L * k / 6; if (solidPx(x + Math.cos(a) * t, y + Math.sin(a) * t)) return false; } return true; }
+// how much of a stick lies in a narrow hole: rock close by on both sides of it
+function stickSeat(x, y, a) {
+  const nx = -Math.sin(a), ny = Math.cos(a); let n = 0, tip = 0;
+  for (let k = 1; k <= 8; k++) {
+    const t = STICK_L * k / 8, px = x + Math.cos(a) * t, py = y + Math.sin(a) * t;
+    let l = false, r = false; for (let d = 3; d <= 12; d += 3) { if (solidPx(px + nx * d, py + ny * d)) l = true; if (solidPx(px - nx * d, py - ny * d)) r = true; }
+    if (l && r) { n++; if (k >= 6) tip++; }
+  }
+  return n >= 6 && tip >= 2;
+}
+function startItem(mode) {
+  if (mode === 'stick') {
+    const g = wpt(0, 0); let sx = g.x;
+    for (let d = 0; d < 400 && !segClear(sx, g.y, 0, STICK_L); d += 8) sx = g.x - d; // start in open air
+    dyn.stick = { x: sx, y: g.y, a: 0, planted: false, fuse: -1 };
+    popups.push({ x: g.x, y: g.y - 24, text: 'Push it into a chiselled hole', t: 0 });
+  } else {
+    const s = dyn.stick, bx = s.x - Math.cos(s.a) * (FUSE_L + 30), by = s.y - Math.sin(s.a) * (FUSE_L + 30);
+    const p = solidPx(bx, by) ? wpt(0, 0) : { x: bx, y: by };
+    dyn.match = { x: p.x, y: p.y, a: -1.0, lit: 0, rub: 0, vx: 0, vy: 0 }; // held head-up, like in a hand
+    popups.push({ x: p.x, y: p.y - 24, text: 'Rub the match on rock to light it', t: 0 });
+  }
+  dyn.mode = mode; regrabItem(); updateHud();
+}
+// the finger now drives the new item from where it is, trackpad style
+function regrabItem() {
+  if (pickPtr === null) return;
+  const s = screenPts.get(pickPtr), g = itemPos() || wpt(0, 0); if (!s) return;
+  padFrom = { x: s.x, y: s.y }; padAim = { x: clamp(g.x - camX, 4, W - 4), y: clamp(g.y, 4, H - 4) };
+  fingerFrom = fingerTo = fingerCur = padTarget(s);
+}
+function endItem() {
+  if (dyn.mode === 'stick' && dyn.stick && !dyn.stick.planted) dyn.stick = null; // an unplaced stick goes back in your pocket
+  if (dyn.mode === 'match') dyn.match = null;
+  dyn.mode = null; regrabItem(); updateHud();
+}
+// move a held item toward the finger without passing through rock; it slides along walls
+function moveItem(o, L, follow) {
+  const t = fingerCur; if (!t || !pick.held) return 0;
+  const k = 1 - Math.exp(-28 * DT), dx = (t.x - o.x) * k, dy = (t.y - o.y) * k;
+  const tryMove = (mx, my) => { if (segClear(o.x + mx, o.y + my, o.a, L)) { o.x += mx; o.y += my; return true; } return false; };
+  const ux = Math.cos(o.a), uy = Math.sin(o.a), along = dx * ux + dy * uy;
+  if (!tryMove(dx, dy) && !tryMove(ux * along, uy * along)) { if (!tryMove(dx, 0)) tryMove(0, dy); }
+  // it turns to point the way it's being moved, unless that would put it into the rock
+  const sp = Math.hypot(dx, dy) / DT;
+  if (follow && sp > 60) {
+    const want = Math.atan2(dy, dx); let da = wrapA(want - o.a); da *= 1 - Math.exp(-6 * DT);
+    if (segClear(o.x, o.y, o.a + da, L)) o.a += da;
+  }
+  return sp;
+}
+function stepItems() {
+  const s = dyn.stick, m = dyn.match;
+  if (dyn.mode === 'stick' && s && !s.planted) {
+    moveItem(s, STICK_L, true);
+    if (stickSeat(s.x, s.y, s.a)) {
+      // the fuse trails back out of the hole so the match can reach it
+      s.fuseL = FUSE_L;
+      for (let t = 0; t < 90; t += 2) {
+        const px = s.x - Math.cos(s.a) * t, py = s.y - Math.sin(s.a) * t, nx = -Math.sin(s.a), ny = Math.cos(s.a);
+        let l = false, r = false; for (let d = 3; d <= 12; d += 3) { if (solidPx(px + nx * d, py + ny * d)) l = true; if (solidPx(px - nx * d, py - ny * d)) r = true; }
+        if (!(l && r)) { s.fuseL = Math.max(FUSE_L, t + 10); break; }
+      }
+      s.planted = true; save.dynamite = Math.max(0, (save.dynamite || 0) - 1); persist();
+      spawnDust(s.x + Math.cos(s.a) * STICK_L, s.y + Math.sin(s.a) * STICK_L, 0, 0, 6, 'rgb(170,155,140)');
+      buzz(20); sfx('plant', 1, 0.2);
+      startItem('match');
+    }
+  }
+  if (dyn.mode === 'match' && m) {
+    const ox = m.x, oy = m.y;
+    const sp = moveItem(m, MATCH_L, false);
+    const hx = m.x + Math.cos(m.a) * MATCH_L, hy = m.y + Math.sin(m.a) * MATCH_L;
+    // striking: rub the head fast along rock
+    if (!m.lit) {
+      let near = false; for (let k = 0; k < 8 && !near; k++) near = solidPx(hx + Math.cos(k * Math.PI / 4) * 5, hy + Math.sin(k * Math.PI / 4) * 5);
+      if (near && sp > 180) {
+        m.rub += Math.hypot(m.x - ox, m.y - oy); sfx('scratch', 1, 0.06);
+        if (Math.random() < 0.3) spawnSparks(hx, hy, 0, -100, 1, true);
+        if (m.rub > 45) { m.lit = 14; sfx('ignite', 1, 0.3); spawnSparks(hx, hy, 0, -150, 10, true); buzz(15); popups.push({ x: hx, y: hy - 20, text: 'Touch it to the fuse', t: 0 }); }
+      } else m.rub = Math.max(0, m.rub - DT * 15);
+    } else {
+      m.lit -= DT;
+      if (m.lit <= 0) { m.lit = 0; m.rub = 0; spawnSmoke(hx, hy, 2); sfx('matchOut', 1, 0.3); }
+      // the flame reaches the fuse
+      if (s && s.planted && s.fuse < 0) {
+        const fx = s.x - Math.cos(s.a) * s.fuseL, fy = s.y - Math.sin(s.a) * s.fuseL;
+        if (Math.hypot(hx - fx, hy - fy) < 14) {
+          s.fuse = 0; sfx('ignite', 1, 0.1); buzz(25);
+          popups.push({ x: fx, y: fy - 20, text: 'RUN!', t: 0, big: true });
+          dyn.match = null; dyn.mode = null; regrabItem(); updateHud();
+        }
+      }
+    }
+  }
+  // a lit fuse burns down and the stick goes off
+  if (s && s.fuse >= 0) {
+    s.fuse += DT / FUSE_TIME;
+    const k = Math.min(1, s.fuse), FL = s.fuseL || FUSE_L, fx = s.x - Math.cos(s.a) * FL * (1 - k), fy = s.y - Math.sin(s.a) * FL * (1 - k);
+    if (Math.random() < 0.6) spawnSparks(fx, fy, 0, -60, 1, Math.random() < 0.5);
+    sfx('fuse', 1, 0.09);
+    if (s.fuse >= 1) { dyn.stick = null; explode(s.x + Math.cos(s.a) * STICK_L * 0.5, s.y + Math.sin(s.a) * STICK_L * 0.5, s.a); updateHud(); }
+  }
+}
+// the blast breaks everything but bedrock, throws whatever is loose, and stresses any cracks nearby
+function explode(x, y, a) {
+  const R = 88, cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(R / CS) + 1;
+  for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
+    if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+    const d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y);
+    if (d < R * (0.72 + 0.4 * vnoise(gx * 0.45 + x, gy * 0.45))) breakLoose(gy * cols + gx, d < R * 0.5 ? 0.18 : 0.32);
+  }
+  for (const r of rocks) {
+    if (r.inside) continue;
+    const dx = r.x - x, dy = r.y - y, d = Math.hypot(dx, dy); if (d > R * 2.2 || d < 1) continue;
+    const kick = (1 - d / (R * 2.2)) * 1400 * DT; r.held = false; r.px = r.x - dx / d * kick; r.py = r.y - dy / d * kick - 300 * DT * (1 - d / (R * 2.2));
+  }
+  { const g = wpt(0, 0), dx = g.x - x, dy = g.y - y, d = Math.hypot(dx, dy); if (d < R * 1.8 && d > 1 && !pick.stuck) { const kick = (1 - d / (R * 1.8)) * 700; pick.vx += dx / d * kick; pick.vy += dy / d * kick - 200; } }
+  for (const f of fractures) if (f.boom < 0) for (const [i] of f.cells) { if (Math.hypot((i % cols) * CS - x, ((i / cols) | 0) * CS - y) < R * 1.6) { addStack(f, x, y, 2); break; } }
+  chargedBurst(x, y, 0, -400); chargedBurst(x, y, 0, 400);
+  for (let k = 0; k < 14; k++) spawnSmoke(x + (Math.random() - 0.5) * R, y + (Math.random() - 0.5) * R, 2);
+  flashes.push({ x, y, t: 0, R: R * 2.4 });
+  dyn.blasts.push({ x, y, t: 0 });
+  shake = 22; buzz(200); sfx('dynamite', 1, 0.2);
+}
+function drawStick(s) {
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
+  // the fuse comes out of the back end; burnt fuse is gone
+  const burnt = s.fuse >= 0 ? Math.min(1, s.fuse) : 0, FL = s.fuseL || FUSE_L, end = -FL * (1 - burnt);
+  ctx.strokeStyle = '#d9cdb5'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(end * 0.5, -2.5 * (1 - burnt), end, -1.5 * (1 - burnt)); ctx.stroke();
+  if (s.planted && s.fuse < 0) { ctx.fillStyle = `rgba(255,211,110,${0.5 + 0.4 * Math.sin(tNow * 6)})`; ctx.fillRect(end - 2, -3.5, 3, 3); } // the fuse's end, where the flame goes
+  if (s.fuse >= 0) { const g = ctx.createRadialGradient(end, 0, 0, end, 0, 7); g.addColorStop(0, 'rgba(255,240,180,1)'); g.addColorStop(1, 'rgba(255,140,40,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(end, 0, 7, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = '#b8231c'; ctx.fillRect(0, -3.5, STICK_L, 7);
+  ctx.fillStyle = '#e04a3a'; ctx.fillRect(0, -3.5, STICK_L, 2);
+  ctx.fillStyle = '#7a1510'; ctx.fillRect(0, 2, STICK_L, 1.5);
+  ctx.fillStyle = '#efe2c4'; ctx.fillRect(STICK_L * 0.38, -3.5, 7, 7);
+  ctx.fillStyle = '#5a120c'; ctx.fillRect(STICK_L - 1.5, -3.5, 1.5, 7); ctx.fillRect(0, -3.5, 1.5, 7);
+  if (!s.planted) { ctx.globalAlpha = 0.5 + 0.3 * Math.sin(tNow * 6); ctx.strokeStyle = '#ffd36e'; ctx.lineWidth = 1; ctx.strokeRect(-0.5, -4, STICK_L + 1, 8); }
+  ctx.restore();
+}
+function drawMatch(m) {
+  const hx = m.x + Math.cos(m.a) * MATCH_L, hy = m.y + Math.sin(m.a) * MATCH_L;
+  ctx.strokeStyle = '#d6b27a'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(hx, hy); ctx.stroke();
+  ctx.fillStyle = m.lit ? '#2b1a12' : '#c9402e'; ctx.beginPath(); ctx.arc(hx, hy, 2.8, 0, Math.PI * 2); ctx.fill();
+  if (m.lit) {
+    const fl = 1 + 0.25 * Math.sin(tNow * 31) + 0.15 * Math.sin(tNow * 17), fade = Math.min(1, m.lit / 2);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(hx, hy - 3, 0, hx, hy - 3, 22 * fl); g.addColorStop(0, `rgba(255,190,90,${0.45 * fade})`); g.addColorStop(1, 'rgba(255,120,30,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy - 3, 22 * fl, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(255,170,60,${0.9 * fade})`; ctx.beginPath(); ctx.ellipse(hx, hy - 4 * fl, 3 * fade + 1, 6 * fl * fade + 1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(255,245,200,${fade})`; ctx.beginPath(); ctx.ellipse(hx, hy - 2.5 * fl, 1.5, 3 * fl * fade + 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  } else if (m.rub > 0) { ctx.fillStyle = `rgba(255,200,120,${Math.min(0.8, m.rub / 45)})`; ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2); ctx.fill(); }
+}
+function drawItems() {
+  if (dyn.stick) drawStick(dyn.stick);
+  if (dyn.match) drawMatch(dyn.match);
+  const p = itemPos();
+  if (p) {
+    if (pick.held && fingerCur) { ctx.beginPath(); ctx.arc(fingerCur.x, fingerCur.y, 7, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(243,181,74,.45)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    else { const pr = 11 + Math.sin(tNow * 4) * 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, pr, 0, Math.PI * 2); ctx.strokeStyle = `rgba(243,181,74,${0.55 + Math.sin(tNow * 4) * 0.25})`; ctx.lineWidth = 2.2; ctx.stroke(); }
+  }
+  // a blast's scorch: a hot glow that fades
+  for (let k = dyn.blasts.length - 1; k >= 0; k--) {
+    const b = dyn.blasts[k]; b.t += 1 / 60; if (b.t > 1.2) { dyn.blasts.splice(k, 1); continue; }
+    const a = 1 - b.t / 1.2; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, 110); g.addColorStop(0, `rgba(255,200,120,${0.8 * a})`); g.addColorStop(0.4, `rgba(255,110,40,${0.35 * a})`); g.addColorStop(1, 'rgba(255,80,20,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, 110, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
 }
 
 // ---------- rendering ----------
@@ -2240,8 +2463,9 @@ function render() {
   if (camX < -0.5) drawShopFront();
   drawFractures();
   drawFx();
-  drawTool();
-  if (!pick.held) {
+  if (!dyn.mode) drawTool();
+  drawItems();
+  if (!pick.held && !dyn.mode) {
     const g = wpt(0, 0), pr = 11 + Math.sin(tNow * 4) * 2.5;
     ctx.beginPath(); ctx.arc(g.x, g.y, pr, 0, Math.PI * 2);
     ctx.strokeStyle = `rgba(243,181,74,${0.55 + Math.sin(tNow * 4) * 0.25})`; ctx.lineWidth = 2.2; ctx.stroke();
@@ -2324,6 +2548,7 @@ function tick(now) {
   let dt = (now - last) / 1000; last = now;
   if (dt > 0.05) dt = 0.05;
   tNow += dt;
+  if (dyn.mode && camX < -20) endItem();
   acc += dt;
   let n = Math.floor(acc / DT); acc -= n * DT;
   if (n > 0 && fingerFrom && fingerTo) {
@@ -2467,6 +2692,9 @@ window.__pit = {
   critAt: (x, y) => { impact(x, y, 600, 0, 900, 0); fractureCrit(x, y, matAt(x, y) || 1, false); },
   strikeAt: (x, y, charged) => { pick.tool = 'pick'; const mat = matAt(x, y); const cr = fractureAt(x, y); impact(x, y, 600, 0, 900, charged ? 1 : 0); if (cr && fractures.includes(cr)) addStack(cr, x, y, charged ? 2 : 1); else fractureCrit(x, y, mat, charged); return fractures.map(f => `${f.stacks}/${f.need}`).join(','); },
   fractures: () => fractures.map(f => `${f.stacks}/${f.need}:${f.cells.size}`),
+  dyn: () => ({ mode: dyn.mode, n: save.dynamite || 0, stick: dyn.stick && { x: dyn.stick.x | 0, y: dyn.stick.y | 0, a: +dyn.stick.a.toFixed(2), planted: dyn.stick.planted, fuse: +dyn.stick.fuse.toFixed(2), fuseL: dyn.stick.fuseL | 0 }, match: dyn.match && { x: dyn.match.x | 0, y: dyn.match.y | 0, lit: +dyn.match.lit.toFixed(1), rub: dyn.match.rub | 0 } }),
+  giveDyn: (n) => { save.dynamite = n; updateHud(); },
+  explodeAt: (x, y) => explode(x, y, 0),
   audio: () => ({ state: AC ? AC.state : 'none', voices }),
   sfxAll: () => { audioInit(); const out = []; for (const k of Object.keys(SFX)) { try { if (AC) SFX[k](0.7); } catch (e) { out.push(k + ':' + e.message); } } return out; },
   crackRate: (charged) => { let starts = 0; const keep = fractures.slice(); for (let t = 0; t < 2000; t++) { fractures.length = 0; fractureCrit(500, 200, 1, charged); if (fractures.length) starts++; } fractures.length = 0; fractures.push(...keep); return starts / 2000; },
