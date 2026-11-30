@@ -1,0 +1,2064 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0b0807"></head><body>
+<title>Pickaxe Pit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one full-screen landscape canvas, a thin HUD floating over the cave. Single dark look by choice. */
+:root{
+  --bg:#110d0b;
+  --ink:#eadfce;
+  --muted:#a08f7e;
+  --lamp:#f3b54a;
+  --panel:rgba(20,15,12,.72);
+  --display:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{position:relative}
+#c{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;inset:0;pointer-events:none;font-family:var(--display)}
+#hint{position:absolute;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);
+  background:var(--panel);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:500;letter-spacing:.01em;
+  transition:opacity .6s ease;white-space:nowrap}
+#hint b{color:var(--lamp);font-weight:700}
+#reset{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));
+  font:500 13px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.35);
+  padding:8px 12px;border-radius:8px;letter-spacing:.04em;text-transform:uppercase}
+#reset:focus-visible,#nav:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+#coins{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:6px;
+  background:var(--panel);padding:6px 12px;border-radius:999px;font:700 14px var(--display);color:#f3c25a}
+.depth{font:600 12px var(--display);color:var(--ink);opacity:.8;margin-left:6px;padding-left:9px;border-left:1px solid rgba(234,223,206,.2)}
+.coin{display:inline-block;width:12px;height:12px;background:#f3c25a;box-shadow:inset -3px -3px 0 #b8862a,inset 2px 2px 0 #ffe39a}
+#tools{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;pointer-events:auto}
+#tools button,#storeBtn{font:600 12px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(234,223,206,.18);padding:8px 10px;border-radius:8px;letter-spacing:.03em;min-height:36px}
+#tools button[aria-pressed="true"]{border-color:var(--lamp);color:var(--lamp)}
+#storeBtn{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));border-color:rgba(243,181,74,.45);display:none}
+#tools button:focus-visible,#storeBtn:focus-visible,#store button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+#store{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,5,3,.6);pointer-events:auto;padding:12px}
+#store[hidden]{display:none}
+#store .card{background:#1d1510;border:2px solid #5a3d22;border-radius:10px;width:min(560px,100%);max-height:100%;overflow:auto;padding:12px 14px;font-family:var(--display)}
+#store .head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#store .head #storeT{font-weight:700;font-size:16px;flex:1}
+#store .have{display:flex;align-items:center;gap:6px;color:#f3c25a;font-weight:700}
+#storeX{background:none;border:0;color:var(--ink);font-size:16px;width:36px;height:36px;border-radius:8px}
+#storeList{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.item{background:rgba(255,255,255,.04);border:1px solid rgba(234,223,206,.12);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.item b{font-size:14px}.item p{margin:0;color:var(--muted);font-size:12px;line-height:1.35;flex:1}
+.item button{font:700 13px var(--display);border-radius:6px;padding:8px;border:1px solid var(--lamp);background:rgba(243,181,74,.14);color:var(--lamp);min-height:36px}
+.item button:disabled{opacity:.45;border-color:rgba(234,223,206,.2);color:var(--muted);background:none}
+#fs{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));font:600 16px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(234,223,206,.18);border-radius:8px;min-width:40px;min-height:36px}
+#nav{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));
+  font:500 13px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.35);
+  padding:8px 12px;border-radius:8px;letter-spacing:.04em;text-transform:uppercase}
+#rotate{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;
+  background:var(--bg);font-family:var(--display);text-align:center;padding:24px;pointer-events:auto}
+#rotate .big{font-size:22px;font-weight:700}
+#rotate .small{color:var(--muted);font-size:14px}
+@media (orientation:portrait){#rotate{display:flex}}
+</style>
+
+<canvas id="c" aria-label="Mining area: swing the pickaxe at the stone wall, then carry rocks into the bag"></canvas>
+<div class="hud">
+  <div id="hint">Drag <b>anywhere</b> to move your tool. Touch rocks to grab them.</div>
+  <button id="reset" type="button">New wall</button>
+  <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
+  <button id="nav" type="button">&#9664; Shop</button>
+  <div id="coins"><span class="coin"></span><span id="coinN">0</span><span id="depthN" class="depth">Depth 1</span></div>
+  <div id="tools"></div>
+  <button id="storeBtn" type="button">Buy tools</button>
+  <div id="store" role="dialog" aria-modal="true" aria-labelledby="storeT" hidden>
+    <div class="card">
+      <div class="head"><div id="storeT">Tools</div><div class="have"><span class="coin"></span><span id="coinN2">0</span></div><button id="storeX" type="button" aria-label="Close">&#10005;</button></div>
+      <div id="storeList"></div>
+    </div>
+  </div>
+  <div id="rotate"><div class="big">Turn your phone sideways</div><div class="small">The mine is built for landscape.</div></div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const cvs = document.getElementById('c');
+const ctx = cvs.getContext('2d');
+const hintEl = document.getElementById('hint');
+
+// ---------- constants ----------
+const CS = 8;                 // world cell size in px
+const G = 2300;               // gravity px/s^2
+const DT = 1 / 240;           // physics step
+const IMPACT = 330;           // min tip speed (px/s) that chips stone
+const MAX_ROCKS = 520;
+const MAT = {
+  1: { hp: 0.9, c: [112, 100, 90] },        // stone
+  2: { hp: Infinity, c: [64, 62, 72] },     // hard stone: unbreakable
+  3: { hp: 1.35, c: [104, 92, 80] },         // ore-bearing stone
+  5: { hp: 2.2, c: [112, 70, 56] },          // the big boulder at the end of each depth: slow to dig through
+  6: { hp: 1.35, c: [62, 168, 118] },        // gem (emerald)
+  9: { hp: Infinity, c: [38, 33, 32] }      // bedrock
+};
+const UNBREAKABLE = m => m === 2 || m === 9;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+
+// ---------- noise ----------
+let seed = (Math.random() * 1e4) | 0;
+function hash(x, y) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed, 982451653)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+// ---------- world ----------
+let W = 0, H = 0;
+let viewW = 0, viewH = 0, DPR = 1, vs = 1, vox = 0, voy = 0;
+let cols, rows, grid, hp, maxhp, goldCells = [];
+let wallCv, wctx, bgCv;
+const dirty = new Set();
+let broken = 0;
+
+let depth = 1, depthBanner = 0, depthSlide = null;
+// one depth's wall: the further in you are, the more gold, and from depth 2 on, emeralds
+function genGrid(d) {
+  seed = (Math.random() * 1e4) | 0;
+  grid.fill(0); goldCells = [];
+  const floorRows = Math.max(6, Math.round(rows * 0.17));
+  const floorTop = rows - floorRows;
+  const wallX = cols * 0.6;
+  const bandX = cols - Math.max(6, Math.round(cols * 0.09)); // the boulder you dig through to reach the next depth
+  const oreT = Math.max(0.6, 0.74 - 0.014 * (d - 1));        // gold gets a little more common each depth
+  let face0 = cols;
+  for (let y = 0; y < rows; y++) {
+    const face = wallX + (vnoise(y * 0.07, 3.3) - 0.5) * cols * 0.16 + (vnoise(y * 0.35, 7.7) - 0.5) * 4;
+    if (y < floorTop) face0 = Math.min(face0, face);
+    for (let x = 0; x < cols; x++) {
+      // keep the floor under the bag flat
+      const ft = x < cols * 0.2 ? floorTop : floorTop + (vnoise(x * 0.08, 11.1) - 0.5) * 4;
+      if (!(x >= face || y >= ft || x >= bandX)) continue;
+      let m = 1;
+      if (vnoise(x * 0.09 + 40, y * 0.09) > 0.68) m = 2;
+      if (m === 1 && vnoise(x * 0.2 + 90, y * 0.2 + 90) > oreT) m = 3;
+      if (x >= bandX + (vnoise(y * 0.2, 5.5) - 0.5) * 2) m = 5;
+      if (y >= rows - 2) m = 9;
+      if (x < cols * 0.2 && m === 2) m = 1;
+      grid[y * cols + x] = m;
+    }
+  }
+  // emeralds: at least one on every second depth, sometimes one on the others, a few more the deeper you go
+  if (d >= 2) {
+    let n = (d % 2 === 0 ? 1 : (Math.random() < 0.5 ? 1 : 0)) + Math.floor((d - 2) / 4);
+    for (let tries = 0; n > 0 && tries < 400; tries++) {
+      const x = Math.floor(face0 + 3 + Math.random() * Math.max(1, bandX - face0 - 6)), y = 3 + Math.floor(Math.random() * (floorTop + 2));
+      if (grid[y * cols + x] !== 1 && grid[y * cols + x] !== 3) continue;
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Math.random() < 0.8 || (dx === 0 && dy === 0)) { const i = (y + dy) * cols + x + dx; if (grid[i] === 1 || grid[i] === 3 || grid[i] === 2) grid[i] = 6; }
+      n--;
+    }
+  }
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const i = y * cols + x, m = grid[i]; if (!m) continue;
+    maxhp[i] = hp[i] = MAT[m].hp * (0.85 + hash(x, y) * 0.3);
+    if ((m === 3 && hash(x + 9, y + 3) > 0.5) || m === 6) goldCells.push({ i, x, y, ph: hash(x + 1, y + 2) * 20, sp: 1.2 + hash(x + 4, y) * 1.6, gem: m === 6 });
+  }
+  broken = 0;
+  return floorTop;
+}
+// rebuild the mine for a depth, keeping the pouch and what's in it
+function setDepth(d, slide) {
+  let old = null;
+  if (slide) { old = document.createElement('canvas'); old.width = wallCv.width; old.height = wallCv.height; old.getContext('2d').drawImage(wallCv, 0, 0); }
+  depth = d; genGrid(d);
+  wctx.clearRect(0, 0, cols * CS, rows * CS);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) drawCell(x, y);
+  dirty.clear();
+  // loose rubble in the mine is left behind
+  for (let k = rocks.length - 1; k >= 0; k--) { const r = rocks[k]; if (!r.inside && r.x >= 0) rocks.splice(k, 1); }
+  if (pick.cx >= -20 || slide) { if (pickPtr !== null) { pickPtr = null; pick.held = false; fingerFrom = fingerTo = fingerCur = null; } if (pick.cx >= -20) resetPick(); }
+  // the pouch comes along: if the new wall is where it was, it's set back down on the floor by the entrance
+  if (bag.cen && bag.cen.x >= 0 && bag.pts.some(q => solidPx(q.x, q.y))) {
+    if (bag.carry !== null) { bag.carry = null; bag.carryAt = null; bag.carryIdx = null; }
+    const dx = bag.bx - bag.cen.x, dy = (bag.floorY - bag.R - 4) - bag.cen.y;
+    for (const q of bag.pts) { q.x += dx; q.y += dy; q.px = q.x; q.py = q.y; }
+    for (const t of bag.tails) for (const q of t) { q.x += dx; q.y += dy; q.px = q.x; q.py = q.y; }
+    for (const r of rocks) if (r.inside) { r.x += dx; r.y += dy; r.px = r.x; r.py = r.y; }
+    updateBagInfo();
+  }
+  if (slide) { depthSlide = { t: 0, old }; depthBanner = 2.2; buzz(60); }
+  updateHud();
+}
+function genWorld() {
+  W = viewW; H = viewH;
+  cols = Math.ceil(W / CS); rows = Math.ceil(H / CS);
+  grid = new Uint8Array(cols * rows);
+  hp = new Float32Array(cols * rows);
+  maxhp = new Float32Array(cols * rows);
+  depth = 1; depthSlide = null;
+  const floorTop = genGrid(depth);
+  wallCv = document.createElement('canvas');
+  wallCv.width = Math.ceil(cols * CS * DPR); wallCv.height = Math.ceil(rows * CS * DPR);
+  wctx = wallCv.getContext('2d');
+  wctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) drawCell(x, y);
+  buildBg();
+  rocks.length = 0; dust.length = 0; smoke.length = 0; sparks.length = 0; broken = 0;
+  resetPick();
+  layoutShop(floorTop);
+  camX = camTarget = 0;
+  makeBag(floorTop * CS);
+}
+
+// ---------- the shop: a room to the left of the mine (x < 0), one screen wide ----------
+// It has a flat floor level with the mine's, a stone bench, a lava pit beside the bench, and the shopkeeper.
+let SW = 0, SC = 0, camX = 0, camTarget = 0;
+const shop = { thanksT: 0, keeperBox: { x0: 0, y0: 0, x1: 0, y1: 0 }, bubble: null, floorRow: 0, benchX0: 0, benchX1: 0, benchRow: 0, lavaX0: 0, lavaX1: 0, lavaRow: 0, keeperX: 0, quote: null, quoteT: 0, melt: 0 };
+function layoutShop(floorTop) {
+  SW = W; SC = Math.ceil(SW / CS);
+  const c = (f) => -Math.round(SC * f);
+  shop.floorRow = floorTop;
+  shop.benchX0 = c(0.60); shop.benchX1 = c(0.44); shop.benchRow = floorTop - Math.max(5, Math.round(rows * 0.16));
+  shop.lavaX0 = c(0.32); shop.lavaX1 = c(0.14); shop.lavaRow = floorTop + 3;
+  shop.keeperX = (c(0.83) + 0.5) * CS;
+}
+function shopSolid(x, y) {
+  if (x < -SC || y < 0 || y >= rows) return true;
+  if (y >= shop.floorRow) {
+    if (x >= shop.lavaX0 && x < shop.lavaX1 && y < shop.lavaRow) return false; // the pit
+    return true;
+  }
+  if (x >= shop.benchX0 && x < shop.benchX1) {
+    if (y >= shop.benchRow && y < shop.benchRow + 2) return true;                                 // bench top
+    if (y >= shop.benchRow + 2 && (x === shop.benchX0 + 1 || x === shop.benchX1 - 2)) return true;   // its wooden legs
+  }
+  return false;
+}
+// the edges of the world, including the top, act as solid rock so nothing can fly away
+const solidCell = (x, y) => x < 0 ? shopSolid(x, y) : (x >= cols || y < 0 || y >= rows) ? true : grid[y * cols + x] !== 0;
+const inLava = (x, y) => { const gx = Math.floor(x / CS); return gx >= shop.lavaX0 && gx < shop.lavaX1 && y > shop.lavaRow * CS - 2; };
+const solidPx = (px, py) => solidCell(Math.floor(px / CS), Math.floor(py / CS));
+const matAt = (px, py) => { const x = Math.floor(px / CS), y = Math.floor(py / CS); return (x < 0 || y < 0 || x >= cols || y >= rows) ? 9 : grid[y * cols + x]; };
+
+function drawCell(x, y) {
+  if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+  const i = y * cols + x, m = grid[i];
+  wctx.clearRect(x * CS, y * CS, CS, CS);
+  if (!m) return;
+  const base = MAT[m].c, v = (hash(x * 3 + 1, y * 7 + 2) - 0.5) * 16;
+  let r = base[0] + v, g = base[1] + v, b = base[2] + v;
+  if (m === 3 && hash(x + 9, y + 3) > 0.5) { r = 212 + v; g = 160 + v; b = 70; }
+  if (m === 2 && hash(x + 5, y + 1) > 0.8) { r += 30; g += 32; b += 44; }
+  if (m === 5) { const h = hash(x * 5 + 2, y * 3 + 1); if (h > 0.75) { r += 22; g += 12; b += 6; } else if (h < 0.15) { r -= 18; g -= 14; b -= 10; } }
+  if (m === 6) { const h = hash(x + 3, y + 8); r = 52 + h * 40; g = 176 + h * 50; b = 122 + h * 40; }
+  if (!solidCell(x, y - 1)) { r += 26; g += 22; b += 16; }
+  if (!solidCell(x - 1, y)) { r += 14; g += 11; b += 7; }
+  if (!solidCell(x, y + 1)) { r -= 20; g -= 20; b -= 18; }
+  if (!solidCell(x + 1, y)) { r -= 8; g -= 8; b -= 8; }
+  const frac = UNBREAKABLE(m) ? 1 : Math.max(0, hp[i] / maxhp[i]);
+  const k = 0.62 + 0.38 * frac;
+  wctx.fillStyle = `rgb(${r * k | 0},${g * k | 0},${b * k | 0})`;
+  wctx.fillRect(x * CS, y * CS, CS, CS);
+  if (frac < 0.8) {
+    wctx.strokeStyle = `rgba(10,6,4,${0.25 + (1 - frac) * 0.5})`;
+    wctx.lineWidth = 1;
+    wctx.beginPath();
+    const o = hash(x, y + 77) * CS;
+    wctx.moveTo(x * CS + o, y * CS);
+    wctx.lineTo(x * CS + CS * 0.5, y * CS + CS * 0.55);
+    wctx.lineTo(x * CS + CS - o * 0.5, y * CS + CS);
+    wctx.stroke();
+  }
+}
+
+function buildBg() {
+  bgCv = document.createElement('canvas');
+  bgCv.width = Math.ceil(W * DPR); bgCv.height = Math.ceil(H * DPR);
+  const b = bgCv.getContext('2d');
+  b.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const g = b.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1c1511'); g.addColorStop(1, '#0d0a08');
+  b.fillStyle = g; b.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 12) for (let x = 0; x < W; x += 12) {
+    const n = vnoise(x * 0.012 + 200, y * 0.012 + 200);
+    b.fillStyle = `rgba(${60 + n * 30 | 0},${44 + n * 22 | 0},${34 + n * 16 | 0},${0.18 + n * 0.22})`;
+    b.fillRect(x, y, 12, 12);
+  }
+  const lg = b.createRadialGradient(W * 0.25, H * 0.2, 10, W * 0.25, H * 0.2, Math.max(W, H) * 0.8);
+  lg.addColorStop(0, 'rgba(243,181,74,0.16)'); lg.addColorStop(1, 'rgba(243,181,74,0)');
+  b.fillStyle = lg; b.fillRect(0, 0, W, H);
+}
+
+// ---------- contact helpers ----------
+const DIRS = [];
+for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; DIRS.push([Math.cos(a), Math.sin(a)]); }
+// shortest way out of solid rock from (x,y)
+function pushOut(x, y) {
+  for (let d = 1; d <= 16; d += 1) {
+    let sx = 0, sy = 0, n = 0, fx = 0, fy = 0;
+    for (const [dx, dy] of DIRS) if (!solidPx(x + dx * d, y + dy * d)) { if (!n) { fx = dx; fy = dy; } sx += dx; sy += dy; n++; }
+    if (!n) continue;
+    let l = Math.hypot(sx, sy), nx = l > 1e-6 ? sx / l : fx, ny = l > 1e-6 ? sy / l : fy;
+    let hi = d; while (hi < d + 6 && solidPx(x + nx * hi, y + ny * hi)) hi += 1;
+    if (solidPx(x + nx * hi, y + ny * hi)) { nx = fx; ny = fy; hi = d; }
+    let lo = 0;
+    for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (solidPx(x + nx * m, y + ny * m)) lo = m; else hi = m; }
+    return { nx, ny, depth: hi + 0.05 };
+  }
+  return { nx: 0, ny: -1, depth: 16 };
+}
+function march(ax, ay, bx, by) {
+  const d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d / 2.5));
+  let fx = ax, fy = ay;
+  for (let k = 1; k <= n; k++) {
+    const t = k / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
+    if (solidPx(x, y)) return { fx, fy, sx: x, sy: y };
+    fx = x; fy = y;
+  }
+  return null;
+}
+function collidePoint(p, bounce, friction) {
+  if (!solidPx(p.x, p.y)) return false;
+  const vx = p.x - p.px, vy = p.y - p.py;
+  let nx = p.x, ny = p.y, hitX = false, hitY = false;
+  if (solidPx(nx, p.py)) { nx = p.px; hitX = true; }
+  if (solidPx(nx, ny)) { ny = p.py; hitY = true; }
+  if (solidPx(nx, ny)) { const o = pushOut(p.x, p.y); nx = p.x + o.nx * o.depth; ny = p.y + o.ny * o.depth; hitX = hitY = true; }
+  p.x = nx; p.y = ny;
+  p.px = nx - (hitX ? -vx * bounce : vx * friction);
+  p.py = ny - (hitY ? -vy * bounce : vy * friction);
+  return true;
+}
+
+// ---------- pickaxe: a rigid body ----------
+// Local coords: a runs along the handle from the grip toward the head, b runs sideways toward the spike.
+// The finger is a spring-damper on the grip with a force limit, so the heavy head lags, hangs and drags.
+const pick = {
+  cx: 0, cy: 0, vx: 0, vy: 0, th: 0, w: 0, m: 5, I: 1, com: { a: 0, b: 0 },
+  Lh: 100, Lg: 60, Lb: 40, hw: 36, hf: 12, back: 10, thk: 7,
+  held: false, stuck: null, tipPrev: null, cool: 0, contactT: 0, noStick: 0, charge: 0, trail: [], samples: [], tipLoc: null,
+  heat: 0, assist: 0, rockT: 0, lastW: 0, swingPeak: 0, fingerDir: 0, fingerSpeed: 0
+};
+// ---------- tools ----------
+// Every tool is the same kind of rigid body, held at its grip (local 0,0). What differs is its shape, weight and what it can break.
+const TOOLS = {
+  fist:   { name: 'Fists',   price: 0 },
+  chisel: { name: 'Chisel',  price: 15 },
+  shovel: { name: 'Shovel',  price: 30 },
+  pick:   { name: 'Pickaxe', price: 80 }
+};
+const save = { coins: 0, owned: ['fist'], tool: 'fist' };
+try { const d = JSON.parse(localStorage.getItem('pickaxe-pit-save') || 'null'); if (d && Array.isArray(d.owned)) Object.assign(save, d); } catch (e) { }
+function persist() { try { localStorage.setItem('pickaxe-pit-save', JSON.stringify(save)); } catch (e) { } }
+function inertiaOf(parts) { // parts: [{m, a, b, k}] point masses with a little spread k
+  let m = 0, ca = 0, cb = 0; for (const q of parts) { m += q.m; ca += q.m * q.a; cb += q.m * q.b; }
+  ca /= m; cb /= m; let I = 0; for (const q of parts) I += q.m * ((q.a - ca) ** 2 + (q.b - cb) ** 2 + (q.k || 0));
+  return { m, com: { a: ca, b: cb }, I: Math.max(I, 1) };
+}
+function setupTool() {
+  const t = pick.tool = save.tool;
+  pick.spike = []; pick.flatOK = false; pick.charge = 0; pick.locked = false; pick.assist = 0;
+  if (t === 'fist') {
+    const rf = clamp(H * 0.036, 10, 16); pick.rf = rf; pick.Lh = 90;
+    Object.assign(pick, inertiaOf([{ m: 2, a: 0, b: 0, k: rf * rf / 2 }]));
+    pick.samples = []; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; pick.samples.push({ a: Math.cos(a) * rf, b: Math.sin(a) * rf, knuckle: true }); }
+    pick.tipLoc = { a: rf, b: 0 };
+  } else if (t === 'chisel') {
+    const L = clamp(H * 0.13, 38, 58); pick.Lc = L; pick.Lh = 100;
+    Object.assign(pick, inertiaOf([{ m: 1.2, a: L * 0.55, b: 0, k: L * L / 14 }, { m: 0.6, a: 0, b: 0 }]));
+    pick.tipLoc = { a: L, b: 0 };
+    pick.samples = [{ a: -6, b: 0 }, { a: L * 0.3, b: 0 }, { a: L * 0.65, b: 0 }];
+    pick.spike = [pick.tipLoc];
+    pick.aim = 0; pick.aimT = 0;
+  } else if (t === 'shovel') {
+    const L = clamp(H * 0.3, 80, 125), bl = L * 0.26; Object.assign(pick, { Ls: L, bl, Lh: L });
+    pick.blade0 = L * 0.62; pick.blade1 = L * 0.62 + bl;
+    Object.assign(pick, inertiaOf([{ m: 1, a: L * 0.25, b: 0, k: L * L / 12 }, { m: 1.6, a: pick.blade0 + bl / 2, b: 0, k: bl * bl / 12 }]));
+    pick.tipLoc = { a: pick.blade1, b: 0 };
+    pick.samples = [{ a: -L * 0.2, b: 0 }, { a: L * 0.2, b: 0 }, { a: L * 0.5, b: 0 }, { a: pick.blade0, b: 0 }, { a: pick.blade0 + bl * 0.5, b: 0 }, { a: pick.blade1, b: 0 }, { a: pick.blade1, b: 4 }, { a: pick.blade1, b: -4 }];
+  } else return false;
+  return true;
+}
+function resetPick() {
+  pick.trail = []; pick.heat = pick.heat || 0;
+  if (setupTool()) {
+    pick.th = save.tool === 'chisel' ? 0 : save.tool === 'shovel' ? -0.3 : 0; pick.w = 0; pick.vx = pick.vy = 0;
+    const r = rel(0, 0); pick.cx = W * 0.32 - r.x; pick.cy = H * 0.62 - r.y;
+    pick.held = false; pick.stuck = null; pick.spikePrev = [];
+    for (const r2 of rocks) delete r2.sh;
+    return;
+  }
+  const Lh = clamp(H * 0.27, 70, 118);
+  const Lg = Lh * 0.62, Lb = Lh * 0.38, hw = Lh * 0.36, hf = Lh * 0.12, back = hw * 0.3, thk = Lh * 0.075;
+  Object.assign(pick, { Lh, Lg, Lb, hw, hf, back, thk });
+  const mHead = 4, mRod = 1;
+  const head = { a: Lg, b: hw * 0.12 }, rod = { a: (Lg - Lb) / 2, b: 0 };
+  pick.m = mHead + mRod;
+  pick.com = { a: (mHead * head.a + mRod * rod.a) / pick.m, b: (mHead * head.b) / pick.m };
+  const d2 = (p) => (p.a - pick.com.a) ** 2 + (p.b - pick.com.b) ** 2;
+  pick.I = mHead * (d2(head) + hw * hw / 5) + mRod * (Lh * Lh / 12 + d2(rod));
+  pick.tipLoc = { a: Lg - back, b: hw };
+  pick.samples = [
+    { a: -Lb, b: 0 }, { a: -Lb * 0.5, b: 0 }, { a: 0, b: 0 }, { a: Lg * 0.35, b: 0 }, { a: Lg * 0.7, b: 0 },
+    { a: Lg - thk - 1, b: -hf, flat: true }, { a: Lg + thk + 1, b: -hf, flat: true }, { a: Lg, b: -hf, flat: true },
+    { a: Lg - thk, b: hw * 0.4 }
+  ];
+  pick.spike = [pick.tipLoc, { a: Lg + thk * 0.3, b: hw * 0.78 }, { a: Lg + thk, b: hw * 0.45 }]; pick.flatOK = true;
+  pick.spikePrev = [];
+  pick.th = 0.15; pick.w = 0; pick.vx = pick.vy = 0;
+  const gx = W * 0.32, gy = H * 0.62;
+  const r = rel(0, 0);
+  pick.cx = gx - r.x; pick.cy = gy - r.y;
+  pick.held = false; pick.stuck = null; pick.spikePrev = []; pick.charge = 0; pick.trail = [];
+}
+function rel(a, b, th = pick.th) {
+    const ux = Math.cos(th), uy = Math.sin(th), nx = -uy, ny = ux, ra = a - pick.com.a, rb = b - pick.com.b;
+  return { x: ux * ra + nx * rb, y: uy * ra + ny * rb };
+}
+function wpt(a, b) { const r = rel(a, b); return { x: pick.cx + r.x, y: pick.cy + r.y, rx: r.x, ry: r.y }; }
+function pvel(rx, ry) { return { x: pick.vx - pick.w * ry, y: pick.vy + pick.w * rx }; }
+function impulse(rx, ry, jx, jy) {
+  pick.vx += jx / pick.m; pick.vy += jy / pick.m;
+  pick.w += (rx * jy - ry * jx) / pick.I;
+}
+function effMass(rx, ry, nx, ny) { const rn = rx * ny - ry * nx; return 1 / (1 / pick.m + rn * rn / pick.I); }
+// resolve one contact point against rock: normal (nx,ny) points out of the rock
+function contact(p, nx, ny, depth, e, mu) {
+  pick.cx += nx * depth; pick.cy += ny * depth;
+  const v = pvel(p.rx, p.ry), vn = v.x * nx + v.y * ny;
+  if (vn >= 0) return 0;
+  const j = -(1 + e) * vn * effMass(p.rx, p.ry, nx, ny);
+  impulse(p.rx, p.ry, nx * j, ny * j);
+  const tx = -ny, ty = nx, v2 = pvel(p.rx, p.ry), vt = v2.x * tx + v2.y * ty;
+  const jt = clamp(-vt * effMass(p.rx, p.ry, tx, ty), -mu * j, mu * j);
+  impulse(p.rx, p.ry, tx * jt, ty * jt);
+  return -vn;
+}
+function spikeDir() { // which way the spike points, in world space
+  const r = rel(pick.tipLoc.a, pick.tipLoc.b), h = rel(pick.Lg, 0), x = r.x - h.x, y = r.y - h.y, d = Math.hypot(x, y);
+  const ux = Math.cos(pick.th), uy = Math.sin(pick.th);
+  const ax = x / d + ux * 0.25, ay = y / d + uy * 0.25, l = Math.hypot(ax, ay);
+  return { x: ax / l, y: ay / l };
+}
+
+function poseStuck(th) {
+  const s = pick.stuck, r = rel(s.loc.a, s.loc.b, th);
+  pick.th = th; pick.cx = s.ax - r.x; pick.cy = s.ay - r.y;
+  pick.vx = pick.vy = pick.w = 0;
+}
+function stick(ax, ay, why, loc) {
+  const d = spikeDir();
+  pick.stuck = { ax: ax + d.x * 3, ay: ay + d.y * 3, theta0: pick.th, theta: pick.th, tension: 0, why, loc };
+  poseStuck(pick.th);
+  spawnDust(ax, ay, 0, 0, 5, 'rgb(170,155,140)');
+  shake = Math.min(7, shake + 1);
+  buzz(12);
+}
+function unstick(fx, fy) {
+  const s = pick.stuck; pick.stuck = null;
+  const d = spikeDir();
+  pick.cx -= d.x * 7; pick.cy -= d.y * 7;
+  const g = wpt(0, 0);
+  pick.vx = (fx - g.x) * 5; pick.vy = (fy - g.y) * 5; pick.w = 0;
+  const cx = Math.floor(s.ax / CS), cy = Math.floor(s.ay / CS);
+  for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) damageCell(gx, gy, gx === cx && gy === cy ? 1.2 : 0.35, -pick.vx, -pick.vy);
+  spawnDust(s.ax, s.ay, -pick.vx, -pick.vy, 8, 'rgb(170,155,140)');
+  shake = Math.min(7, shake + 2);
+  buzz(18);
+  pick.spikePrev = [];
+  pick.noStick = 0.35; pick.cool = 0.12;
+}
+
+// ---------- rocks + dust ----------
+const rocks = [];
+const dust = [];
+const smoke = [];
+const sparks = [];
+function spawnSmoke(x, y, n) {
+  for (let k = 0; k < n; k++) {
+    if (smoke.length > 230) smoke.shift();
+    smoke.push({ x: x + (Math.random() - 0.5) * 6, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 30,
+      r: 3 + Math.random() * 4, t: 0, life: 0.9 + Math.random() * 0.9, shade: 120 + Math.random() * 50 | 0 });
+  }
+}
+function spawnSparks(x, y, vx, vy, n, gold) {
+  const sp = Math.hypot(vx, vy) || 1;
+  for (let k = 0; k < n; k++) {
+    if (sparks.length > 460) sparks.shift();
+    // fly back off the surface, fanned out
+    const a = Math.atan2(-vy, -vx) + (Math.random() - 0.5) * 2.2, s = 250 + Math.random() * 550 + Math.min(400, sp * 0.3);
+    sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, t: 0, life: 0.18 + Math.random() * 0.35, gold });
+  }
+}
+function spawnRock(x, y, vx, vy, m) {
+  if (rocks.length >= MAX_ROCKS) {
+    const k = rocks.findIndex(r => !r.inside && !r.held);
+    if (k < 0) return;
+    rocks.splice(k, 1);
+  }
+  const r = CS * (0.55 + Math.random() * 0.45);
+  const base = MAT[m].c;
+  const ore = m === 3 && Math.random() < 0.6, gem = m === 6;
+  const v = (Math.random() - 0.5) * 20;
+  const col = gem ? `rgb(${70 + v | 0},${200 + v | 0},${140 + v | 0})` : ore ? `rgb(${218 + v | 0},${168 + v | 0},${70})` : `rgb(${base[0] + 14 + v | 0},${base[1] + 12 + v | 0},${base[2] + 10 + v | 0})`;
+  const shade = gem ? '#1d5c3c' : ore ? '#6e4a18' : `rgb(${base[0] * 0.5 | 0},${base[1] * 0.5 | 0},${base[2] * 0.5 | 0})`;
+  const shape = [];
+  const nv = 6 + (Math.random() * 3 | 0);
+  for (let k = 0; k < nv; k++) {
+    const a = (k / nv) * Math.PI * 2 + Math.random() * 0.4;
+    shape.push(Math.cos(a) * r * (0.8 + Math.random() * 0.3), Math.sin(a) * r * (0.8 + Math.random() * 0.3));
+  }
+  return rocks[rocks.push({ x, y, px: x - vx * DT, py: y - vy * DT, r, m: r * r * (ore ? 0.03 : 0.02), col, shade, shape, ore,
+    mat: m, gem, ph: Math.random() * 20, inside: false, held: false, feed: 0, ox: 0, oy: 0, ix: 0, iy: 0 }) - 1];
+}
+function spawnDust(x, y, vx, vy, n, col) {
+  for (let k = 0; k < n; k++) {
+    if (dust.length > 500) dust.shift();
+    const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 260;
+    dust.push({ x, y, vx: Math.cos(a) * s + vx * 0.1, vy: Math.sin(a) * s + vy * 0.1 - 60, life: 0.35 + Math.random() * 0.5, t: 0, size: 1 + Math.random() * 2.2, col });
+  }
+}
+function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms | 0); } catch (e) { } }
+
+let shake = 0;
+function damageCell(gx, gy, dmg, vx, vy) {
+  if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return false;
+  const i = gy * cols + gx, m = grid[i];
+  if (!m || UNBREAKABLE(m)) return false;
+  hp[i] -= dmg;
+  markDirty(gx, gy);
+  if (hp[i] <= 0) {
+    grid[i] = 0; broken++;
+    if (Math.random() < 0.6) spawnSmoke(gx * CS + CS / 2, gy * CS + CS / 2, 1);
+    if (m === 6 || Math.random() < 0.28) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
+    if (m === 6) { spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -200, 10, false); buzz(25); }
+    return true;
+  }
+  return false;
+}
+function impact(x, y, vx, vy, s, charge) {
+  const power = ((s - IMPACT) / 700 + 0.25) * (1 + charge * 3.2);
+  pick.heat = Math.min(1.4, pick.heat + 0.11 + Math.min(0.12, power * 0.04));
+  const rad = CS * (0.9 + Math.min(4.2, power * 0.55));
+  const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
+  const centreMat = matAt(x, y);
+  for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
+    const d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y);
+    if (d > rad) continue;
+    damageCell(gx, gy, (0.9 + power * 1.6) * (1 - d * 0.7 / rad), vx, vy);
+  }
+  crumbleCrumbs(cx, cy, cr + 2, vx, vy);
+  if (charge >= 0.9) chargedBurst(x, y, vx, vy);
+  if (centreMat === 1) spawnSmoke(x, y, 2 + Math.min(5, power * 2 | 0));
+  if (centreMat === 3) spawnSparks(x, y, vx, vy, 8 + Math.min(10, power * 4 | 0), true);
+  const c = MAT[centreMat] ? MAT[centreMat].c : [120, 110, 100];
+  spawnDust(x, y, -vx, -vy, 4 + Math.min(18, power * 5 | 0), `rgb(${c[0] + 40},${c[1] + 36},${c[2] + 30})`);
+  if (power > 0.5) spawnDust(x, y, -vx, -vy, 3 + (charge * 14 | 0), '#ffd27a');
+  shake = Math.min(9, shake + 0.8 + power * 1.4);
+  buzz(Math.min(45, 8 + power * 10));
+  return !solidPx(x, y);
+}
+// a charged strike lets it all out: a shower of sparks and a big cloud of smoke
+function chargedBurst(x, y, vx, vy) {
+  spawnSparks(x, y, vx, vy, 70, false); spawnSparks(x, y, vx, vy, 40, true);
+  for (let k = 0; k < 4; k++) spawnSparks(x, y, (Math.random() - 0.5) * 1600, -600 - Math.random() * 600, 12, k % 2 === 0);
+  spawnSmoke(x, y, 22);
+  for (let k = 0; k < 10; k++) spawnSmoke(x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 30, 1);
+  spawnDust(x, y, -vx, -vy, 30, '#ffd27a');
+  shake = Math.min(14, shake + 6); buzz(70);
+}
+// small leftover pieces of hard rock (or any floating speck) break off instead of snagging the pick
+function crumbleCrumbs(cx, cy, cr, vx, vy) {
+  const seen = new Set();
+  for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
+    if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+    const i0 = gy * cols + gx, m0 = grid[i0];
+    if (!m0 || m0 === 9 || seen.has(i0)) continue;
+    // flood the connected piece of the same kind (hard) or of any rock (for specks), stopping once it's clearly big
+    const same = m0 === 2, stack = [i0], piece = [], LIMIT = same ? 5 : 3;
+    seen.add(i0);
+    while (stack.length && piece.length <= LIMIT) {
+      const i = stack.pop(); piece.push(i);
+      const x = i % cols, y = (i / cols) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) { if (!same) piece.length = LIMIT + 1; continue; }
+        const j = ny * cols + nx, mj = grid[j];
+        if (!mj || seen.has(j)) continue;
+        if (same ? mj === 2 : true) { seen.add(j); stack.push(j); }
+        else if (mj === 9) piece.length = LIMIT + 1;
+      }
+    }
+    if (piece.length > (same ? 4 : 2)) continue;
+    for (const i of piece) {
+      const x = i % cols, y = (i / cols) | 0, m = grid[i];
+      grid[i] = 0; broken++; markDirty(x, y);
+      if (Math.random() < 0.5) spawnRock(x * CS + CS / 2, y * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 160, -vy * 0.1 - 80, m);
+      if (m === 2) spawnSparks(x * CS + CS / 2, y * CS + CS / 2, vx, vy, 5, false); else spawnSmoke(x * CS + CS / 2, y * CS + CS / 2, 1);
+    }
+  }
+}
+// the flat face works like a hammer on hard rock: with enough charge it knocks a chunk out
+function hammer(x, y, vx, vy, s) {
+  const ch = pick.charge;
+  clang(x, y, vx, vy, s);
+  if (!pick.locked) return false;
+  chargedBurst(x, y, vx, vy);
+  pick.locked = false;
+  const rad = CS * (2.65 + Math.min(1, (s - IMPACT) / 900));
+  const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
+  let n = 0;
+  for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
+    if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+    const i = gy * cols + gx;
+    if (grid[i] !== 2 || Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y) > rad) continue;
+    grid[i] = 0; broken++; n++; markDirty(gx, gy);
+    if (Math.random() < 0.4) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 90 - Math.random() * 120, 2);
+  }
+  crumbleCrumbs(cx, cy, cr + 2, vx, vy);
+  spawnSparks(x, y, vx, vy, 18 + n, false);
+  spawnSmoke(x, y, 2);
+  pick.charge = 0;
+  pick.heat = Math.min(1.4, pick.heat + 0.15);
+  shake = Math.min(10, shake + 3); buzz(40);
+  return n > 0;
+}
+function clang(x, y, vx, vy, s) {
+  spawnSparks(x, y, vx, vy, 10 + Math.min(14, s / 120 | 0), false);
+  spawnDust(x, y, -vx, -vy, 4, '#fff1c4');
+  spawnDust(x, y, -vx, -vy, 3, 'rgb(150,150,165)');
+  shake = Math.min(7, shake + 0.6 + s / 1500);
+  buzz(14);
+}
+function markDirty(x, y) {
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) dirty.add((y + dy) * 65536 + (x + dx));
+}
+
+// ---------- pouch ----------
+// A soft drawstring pouch: a closed loop of mesh points with a tiny opening at the top, tied with rope.
+// Neighbour springs, light bending stiffness and inflation hold it round; rocks inside push the mesh out,
+// and its rest lengths grow with what's inside, so the whole mesh stretches as it fills.
+// The drawstring is a soft spring across the opening, so a rock forced through pushes the opening wide.
+const bag = { pts: [], N: 30, rest: [], rest2: [], baseArea: 1, growth: 1, count: 0, gold: 0, bbox: null, sgn: 1,
+  bx: 60, floorY: 300, R: 18, gap: 8, tilt: 0.3, alpha: 1, tails: [], mouth: { x: 0, y: 0 }, cen: { x: 0, y: 0 }, insideArea: 0 };
+function makeBag(floorY) {
+  const N = bag.N;
+  bag.floorY = floorY; bag.bx = Math.max(48, W * 0.075);
+  bag.R = clamp(H * 0.06, 16, 26); bag.gap = bag.R * 0.45;
+  const R = bag.R, cx = bag.bx, cy = floorY - R - 1;
+  const half = Math.asin(bag.gap / 2 / R);
+  bag.pts = [];
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1), a = -Math.PI / 2 + bag.tilt - half - t * (Math.PI * 2 - 2 * half);
+    // a little neck: the points beside the opening sit slightly higher
+    const neck = Math.max(0, 1 - Math.min(t, 1 - t) * 10) * R * 0.25;
+    const x = cx + Math.cos(a) * R + Math.sin(bag.tilt) * neck, y = cy + Math.sin(a) * R - Math.cos(bag.tilt) * neck;
+    bag.pts.push({ x, y, px: x, py: y });
+  }
+  bag.rest = []; bag.rest2 = [];
+  for (let i = 0; i < N - 1; i++) bag.rest.push(Math.hypot(bag.pts[i + 1].x - bag.pts[i].x, bag.pts[i + 1].y - bag.pts[i].y));
+  for (let i = 0; i < N - 2; i++) bag.rest2.push(Math.hypot(bag.pts[i + 2].x - bag.pts[i].x, bag.pts[i + 2].y - bag.pts[i].y));
+  bag.baseArea = Math.max(200, Math.abs(polyArea(bag.pts)));
+  // remember the pouch's own shape, so it can't get twisted inside out
+  { let mx = 0, my = 0; for (const p of bag.pts) { mx += p.x; my += p.y; } mx /= N; my /= N; bag.shape0 = bag.pts.map(p => ({ x: p.x - mx, y: p.y - my })); }
+  bag.growth = 1; bag.count = 0; bag.gold = 0; bag.alpha = 1; bag.insideArea = 0; bag.carry = null; bag.carryAt = null; bag.moved = false; bag.restAngle = -Math.PI / 2 + bag.tilt; bag.calmT = 0; bag.open = 0.35; bag.shake = 0;
+  // two loose drawstring ends hanging from the knot
+  bag.tails = [0, 1].map(s => { const p0 = bag.pts[s ? N - 1 : 0]; return Array.from({ length: 5 }, (_, k) => ({ x: p0.x + (s ? 2 : -2), y: p0.y + k * 3.5, px: p0.x + (s ? 2 : -2), py: p0.y + k * 3.5 })); });
+  updateBagInfo();
+}
+function polyArea(P) {
+  let s = 0;
+  for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; s += a.x * b.y - b.x * a.y; }
+  return s / 2;
+}
+function inPoly(P, x, y) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const a = P[i], b = P[j];
+    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
+}
+function updateBagInfo() {
+  const P = bag.pts, N = bag.N;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, sx = 0, sy = 0;
+  for (const p of P) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; sx += p.x; sy += p.y; }
+  bag.bbox = { x0: x0 - 12, y0: y0 - 12, x1: x1 + 12, y1: y1 + 12 };
+  bag.cen = { x: sx / N, y: sy / N };
+  bag.mouth = { x: (P[0].x + P[N - 1].x) / 2, y: (P[0].y + P[N - 1].y) / 2 };
+  bag.sgn = polyArea(P) > 0 ? 1 : -1;
+  // the opening counts as facing down once it is level with the middle of the pouch or lower
+  const ox = bag.mouth.x - bag.cen.x, oy = bag.mouth.y - bag.cen.y, ol = Math.hypot(ox, oy) || 1;
+  // no leaking while it's flying; it pours once it has slowed down, or while you drag it with the opening low
+  let mv = 0; for (const p of P) mv += Math.abs(p.x - p.px) + Math.abs(p.y - p.py);
+  const slow = mv / N < 0.35;
+  bag.spill = oy / ol > -0.2 && (bag.carry != null || slow);
+}
+function stepBag() {
+  const P = bag.pts, N = bag.N, g = bag.growth;
+  // the pouch as a whole keeps its momentum (so it can be thrown), but wobbling, rolling and rattling inside it die out fast
+  let vmx = 0, vmy = 0; for (const p of P) { vmx += p.x - p.px; vmy += p.y - p.py; } vmx /= N; vmy /= N;
+  bag.vmx = vmx; bag.vmy = vmy;
+  for (const p of P) {
+    const vx = (vmx + (p.x - p.px - vmx) * 0.975) * 0.998, vy = (vmy + (p.y - p.py - vmy) * 0.975) * 0.998;
+    p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + G * 0.5 * DT * DT;
+  }
+  // the drawstring: carried still it pulls tight and the rocks jam in the opening; shake the pouch and it loosens so they pour.
+  // Left lying about it sits half open, so small rocks can roll out if the opening ends up low.
+  const want = bag.carry === null ? 0.5 : Math.max(Math.min(1, bag.shake), bag.carryIdx != null && bag.stillT > 0.35 ? 0.62 : 0);
+  bag.open += (want - bag.open) * 0.03;
+  const gapRest = bag.gap * (0.8 + 0.2 * g) * (0.5 + 1.4 * bag.open);
+  for (let it = 0; it < 6; it++) {
+    for (let i = 0; i < N - 1; i++) {
+      const a = P[i], b = P[i + 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, diff = (d - bag.rest[i] * g) / d * 0.5;
+      a.x += dx * diff; a.y += dy * diff; b.x -= dx * diff; b.y -= dy * diff;
+    }
+    for (let i = 0; i < N - 2; i++) {
+      const a = P[i], b = P[i + 2], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      if (d > bag.rest2[i] * g) continue;
+      const diff = (d - bag.rest2[i] * g) / d * (0.08 / (1 + bag.count * 0.25));
+      a.x += dx * diff; a.y += dy * diff; b.x -= dx * diff; b.y -= dy * diff;
+    }
+    // drawstring across the opening: soft, so rocks can force it open
+    { const a = P[0], b = P[N - 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, diff = (d - gapRest) / d * 0.12;
+      a.x += dx * diff; a.y += dy * diff; b.x -= dx * diff; b.y -= dy * diff; }
+  }
+  updateBagInfo();
+  // carried by the neck: the opening follows the finger and the rest hangs below
+  if (bag.carry !== null && bag.carryAt) {
+    const a = bag.carryAt;
+    if (bag.carryIdx == null) {
+      // move the neck toward the finger without forcing which way round it faces (forcing it made the pouch spin)
+      const mx = (P[0].x + P[N - 1].x) / 2, my = (P[0].y + P[N - 1].y) / 2;
+      const dx = (a.x - mx) * 0.25, dy = (a.y - my) * 0.25;
+      for (const k of [0, N - 1]) { P[k].x += dx; P[k].y += dy; }
+      for (const k of [1, N - 2]) { P[k].x += dx * 0.5; P[k].y += dy * 0.5; }
+    } else {
+      // held by the body: that spot follows the finger and the rest hangs from it, opening and all
+      const k = bag.carryIdx, dx = (a.x - P[k].x) * 0.25, dy = (a.y - P[k].y) * 0.25;
+      P[k].x += dx; P[k].y += dy;
+      for (const [j, f] of [[k - 1, 0.6], [k + 1, 0.6], [k - 2, 0.3], [k + 2, 0.3]]) { P[j].x += dx * f; P[j].y += dy * f; }
+    }
+  }
+  // damp spinning and rolling so the pouch doesn't turn over by itself (lighter while carried, so it can still swing)
+  {
+    let num = 0, den = 0; const ox = bag.cen.x, oy = bag.cen.y;
+    for (const p of P) { const rx = p.x - ox, ry = p.y - oy; num += rx * (p.y - p.py) - ry * (p.x - p.px); den += rx * rx + ry * ry; }
+    const om = den ? num / den : 0, flying = Math.hypot(bag.vmx || 0, bag.vmy || 0) > 300 * DT;
+    // a resting pouch resists rolling strongly, and a very slow roll just stops (like friction on the ground)
+    const k = om * (bag.carry !== null ? 0.03 : flying ? 0.04 : Math.abs(om) < 0.6 * DT ? 1 : 0.2);
+    for (const p of P) { const rx = p.x - ox, ry = p.y - oy; p.px -= ry * k; p.py += rx * k; }
+  }
+  // soft shape memory: each point is gently drawn toward where it sits on the pouch's own (best-fit rotated, resized) shape.
+  // It never chooses which way the pouch faces, it only stops the mesh twisting or folding into itself
+  { let cx = 0, cy = 0; for (const p of P) { cx += p.x; cy += p.y; } cx /= N; cy /= N;
+    let sc = 0, ss = 0; const Q = bag.shape0;
+    for (let i = 0; i < N; i++) { const x = P[i].x - cx, y = P[i].y - cy; sc += Q[i].x * x + Q[i].y * y; ss += Q[i].x * y - Q[i].y * x; }
+    const th = Math.atan2(ss, sc), c = Math.cos(th), sn = Math.sin(th);
+    const scale = Math.sqrt(Math.max(Math.abs(polyArea(P)), bag.baseArea * g * g) / bag.baseArea);
+    const kS = (bag.carry !== null ? 0.02 : 0.035) / (1 + bag.count * 0.3); // a full pouch is mostly held by its load, so it slumps
+    for (let i = 0; i < N; i++) { const q = Q[i], gx = cx + (q.x * c - q.y * sn) * scale, gy = cy + (q.x * sn + q.y * c) * scale; P[i].x += (gx - P[i].x) * kS; P[i].y += (gy - P[i].y) * kS; }
+  }
+  // inflation toward the area the contents need
+  const S = polyArea(P), A = Math.abs(S), sgn = S > 0 ? 1 : -1;
+  // empty it keeps its little round shape; with rocks in it only needs room for them, so the slack mesh sags over them
+  const target = bag.count ? Math.max(bag.baseArea, bag.insideArea * 1.12) : bag.baseArea * g * g, pr = (target - A) / target;
+  if (pr > 0) {
+    for (let i = 0; i < N; i++) {
+      const a = P[i], b = P[(i + 1) % N], dx = b.x - a.x, dy = b.y - a.y, k = pr * 0.05;
+      a.x += dy * sgn * k; a.y += -dx * sgn * k; b.x += dy * sgn * k; b.y += -dx * sgn * k;
+    }
+  }
+  // the pouch stays where it sits: drift is pulled back gently
+  if (bag.carry === null && !bag.moved) { const sx = (bag.bx - bag.cen.x) * 0.02; for (const p of P) { p.x += sx; p.px += sx; } }
+  for (let i = 0; i < N; i++) collidePoint(P[i], 0, 0.4);
+  // drawstring tails
+  bag.tails.forEach((tail, s) => {
+    const anchor = P[s ? N - 1 : 0];
+    for (const p of tail) { const vx = (p.x - p.px) * 0.96, vy = (p.y - p.py) * 0.96; p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + G * 0.6 * DT * DT; }
+    for (let it = 0; it < 3; it++) {
+      tail[0].x = anchor.x; tail[0].y = anchor.y;
+      for (let k = 0; k < tail.length - 1; k++) {
+        const a = tail[k], b = tail[k + 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, diff = (d - 3.5) / d;
+        if (k === 0) { b.x -= dx * diff; b.y -= dy * diff; } else { a.x += dx * diff * 0.5; a.y += dy * diff * 0.5; b.x -= dx * diff * 0.5; b.y -= dy * diff * 0.5; }
+      }
+    }
+    for (const p of tail) collidePoint(p, 0, 0.5);
+  });
+  updateBagInfo();
+}
+function rockVsBag(r) {
+  const b = bag.bbox;
+  if (r.x < b.x0 - 4 || r.x > b.x1 + 4 || r.y < b.y0 - 4 || r.y > b.y1 + 4) return;
+  const P = bag.pts, N = bag.N, sgn = bag.sgn, th = 1.5;
+  const wr = r.held ? 0.3 : 0.6;
+  // The opening is just a gap in the mesh: nothing stops a rock that fits through it, either way.
+  // Only a full pouch closes it to rocks coming in.
+  const segs = !r.inside && bag.count >= BAG_MAX ? N : N - 1;
+  // a rock you've brought to the opening gets eased in: it stretches the drawstring round itself and slips past the neck
+  const coax = !r.inside && r.feed > 0 && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap + 10;
+  if (coax) {
+    const a = P[0], c = P[N - 1], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1, want = r.r * 2 + 2;
+    if (d < want) { const k = (want - d) / d * 0.25; a.x -= dx * k; a.y -= dy * k; c.x += dx * k; c.y += dy * k; }
+  }
+  for (let i = 0; i < segs; i++) {
+    const a = P[i], c = P[(i + 1) % N], ex = c.x - a.x, ey = c.y - a.y, l2 = ex * ex + ey * ey || 1;
+    let t = ((r.x - a.x) * ex + (r.y - a.y) * ey) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const qx = a.x + ex * t, qy = a.y + ey * t, dx = r.x - qx, dy = r.y - qy, rr = r.r + th, d2 = dx * dx + dy * dy;
+    if (d2 >= rr * rr) continue;
+    if (coax && (i <= 2 || i >= N - 4)) continue;
+    const l = Math.sqrt(l2), nx = ey * sgn / l, ny = -ex * sgn / l, d = Math.sqrt(d2);
+    // the lip of the opening is a rope edge: a rock just slides off it on whichever side it is
+    // (only right at the opening, so a rock thrown against the neck can't pop through it)
+    const lip = (i === 0 || i === N - 2) && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap * 0.5 + 3;
+    let mx, my, amt;
+    if (lip) {
+      const want = r.inside ? -1 : 1;
+      mx = d > 1e-4 ? dx / d : nx * want; my = d > 1e-4 ? dy / d : ny * want; amt = rr - d;
+    } else {
+      // the rest of the mesh is a wall with a side: rocks inside stay inside, rocks outside stay out
+      const want = r.inside ? -1 : 1, side = dx * nx + dy * ny;
+      if (side * want < 0) { mx = nx * want; my = ny * want; amt = d + rr; }
+      else { mx = d ? dx / d : nx * want; my = d ? dy / d : ny * want; amt = rr - d; }
+    }
+    r.x += mx * amt * wr; r.y += my * amt * wr;
+    // the mesh gives a little (more at the lip, so a rock pressing on the opening stretches it); a big shove made the pouch take off and spin
+    const back = Math.min(amt * (1 - wr), lip ? 0.6 : 0.35);
+    a.x -= mx * back * (1 - t); a.y -= my * back * (1 - t);
+    c.x -= mx * back * t; c.y -= my * back * t;
+    r.touch = true;
+  }
+  const inside = inPoly(P, r.x, r.y);
+  if (inside && !r.inside) { r.inside = true; r.held = false; r.feed = 0; buzz(6); }
+  else if (!inside && r.inside) {
+    // went out through the opening: it's simply a loose rock now, moving as it was
+    const h0 = P[0], h1 = P[N - 1];
+    const sm = (h1.x - h0.x) * (r.y - h0.y) - (h1.y - h0.y) * (r.x - h0.x), sc = (h1.x - h0.x) * (bag.cen.y - h0.y) - (h1.y - h0.y) * (bag.cen.x - h0.x);
+    const byMouth = Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < bag.gap * 0.5 + r.r * 2 + 6;
+    if (sm * sc <= 0 && byMouth) { r.inside = false; r.feed = 0; r.noFeed = 1.2; }
+    else { // slipped through the mesh itself: put it back in without giving it speed (a speed kick here made rocks rattle and the pouch spin)
+      const dx = (bag.cen.x - r.x) * 0.15, dy = (bag.cen.y - r.y) * 0.15;
+      r.x += dx; r.y += dy; r.px += dx; r.py += dy;
+    }
+  }
+}
+// rocks brought to the opening get coaxed through it, slowly
+function feedRock(r) {
+  const M = bag.mouth, C = bag.cen;
+  let ix = C.x - M.x, iy = C.y - M.y; const il = Math.hypot(ix, iy) || 1; ix /= il; iy /= il;
+  const tx = M.x - ix * (r.r * 0.5), ty = M.y - iy * (r.r * 0.5);
+  const dx = tx - r.x, dy = ty - r.y, d = Math.hypot(dx, dy);
+  // a rock being fed is carried to the opening (its weight cancelled, so it doesn't just drop beside the pouch)
+  if (d > r.r * 0.6 + 2) { const a = 1600 * DT * DT; r.px -= dx / d * a; r.py -= dy / d * a - G * DT * DT; r.px += (r.x - r.px) * 0.05; r.py += (r.y - r.py) * 0.05; }
+  else { r.x += ix * 0.9; r.y += iy * 0.9; r.px += (r.x - r.px) * 0.2; r.py += (r.y - r.py) * 0.2; }
+}
+
+// ---------- input ----------
+let fingerFrom = null, fingerTo = null, fingerCur = null, pickPtr = null;
+// the tool is driven like a trackpad: it follows how your finger MOVES, not where it is, so your hand never covers it
+const PAD_GAIN = 1.3; let padFrom = null, padAim = null; // finger and aim point (screen space) when the drag started
+function padTarget(s) { return { x: clamp(padAim.x + (s.x - padFrom.x) * PAD_GAIN, 4, W - 4) + camX, y: clamp(padAim.y + (s.y - padFrom.y) * PAD_GAIN, 4, H - 4) }; }
+let grabPtr = null, grabAt = null;
+const pointers = new Map();
+let usedPick = false, usedGrab = false;
+const screenPts = new Map();
+function toWorld(e) {
+  const r = cvs.getBoundingClientRect();
+  const s = { x: ((e.clientX - r.left) - vox) / vs, y: ((e.clientY - r.top) - voy) / vs };
+  screenPts.set(e.pointerId, s);
+  return { x: s.x + camX, y: s.y };
+}
+// when the view slides, a finger that stays still on the glass is now over a different part of the world
+function refreshPointers() {
+  for (const [id, s] of screenPts) {
+    if (!pointers.has(id)) continue;
+    const p = { x: s.x + camX, y: s.y };
+    pointers.set(id, p);
+    if (id === pickPtr) fingerTo = padTarget(s); else if (id === grabPtr) grabAt = p; else if (id === bag.carry) bag.carryAt = p;
+  }
+}
+function hideHintMaybe() { if (usedPick && usedGrab) hintEl.style.opacity = '0'; }
+setTimeout(() => { hintEl.style.opacity = '0'; }, 12000);
+cvs.addEventListener('pointerdown', e => {
+  const p = toWorld(e);
+  // tapping the shopkeeper (or what he's saying) sells what's in the pouch on the table
+  if (camX < -SW * 0.5) { const k = shop.keeperBox, bb = shop.bubble, inK = p.x > k.x0 && p.x < k.x1 && p.y > k.y0 && p.y < k.y1, inB = bb && p.x > bb.x0 && p.x < bb.x1 && p.y > bb.y0 && p.y < bb.y1;
+    if ((inK || inB) && sell()) { e.preventDefault(); return; } }
+  pointers.set(e.pointerId, p);
+  try { cvs.setPointerCapture(e.pointerId); } catch (err) { }
+  if (bag.carry === null && Math.hypot(p.x - bag.mouth.x, p.y - bag.mouth.y) < 18 + bag.gap) {
+    bag.carry = e.pointerId; bag.carryAt = p; bag.carryIdx = null; bag.moved = true; bag.cv = { x: 0, y: 0, t: e.timeStamp }; buzz(8);
+    e.preventDefault();
+    return;
+  }
+  // touching the body of the pouch picks it up by that spot, so you can hold it by the bottom and pour
+  if (bag.carry === null) {
+    let best = -1, bd = 1e9;
+    let bestAny = 1e9; for (let i = 4; i < bag.N - 4; i++) { const q = bag.pts[i], d = Math.hypot(p.x - q.x, p.y - q.y); bestAny = Math.min(bestAny, d); }
+    // you get hold of the bottom of the pouch (the part away from the opening), so it hangs upside down
+    best = bag.N >> 1;
+    if (best >= 0 && (bestAny < 16 || inPoly(bag.pts, p.x, p.y))) {
+      bag.carry = e.pointerId; bag.carryAt = p; bag.carryIdx = best; bag.moved = true; bag.cv = { x: 0, y: 0, t: e.timeStamp }; buzz(8);
+      e.preventDefault();
+      return;
+    }
+  }
+  // touching loose rocks picks them up by hand
+  const onRock = rocks.some(r => !r.inside && !r.held && !r.sh && Math.hypot(r.x - p.x, r.y - p.y) < r.r + 7);
+  if (grabPtr === null && (onRock || pickPtr !== null)) {
+    grabPtr = e.pointerId; grabAt = p;
+    if (sweepRocks(30)) { usedGrab = true; hideHintMaybe(); buzz(10); }
+    e.preventDefault();
+    return;
+  }
+  // anywhere else: take hold of the tool, trackpad style. The aim starts at the tool's grip, wherever your finger is.
+  if (pickPtr === null) {
+    const g = wpt(0, 0), s = screenPts.get(e.pointerId);
+    padFrom = { x: s.x, y: s.y }; padAim = { x: clamp(g.x - camX, 4, W - 4), y: clamp(g.y, 4, H - 4) };
+    pick.held = true; pickPtr = e.pointerId;
+    fingerFrom = fingerTo = fingerCur = padTarget(s);
+    usedPick = true; hideHintMaybe();
+    e.preventDefault();
+  }
+});
+cvs.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  const p = toWorld(e);
+  pointers.set(e.pointerId, p);
+  if (e.pointerId === pickPtr) fingerTo = padTarget(screenPts.get(e.pointerId));
+  else if (e.pointerId === grabPtr) grabAt = p;
+  else if (e.pointerId === bag.carry) {
+    const c = bag.cv, dt = Math.max(1, e.timeStamp - c.t) / 1000;
+    if (bag.carryAt && dt < 0.2) { const vx = (p.x - bag.carryAt.x) / dt, vy = (p.y - bag.carryAt.y) / dt; c.x = c.x * 0.5 + vx * 0.5; c.y = c.y * 0.5 + vy * 0.5; }
+    c.t = e.timeStamp; bag.carryAt = p;
+  }
+});
+// the hand holds only what fits in a small circle; sweeping over more rocks tops it up
+const HAND_R = 11; // a hand only holds a few rocks; the shovel carries more
+const BAG_MAX = 40; // the pouch can't take more than this
+function sweepRocks(reach) {
+  if (!grabAt) return 0;
+  let area = 0; for (const r of rocks) if (r.held) area += r.r * r.r * Math.PI;
+  const cap = HAND_R * HAND_R * Math.PI * 0.8;
+  const near = rocks.filter(r => !r.inside && !r.held && !(r.feed > 0) && Math.hypot(r.x - grabAt.x, r.y - grabAt.y) < reach + r.r)
+    .sort((a, b) => Math.hypot(a.x - grabAt.x, a.y - grabAt.y) - Math.hypot(b.x - grabAt.x, b.y - grabAt.y));
+  let got = 0;
+  for (const r of near) {
+    const a = r.r * r.r * Math.PI;
+    if (area + a > cap) break;
+    area += a; r.held = true; got++;
+    let ox = (r.x - grabAt.x) * 0.5, oy = (r.y - grabAt.y) * 0.5; const ol = Math.hypot(ox, oy), lim = HAND_R - r.r;
+    if (ol > lim) { ox *= lim / ol; oy *= lim / ol; }
+    r.ox = ox; r.oy = oy;
+  }
+  if (got && grabPtr !== null) usedGrab = true;
+  return got;
+}
+function release(e) {
+  pointers.delete(e.pointerId);
+  if (e.pointerId === pickPtr) { pickPtr = null; pick.held = false; }
+  if (e.pointerId === bag.carry) {
+    // let go while moving: the whole pouch (and what's in it) keeps the finger's speed, so it flies
+    const c = bag.cv; let vx = c.x, vy = c.y;
+    if (e.timeStamp - c.t > 90) { vx = 0; vy = 0; } // the finger had stopped
+    const sp = Math.hypot(vx, vy), MX = 2600; if (sp > MX) { vx *= MX / sp; vy *= MX / sp; }
+    if (sp > 120) {
+      for (const q of bag.pts) { q.px = q.x - vx * DT * 0.85; q.py = q.y - vy * DT * 0.85; }
+      for (const r of rocks) if (r.inside) { r.px = r.x - vx * DT * 0.85; r.py = r.y - vy * DT * 0.85; }
+      bag.vmx = vx * DT * 0.85; bag.vmy = vy * DT * 0.85;
+    }
+    bag.carry = null; bag.carryAt = null; bag.carryIdx = null;
+  }
+  if (e.pointerId === grabPtr) {
+    grabPtr = null;
+    for (const r of rocks) if (r.held) { r.held = false; if (Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < 60) r.feed = 3; }
+  }
+}
+cvs.addEventListener('pointerup', release);
+cvs.addEventListener('pointercancel', release);
+cvs.addEventListener('contextmenu', e => e.preventDefault());
+document.getElementById('reset').addEventListener('click', () => { if (W) setDepth(1, false); });
+// full screen: only offered where the page may ask for it (it can when opened directly in a browser, not inside another app's frame)
+{
+  const fsEl = document.getElementById('fs'), de = document.documentElement;
+  const req = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (req && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+    fsEl.hidden = false;
+    fsEl.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+        await req.call(de, { navigationUI: 'hide' });
+        try { await screen.orientation.lock('landscape'); } catch (e) { }
+      } catch (e) { }
+    });
+  }
+}
+// going full screen changes the screen's shape, so rebuild the mine to fill it exactly (no black bars)
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => setTimeout(() => { W = 0; resize(); }, 300));
+const navEl = document.getElementById('nav');
+const TOOL_INFO = {
+  chisel: 'Aims itself at the wall. Ram it in: the harder you ram, the more breaks. Stone and gold.',
+  shovel: 'Scoops up loose rocks on its blade. Hold the blade over the pouch opening and they slide in.',
+  pick: 'Swing it. Rock it back and forth until it glows, then strike. Breaks everything but bedrock; the flat side cracks dark rock when glowing.'
+};
+function updateHud() {
+  document.getElementById('depthN').textContent = `Depth ${depth}`;
+  document.getElementById('coinN').textContent = save.coins;
+  document.getElementById('coinN2').textContent = save.coins;
+  const bar = document.getElementById('tools'); bar.innerHTML = '';
+  for (const k of ['fist', 'chisel', 'shovel', 'pick']) if (save.owned.includes(k)) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = TOOLS[k].name; b.setAttribute('aria-pressed', save.tool === k ? 'true' : 'false');
+    b.addEventListener('click', () => { if (save.tool === k) return; save.tool = k; persist(); resetPick(); updateHud(); });
+    bar.appendChild(b);
+  }
+  const list = document.getElementById('storeList'); list.innerHTML = '';
+  for (const k of ['chisel', 'shovel', 'pick']) {
+    const d = document.createElement('div'); d.className = 'item';
+    const own = save.owned.includes(k);
+    d.innerHTML = `<b>${TOOLS[k].name}</b><p>${TOOL_INFO[k]}</p>`;
+    const b = document.createElement('button'); b.type = 'button';
+    b.textContent = own ? (save.tool === k ? 'Equipped' : 'Equip') : `Buy · ${TOOLS[k].price} coins`;
+    b.disabled = (own && save.tool === k) || (!own && save.coins < TOOLS[k].price);
+    b.addEventListener('click', () => {
+      if (!own) { if (save.coins < TOOLS[k].price) return; save.coins -= TOOLS[k].price; save.owned.push(k); buzz(30); }
+      save.tool = k; persist(); resetPick(); updateHud();
+    });
+    d.appendChild(b); list.appendChild(d);
+  }
+}
+const storeEl = document.getElementById('store'), storeBtn = document.getElementById('storeBtn');
+storeBtn.addEventListener('click', () => { updateHud(); storeEl.hidden = false; document.getElementById('storeX').focus(); });
+document.getElementById('storeX').addEventListener('click', () => { storeEl.hidden = true; });
+storeEl.addEventListener('click', e => { if (e.target === storeEl) storeEl.hidden = true; });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') storeEl.hidden = true; });
+updateHud();
+navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
+
+// ---------- simulation ----------
+const K_SPRING = 3200, C_SPRING = 150, F_MAX = 5 * G * 3.2;
+function stepStuck() {
+  const s = pick.stuck;
+  if (pick.held && fingerCur) {
+    const gl = { a: -s.loc.a, b: -s.loc.b };
+    const alpha = Math.atan2(gl.b, gl.a);
+    const want = wrapA(Math.atan2(fingerCur.y - s.ay, fingerCur.x - s.ax) - alpha);
+    const dth = clamp(wrapA(want - s.theta0), -0.18, 0.18);
+    s.theta += (s.theta0 + dth - s.theta) * 0.15;
+    poseStuck(s.theta);
+    const g = wpt(0, 0), pull = Math.hypot(fingerCur.x - g.x, fingerCur.y - g.y);
+    s.tension = clamp(pull / 46, 0, 1);
+    if (pull > 46) { unstick(fingerCur.x, fingerCur.y); return; }
+  } else {
+    s.theta += (s.theta0 - s.theta) * 0.1; s.tension *= 0.9;
+    poseStuck(s.theta);
+  }
+  if (!solidPx(s.ax, s.ay)) { pick.stuck = null; pick.spikePrev = []; }
+}
+
+function stepPick() {
+  if (pick.noStick > 0) pick.noStick -= DT;
+  if (pick.cool > 0) pick.cool -= DT;
+  if (pick.stuck) { stepStuck(); pick.charge = Math.max(0, pick.charge - DT * 0.6); return; }
+
+  if (pick.held && fingerCur) {
+    const g = wpt(0, 0), v = pvel(g.rx, g.ry);
+    const as = pick.assist, K = K_SPRING * (1 + 1.6 * as), C = C_SPRING * (1 + 0.5 * as), FM = F_MAX * (1 + 1.2 * as);
+    let fx = K * (fingerCur.x - g.x) - C * v.x, fy = K * (fingerCur.y - g.y) - C * v.y;
+    const f = Math.hypot(fx, fy); if (f > FM) { fx *= FM / f; fy *= FM / f; }
+    impulse(g.rx, g.ry, fx * DT, fy * DT);
+  }
+  pick.vy += G * DT * (1 - 0.4 * pick.assist);
+  pick.vx *= 0.9995; pick.vy *= 0.9995; pick.w *= pick.held ? 0.9985 : 0.999;
+  pick.cx += pick.vx * DT; pick.cy += pick.vy * DT; pick.th += pick.w * DT;
+
+  // the chisel turns itself to face the nearest wall while you hold it
+  // It only picks a new wall while your finger is resting; any pull-back or ram keeps the aim it has
+  if (pick.tool === 'chisel' && pick.held) {
+    const g = wpt(0, 0), gv = pvel(g.rx, g.ry), fs = Math.hypot(gv.x, gv.y);
+    pick.restT = fs < 90 ? (pick.restT || 0) + DT : 0;
+    if (pick.restT > 0.3 && --pick.aimT <= 0) { pick.aimT = 10; const a = wallAngle(); if (a !== null) pick.aim = a; }
+    const e = wrapA(pick.aim - pick.th); pick.w += (e * 1500 - pick.w * 70) * DT; // a firm wrist: pulling back doesn't swing it round
+  }
+  // the shovel: your wrist keeps the blade roughly level, so it scoops along the ground; a quick flick tips it
+  if (pick.tool === 'shovel' && pick.held) {
+    const right = Math.cos(pick.th) >= 0; let target = right ? 0 : Math.PI;
+    // with room on the blade and loose rocks on the ground ahead, the blade dips toward them to scoop
+    let load = 0; for (const r of rocks) if (r.sh) load++;
+    if (load < 18) {
+      const g = wpt(0, 0), dir = right ? 1 : -1; let best = null, bd = 1e9;
+      for (const r of rocks) {
+        if (r.inside || r.held || r.sh || r.feed > 0) continue;
+        const dx = (r.x - g.x) * dir, dy = r.y - g.y;
+        if (dx < pick.blade0 * 0.6 || dx > pick.blade1 + 40 || dy < -6 || dy > pick.blade1) continue;
+        const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = Math.atan2(dy, dx); }
+      }
+      if (best !== null) { const dip = clamp(best, 0, 0.5); target = right ? dip : Math.PI - dip; }
+    }
+    pick.w += (clamp(wrapA(target - pick.th), -1.2, 1.2) * 1600 - pick.w * 50) * DT; // firm enough that dragging along the ground doesn't flip it
+  }
+  // charging: rock the pick back and forth (each strong swing that turns around adds charge), or spin it in loops.
+  // Once it's full it stays charged (and glows) until it hits rock.
+  const aw = Math.abs(pick.w);
+  if (pick.tool !== 'pick') { pick.charge = 0; pick.assist = 0; }
+  else if (pick.locked) { pick.charge = 1; if (pick.held) { pick.swingPeak = Math.max(pick.swingPeak, aw); if (pick.lastW && Math.sign(pick.w) !== Math.sign(pick.lastW) && aw > 0.6) { if (pick.swingPeak > 3) pick.rockT = 1; pick.swingPeak = 0; } if (aw > 0.6) pick.lastW = pick.w; } }
+  else if (pick.held) {
+    pick.swingPeak = Math.max(pick.swingPeak, aw);
+    if (aw > 0.6) {
+      if (pick.lastW && Math.sign(pick.w) !== Math.sign(pick.lastW)) {
+        if (pick.swingPeak > 3) { pick.charge = Math.min(1, pick.charge + clamp((pick.swingPeak - 3) / 9, 0.06, 0.24)); pick.rockT = 1; }
+        pick.swingPeak = 0;
+      }
+      pick.lastW = pick.w;
+    }
+    if (aw > 9) pick.charge = Math.min(1, pick.charge + (aw - 9) * DT * 0.1);
+    pick.charge = Math.max(0, pick.charge - DT * 0.07);
+    if (pick.charge >= 0.9) { pick.locked = true; pick.charge = 1; buzz(30); spawnSparks(wpt(pick.Lg, 0).x, wpt(pick.Lg, 0).y, 0, -200, 16, true); }
+  } else { pick.charge = Math.max(0, pick.charge - DT * 0.8); pick.lastW = 0; pick.swingPeak = 0; }
+  if (pick.rockT > 0) pick.rockT -= DT;
+  pick.assist += ((pick.held && pick.rockT > 0 ? 1 : 0) - pick.assist) * 0.02;
+
+  // --- the spike: the only part that breaks stone. Check its point first, then the rest of its edge.
+  let touching = false;
+  if (pick.tool === 'chisel') chiselTip();
+  for (let j = 0; j < pick.spike.length && !pick.stuck && pick.tool === 'pick'; j++) {
+    const loc = pick.spike[j];
+    let tip = wpt(loc.a, loc.b);
+    const tp = pick.spikePrev[j];
+    if (!tp) continue;
+    const hit = march(tp.x, tp.y, tip.x, tip.y);
+    if (!hit) continue;
+    touching = true;
+    const v = pvel(tip.rx, tip.ry), s = Math.hypot(v.x, v.y), dir = spikeDir();
+    const align = s > 1 ? (v.x * dir.x + v.y * dir.y) / s : 0;
+    const mat = matAt(hit.sx, hit.sy);
+    let done = false;
+    if (s > IMPACT && align > 0.45 && pick.cool <= 0 && !UNBREAKABLE(mat)) {
+      const ch = pick.charge;
+      const cleared = impact(hit.sx, hit.sy, v.x, v.y, s, ch);
+      pick.charge = 0; pick.locked = false;
+      pick.cool = 0.06;
+      if (cleared && !solidPx(tip.x, tip.y)) { pick.vx *= 0.55; pick.vy *= 0.55; pick.w *= 0.55; done = true; }
+    } else if (s > IMPACT && UNBREAKABLE(mat) && pick.cool <= 0) {
+      clang(hit.sx, hit.sy, v.x, v.y, s); pick.cool = 0.06; pick.charge = 0; pick.locked = false;
+    } else if (!UNBREAKABLE(mat) && pick.noStick <= 0 && align > 0.6 && s > 140 && s <= IMPACT) { // only a deliberate tap sets it in the rock
+      stick(hit.fx, hit.fy, 'tap', loc); done = true;
+    } else if (!UNBREAKABLE(mat) && pick.noStick <= 0 && pick.contactT > 1.2 && align > 0.3) {
+      stick(hit.fx, hit.fy, 'rest', loc); done = true;
+    }
+    if (!done) {
+      const o = pushOut(hit.sx, hit.sy);
+      pick.cx += hit.fx - tip.x; pick.cy += hit.fy - tip.y;
+      tip = wpt(loc.a, loc.b);
+      contact(tip, o.nx, o.ny, 0, UNBREAKABLE(mat) ? 0.12 : 0.02, 0.6);
+    }
+  }
+  if (touching) pick.contactT += DT; else pick.contactT = 0;
+  if (pick.stuck) return;
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (const s of pick.samples) {
+      const p = wpt(s.a, s.b);
+      if (!solidPx(p.x, p.y)) continue;
+      const o = pushOut(p.x, p.y);
+      const v = pvel(p.rx, p.ry), sp = Math.hypot(v.x, v.y);
+      contact(p, o.nx, o.ny, o.depth, 0, 0.6);
+      if (s.knuckle && sp > 240 && pick.cool <= 0) { pick.cool = 0.12; punch(p.x, p.y, v.x, v.y, sp); }
+      if (s.flat && sp > IMPACT && pick.cool <= 0 && matAt(p.x, p.y) === 2) { pick.cool = 0.1; hammer(p.x, p.y, v.x, v.y, sp); continue; }
+      if (s.flat && sp > IMPACT && pick.cool <= 0) { pick.cool = 0.08; spawnDust(p.x, p.y, -v.x, -v.y, 3, 'rgb(150,140,130)'); shake = Math.min(7, shake + 1); buzz(10); }
+    }
+  }
+  pick.spikePrev = pick.spike.map(l => { const t = wpt(l.a, l.b); return { x: t.x, y: t.y }; });
+}
+// fists: only plain stone gives, a little at a time
+function punch(x, y, vx, vy, s) {
+  const m = matAt(x, y);
+  spawnDust(x, y, -vx * 0.3, -vy * 0.3, 3, 'rgb(150,138,126)');
+  shake = Math.min(5, shake + 0.5); buzz(8);
+  if (m !== 1) return;
+  damageCell(Math.floor(x / CS), Math.floor(y / CS), 0.28 + Math.min(0.3, (s - 240) / 1500), vx, vy);
+}
+// which way the nearest wall is from the chisel's grip (rays pointing down at the floor count for less)
+function wallAngle() {
+  const g = wpt(0, 0); let best = null, bs = 1e9;
+  for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
+    if (Math.abs(uy) > 0.62) continue; // side walls only: never the ceiling or the floor
+    for (let d = 8; d < 300; d += 5) {
+      const x = g.x + ux * d, y = g.y + uy * d;
+      if (y < CS * 2) break; // the top of the cave is out of bounds too
+      if (solidPx(x, y)) { const sc = d * (1 + 0.8 * Math.abs(uy)); if (sc < bs) { bs = sc; best = a; } break; }
+    }
+  }
+  return best;
+}
+// the chisel's point: ram it in, and the harder you ram, the more breaks off. Stone and gold give; dark rock doesn't.
+function chiselTip() {
+  const loc = pick.tipLoc, tp = pick.spikePrev[0];
+  let tip = wpt(loc.a, loc.b);
+  if (!tp) return;
+  const hit = march(tp.x, tp.y, tip.x, tip.y); if (!hit) return;
+  const v = pvel(tip.rx, tip.ry), ux = Math.cos(pick.th), uy = Math.sin(pick.th), along = v.x * ux + v.y * uy, mat = matAt(hit.sx, hit.sy);
+  if (along > 130 && pick.cool <= 0) {
+    pick.cool = 0.07;
+    if (UNBREAKABLE(mat)) clang(hit.sx, hit.sy, v.x, v.y, along);
+    else chiselHit(hit.sx, hit.sy, v.x, v.y, along, mat);
+  }
+  const o = pushOut(hit.sx, hit.sy);
+  pick.cx += hit.fx - tip.x; pick.cy += hit.fy - tip.y; tip = wpt(loc.a, loc.b);
+  contact(tip, o.nx, o.ny, 0, 0.05, 0.5);
+}
+function chiselHit(x, y, vx, vy, along, mat) {
+  // a gentle ram flakes a cell or two; a hard one splits off a big piece
+  const k = Math.pow(Math.min(1, (along - 130) / 1000), 1.4), rad = CS * (0.45 + k * 2.6);
+  const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
+  for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
+    const d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y); if (d > rad) continue;
+    damageCell(gx, gy, (0.45 + k * 3) * (1 - d * 0.6 / rad), vx, vy);
+  }
+  if (mat === 3) spawnSparks(x, y, vx, vy, 4 + (k * 10 | 0), true); else spawnSmoke(x, y, 1 + (k * 3 | 0));
+  spawnDust(x, y, -vx, -vy, 3 + (k * 10 | 0), 'rgb(160,148,136)');
+  shake = Math.min(6, shake + 0.3 + k * 2.5); buzz(6 + k * 24);
+  pick.heat = Math.min(1.4, pick.heat + 0.02);
+}
+// the shovel's blade carries loose rocks that land on it, and lets them slide off when it's tipped
+function shovelRocks() {
+  if (pick.tool !== 'shovel') return;
+  const ux = Math.cos(pick.th), uy = Math.sin(pick.th), nx = -uy, ny = ux; // +b side normal
+  let n = 0; for (const r of rocks) if (r.sh) n++;
+  for (const r of rocks) {
+    if (r.sh) {
+      const up = r.sh.s * ny;
+      // over the pouch's opening, what's on the blade slides in
+      if (Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < 45 + r.r && bag.count < BAG_MAX) { r.feed = 3; r.noFeed = 0; delete r.sh; continue; }
+      if (!pick.held && Math.random() < 0.05) { delete r.sh; continue; } // let go of the shovel and its load spills // y of the face's normal on the side the rock is on (negative = facing up)
+      if (up > -0.3 || r.held || r.inside) { const v = pvel(r.x - pick.cx, r.y - pick.cy); r.px = r.x - v.x * DT; r.py = r.y - v.y * DT; delete r.sh; continue; }
+      const p = wpt(r.sh.a, r.sh.b), v = pvel(p.rx, p.ry);
+      r.x = p.x; r.y = p.y; r.px = p.x - v.x * DT; r.py = p.y - v.y * DT;
+      continue;
+    }
+    if (r.inside || r.held || r.feed > 0 || n >= 18) continue;
+    const dx = r.x - pick.cx, dy = r.y - pick.cy;
+    const g = rel(0, 0); const la = (dx - g.x) * ux + (dy - g.y) * uy, lb = (dx - g.x) * nx + (dy - g.y) * ny;
+    if (la < pick.Ls * 0.1 || la > pick.blade1 + r.r + 8 || Math.abs(lb) > r.r + 10) continue; // anything resting on the upper side rides along
+    const sgn = Math.abs(lb) < 2.5 ? (ny < 0 ? 1 : -1) : lb >= 0 ? 1 : -1; // a rock met edge-on goes onto the upper face
+    if (sgn * ny > -0.55) continue; // only the side facing up holds rocks
+    r.sh = { a: Math.min(la, pick.blade1 - 2), b: sgn * clamp(Math.abs(lb), r.r + 2.5, r.r + 14), s: sgn }; n++;
+  }
+}
+
+function pickCapsules() {
+  const L = (a, b) => wpt(a, b);
+  if (pick.tool === 'fist') { const c = L(0, 0); return [[c, c, pick.rf]]; }
+  if (pick.tool === 'chisel') return [[L(-6, 0), L(pick.Lc, 0), 3]];
+  if (pick.tool === 'shovel') return [[L(-pick.Ls * 0.2, 0), L(pick.blade0, 0), 3], [L(pick.blade0, 0), L(pick.blade1, 0), 2.5]];
+  const { Lg, Lb, hf, thk } = pick;
+  return [
+    [L(-Lb, 0), L(Lg, 0), 3.5],
+    [L(Lg, 0), L(pick.tipLoc.a + 2, pick.tipLoc.b - 3), 4.5],
+    [L(Lg - thk, -hf * 0.55), L(Lg + thk, -hf * 0.55), hf * 0.5]
+  ];
+}
+function rockVsPick(r, caps) {
+  for (const [A, B, rad] of caps) {
+    const ex = B.x - A.x, ey = B.y - A.y, l2 = ex * ex + ey * ey || 1;
+    let t = ((r.x - A.x) * ex + (r.y - A.y) * ey) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const qx = A.x + ex * t, qy = A.y + ey * t, dx = r.x - qx, dy = r.y - qy, rr = r.r + rad, d2 = dx * dx + dy * dy;
+    if (d2 >= rr * rr) continue;
+    const d = Math.sqrt(d2) || 0.001, nx = d2 ? dx / d : 0, ny = d2 ? dy / d : -1, depth = rr - d;
+    if (pick.stuck) { r.x += nx * depth; r.y += ny * depth; continue; }
+    const rx = qx - pick.cx, ry = qy - pick.cy, mp = effMass(rx, ry, nx, ny) * (pick.tool === 'pick' ? 4 : 1), mr = r.m; // loose rocks barely deflect a pickaxe swing
+    r.x += nx * depth * mp / (mp + mr); r.y += ny * depth * mp / (mp + mr);
+    pick.cx -= nx * depth * mr / (mp + mr); pick.cy -= ny * depth * mr / (mp + mr);
+    const rv = { x: (r.x - r.px) / DT, y: (r.y - r.py) / DT }, pv = pvel(rx, ry);
+    const vn = (rv.x - pv.x) * nx + (rv.y - pv.y) * ny;
+    if (vn < 0) {
+      const j = -1.1 * vn / (1 / mr + 1 / mp);
+      r.px -= nx * j / mr * DT; r.py -= ny * j / mr * DT;
+      impulse(rx, ry, -nx * j, -ny * j);
+    }
+  }
+}
+
+const hashMap = new Map();
+function stepRocks() {
+  const n = rocks.length;
+  // bring a handful to the opening and the pouch takes it from there
+  if (grabAt && grabPtr !== null && Math.hypot(grabAt.x - bag.mouth.x, grabAt.y - bag.mouth.y) < 26 + bag.gap) {
+    for (const r of rocks) if (r.held) { r.held = false; r.feed = 3; r.px = r.x - (r.x - r.px) * 0.3; r.py = r.y - (r.y - r.py) * 0.3; }
+  }
+  for (let k = 0; k < n; k++) {
+    const r = rocks[k];
+    let vx = (r.x - r.px) * 0.9985, vy = (r.y - r.py) * 0.9985;
+    if (r.inside && bag.vmx !== undefined) { vx = bag.vmx + (vx - bag.vmx) * 0.985; vy = bag.vmy + (vy - bag.vmy) * 0.985; }
+    r.px = r.x; r.py = r.y;
+    r.x += vx; r.y += vy + G * DT * DT;
+    if (r.held && grabAt) {
+      r.x += (grabAt.x + r.ox - r.x) * 0.2; r.y += (grabAt.y + r.oy - r.y) * 0.2;
+      r.px += (r.x - r.px) * 0.12; r.py += (r.y - r.py) * 0.12;
+    }
+    if (!r.inside && !r.held) {
+      if (r.noFeed > 0) r.noFeed -= DT;
+      else if (!bag.spill && bag.count < BAG_MAX && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap + 4) r.feed = Math.max(r.feed || 0, 1.5);
+      if (r.feed > 0 && !bag.spill && bag.count < BAG_MAX) { r.feed -= DT; feedRock(r); } else if (bag.count >= BAG_MAX) r.feed = 0;
+    }
+    r.ix = r.x; r.iy = r.y; r.touch = false; r.floor = false;
+  }
+  hashMap.clear();
+  const HS = 18;
+  for (let k = 0; k < n; k++) {
+    const r = rocks[k], key = ((r.x / HS) | 0) * 4096 + ((r.y / HS) | 0);
+    let b = hashMap.get(key); if (!b) { b = []; hashMap.set(key, b); } b.push(k);
+  }
+  for (let it = 0; it < 2; it++) for (let k = 0; k < n; k++) {
+    const a = rocks[k], cx = (a.x / HS) | 0, cy = (a.y / HS) | 0;
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      const b = hashMap.get((cx + ox) * 4096 + (cy + oy)); if (!b) continue;
+      for (const m of b) {
+        if (m <= k) continue;
+        const c = rocks[m], dx = c.x - a.x, dy = c.y - a.y, rr = a.r + c.r, d2 = dx * dx + dy * dy;
+        if (d2 >= rr * rr || d2 < 1e-6) continue;
+        const d = Math.sqrt(d2), over = (rr - d) * 0.5, wa = c.m / (a.m + c.m), wc = 1 - wa;
+        a.x -= dx / d * over * wa; a.y -= dy / d * over * wa; c.x += dx / d * over * wc; c.y += dy / d * over * wc;
+        a.touch = c.touch = true;
+      }
+    }
+  }
+  // separation must not launch rocks: cap the speed that overlap fixes add
+  const CAP = 0.9;
+  for (let k = 0; k < n; k++) {
+    const r = rocks[k]; if (r.held) continue;
+    const cx = r.x - r.ix, cy = r.y - r.iy, c = Math.hypot(cx, cy);
+    if (c > CAP) { r.px += cx - cx * CAP / c; r.py += cy - cy * CAP / c; }
+  }
+  // the pickaxe's handle passes through loose rocks; only the head shoves them, so swings don't snag on rubble
+  const caps = pick.tool === 'pick' ? pickCapsules().slice(1) : pickCapsules();
+  let count = 0, gold = 0, gems = 0, area = 0;
+  for (let k = 0; k < n; k++) {
+    const r = rocks[k];
+    const bx0 = r.x, by0 = r.y;
+    rockVsBag(r);
+    // the mesh pushing a rock back moves it but doesn't fling it (big kicks here made rocks rattle and the pouch roll)
+    if (r.inside) { const cx = r.x - bx0, cy = r.y - by0, c = Math.hypot(cx, cy), BC = 0.5;
+      if (c > BC) { r.px += cx - cx * BC / c; r.py += cy - cy * BC / c; } }
+    collideRockGrid(r);
+    if (!r.inside && !r.sh && !(r.feed > 0 && pick.tool === 'shovel')) rockVsPick(r, caps); // rocks tipped off the shovel into the pouch pass the blade
+    if (!r.held && (r.floor || r.touch)) {
+      let vx = r.x - r.px, vy = r.y - r.py;
+      const f = r.floor ? 0.6 : (r.inside ? 0.975 : 0.85); // rocks in the pouch slide over each other, so a full pouch slumps
+      vx *= f; if (r.floor) vy *= 0.9;
+      if (r.floor && !r.inside && vx * vx + vy * vy < 0.02) { vx = 0; vy = Math.min(vy, 0); }
+      r.px = r.x - vx; r.py = r.y - vy;
+    }
+    if (r.inside) {
+      count++; area += r.r * r.r * 3.4; if (r.ore) gold++; if (r.gem) gems++;
+      // inside a soft pouch a rock can't rattle around fast; cap its speed relative to the pouch
+      if (bag.vmx !== undefined) {
+        const rx = r.x - r.px - bag.vmx, ry = r.y - r.py - bag.vmy, rv = Math.hypot(rx, ry), RC = 260 * DT;
+        if (rv > RC) { r.px = r.x - bag.vmx - rx * RC / rv; r.py = r.y - bag.vmy - ry * RC / rv; }
+      }
+    }
+  }
+  for (let k = rocks.length - 1; k >= 0; k--) {
+    const r = rocks[k];
+    if (!isFinite(r.x) || !isFinite(r.y) || r.y > H + 60) { rocks.splice(k, 1); continue; }
+    // the lava pit takes anything that isn't in the pouch
+    if (!r.inside && !r.held && r.x < 0 && inLava(r.x, r.y + r.r)) {
+      rocks.splice(k, 1); shop.melt++;
+      spawnSmoke(r.x, r.y - 2, 3); spawnSparks(r.x, r.y, 0, -300, 6, true); buzz(6);
+    }
+  }
+  bag.count = count; bag.gold = gold; bag.gems = gems;
+  bag.insideArea = area;
+  const target = clamp(Math.sqrt(1 + area * 1.15 / bag.baseArea), 1, 4.5);
+  bag.growth += (target - bag.growth) * 0.01;
+}
+function collideRockGrid(r) {
+  // keep it in the world first, so a rock squeezed past an edge can't get stuck inside the edge and ride up it
+  if (r.x < -SW + r.r) { r.x = -SW + r.r; r.touch = true; }
+  if (r.x > W - r.r) { r.x = W - r.r; r.touch = true; }
+  if (r.y < r.r) { r.y = r.r; if (r.py < r.y) r.py = r.y; r.touch = true; }
+  const x0 = Math.floor((r.x - r.r) / CS), x1 = Math.floor((r.x + r.r) / CS);
+  const y0 = Math.floor((r.y - r.r) / CS), y1 = Math.floor((r.y + r.r) / CS);
+  for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+    if (!solidCell(gx, gy)) continue;
+    const qx = Math.max(gx * CS, Math.min(r.x, gx * CS + CS)), qy = Math.max(gy * CS, Math.min(r.y, gy * CS + CS));
+    const dx = r.x - qx, dy = r.y - qy, d2 = dx * dx + dy * dy;
+    if (d2 >= r.r * r.r) continue;
+    if (d2 > 1e-6) { const d = Math.sqrt(d2), p = (r.r - d) / d; r.x += dx * p; r.y += dy * p; if (dy / d < -0.5) r.floor = true; }
+    else { // centre inside a cell: leave by the nearest side of that cell, not always the top
+      const o = pushOut(r.x, r.y); // the shortest way back out into open space
+      r.x += o.nx * (o.depth + r.r * 0.5); r.y += o.ny * (o.depth + r.r * 0.5); if (o.ny < -0.5) r.floor = true;
+    }
+    r.touch = true;
+  }
+  if (r.x < -SW + r.r) { r.x = -SW + r.r; r.touch = true; }
+  if (r.x > W - r.r) { r.x = W - r.r; r.touch = true; }
+  // nothing should ever move faster than this; it stops one bad push from launching a rock
+  const vx = r.x - r.px, vy = r.y - r.py, v = Math.hypot(vx, vy), cap = 2200 * DT;
+  if (v > cap) { r.px = r.x - vx * cap / v; r.py = r.y - vy * cap / v; }
+}
+
+function step() {
+  stepPick();
+  stepBag();
+  stepRocks();
+  shovelRocks();
+}
+
+// ---------- rendering ----------
+function fingerGuide() {
+  const Gp = wpt(0, 0);
+  if (pick.held && fingerCur) {
+    const d = Math.hypot(fingerCur.x - Gp.x, fingerCur.y - Gp.y);
+    if (d > 6) {
+      ctx.strokeStyle = `rgba(243,181,74,${Math.min(0.5, d / 60)})`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(Gp.x, Gp.y); ctx.lineTo(fingerCur.x, fingerCur.y); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.beginPath(); ctx.arc(fingerCur.x, fingerCur.y, 7, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(243,181,74,.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+}
+function drawTool() {
+  if (pick.tool === 'pick') { drawPick(); return; }
+  const ux = Math.cos(pick.th), uy = Math.sin(pick.th), nx = -uy, ny = ux, P = (a, b) => { const p = wpt(a, b); return [p.x, p.y]; };
+  ctx.lineCap = 'round';
+  if (pick.tool === 'fist') {
+    // a leather-wrapped fist, drawn in chunky blocks to match the rock
+    const c = wpt(0, 0), rf = pick.rf, px = Math.max(2, Math.round(rf / 4));
+    const map = ['.aaaa.', 'abbbba', 'bcbcbb', 'bbbbbb', 'bbbbbd', '.dddd.'];
+    const col = { a: '#c49a6c', b: '#9c6f45', c: '#6d4a2c', d: '#5a3b22' };
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(Math.atan2(pick.vy, pick.vx) * 0 + pick.th);
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) { const ch = map[y][x]; if (ch === '.') continue; ctx.fillStyle = col[ch]; ctx.fillRect((x - 3) * px * 1.35, (y - 3) * px * 1.35, px * 1.35 + 0.5, px * 1.35 + 0.5); }
+    ctx.restore();
+  } else if (pick.tool === 'chisel') {
+    const L = pick.Lc, back = P(-6, 0), mid = P(L * 0.45, 0), tip = P(L, 0);
+    ctx.strokeStyle = '#1d2024'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(back[0], back[1]); ctx.lineTo(P(L - 8, 0)[0], P(L - 8, 0)[1]); ctx.stroke();
+    ctx.strokeStyle = '#8e979e'; ctx.lineWidth = 5.5; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(back[0] + nx * 1.4, back[1] + ny * 1.4); ctx.lineTo(P(L - 8, 1.4)[0], P(L - 8, 1.4)[1]); ctx.stroke();
+    // bevelled point
+    ctx.beginPath(); let q = P(L - 9, -3.2); ctx.moveTo(q[0], q[1]); q = P(L, 0); ctx.lineTo(q[0], q[1]); q = P(L - 9, 3.2); ctx.lineTo(q[0], q[1]); ctx.closePath();
+    ctx.fillStyle = '#c7ced3'; ctx.fill(); ctx.strokeStyle = '#1d2024'; ctx.lineWidth = 1; ctx.stroke();
+    // mushroomed striking end and a cloth wrap
+    ctx.strokeStyle = '#5c4630'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(back[0], back[1]); ctx.lineTo(mid[0] - ux * L * 0.15, mid[1] - uy * L * 0.15); ctx.stroke();
+    ctx.strokeStyle = '#7d6142'; ctx.lineWidth = 6; ctx.stroke();
+    const e = P(-7, 0); ctx.fillStyle = '#6b737a'; ctx.beginPath(); ctx.arc(e[0], e[1], 5, 0, Math.PI * 2); ctx.fill();
+  } else if (pick.tool === 'shovel') {
+    const L = pick.Ls, top = P(-L * 0.22, 0), b0 = P(pick.blade0, 0);
+    ctx.strokeStyle = '#2a190f'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.lineTo(b0[0], b0[1]); ctx.stroke();
+    ctx.strokeStyle = '#9a6a3c'; ctx.lineWidth = 4.5; ctx.stroke();
+    // T-handle
+    const t0 = P(-L * 0.22, -7), t1 = P(-L * 0.22, 7); ctx.strokeStyle = '#2a190f'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(t0[0], t0[1]); ctx.lineTo(t1[0], t1[1]); ctx.stroke(); ctx.strokeStyle = '#9a6a3c'; ctx.lineWidth = 3.5; ctx.stroke();
+    // blade: a flat plate with a rolled edge
+    ctx.beginPath(); let q = P(pick.blade0 - 4, -5); ctx.moveTo(q[0], q[1]);
+    q = P(pick.blade1, -7); ctx.lineTo(q[0], q[1]); q = P(pick.blade1 + 4, 0); ctx.lineTo(q[0], q[1]); q = P(pick.blade1, 7); ctx.lineTo(q[0], q[1]); q = P(pick.blade0 - 4, 5); ctx.lineTo(q[0], q[1]); ctx.closePath();
+    const gr = ctx.createLinearGradient(b0[0] + nx * 6, b0[1] + ny * 6, b0[0] - nx * 6, b0[1] - ny * 6); gr.addColorStop(0, '#5d666d'); gr.addColorStop(0.5, '#aab3b9'); gr.addColorStop(1, '#5d666d');
+    ctx.fillStyle = gr; ctx.fill(); ctx.strokeStyle = '#1d2024'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  fingerGuide();
+}
+function drawPick() {
+  const ux = Math.cos(pick.th), uy = Math.sin(pick.th), nx = -uy, ny = ux;
+  const { hw, hf, Lh, Lg, Lb, thk } = pick;
+  const P = (a, b) => { const p = wpt(a, b); return [p.x, p.y]; };
+  const Gp = wpt(0, 0), B = wpt(Lg, 0), butt = wpt(-Lb, 0);
+  let jx = 0, jy = 0;
+  if (pick.stuck && pick.stuck.tension > 0.2) { const k = pick.stuck.tension; jx = (Math.random() - 0.5) * k * 1.5; jy = (Math.random() - 0.5) * k * 1.5; }
+  ctx.save(); ctx.translate(jx, jy);
+  if (pick.locked) { // fully charged: an aura round the head and sparks drifting off it
+    const h = wpt(pick.Lg, pick.hw * 0.3), pr = 0.75 + 0.25 * Math.sin(tNow * 9);
+    const ag = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, pick.hw * 1.5);
+    ag.addColorStop(0, `rgba(255,236,150,${0.45 * pr})`); ag.addColorStop(0.5, `rgba(255,170,60,${0.22 * pr})`); ag.addColorStop(1, 'rgba(255,140,40,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(h.x, h.y, pick.hw * 1.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    if (Math.random() < 0.5) { const t = wpt(pick.tipLoc.a, pick.tipLoc.b); spawnSparks(t.x + (Math.random() - 0.5) * 10, t.y + (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 120, -60 - Math.random() * 80, 1, true); }
+  }
+  if (pick.trail.length > 2 && pick.charge > 0.3) {
+    ctx.lineCap = 'round';
+    for (let k = 1; k < pick.trail.length; k++) {
+      const a = pick.trail[k - 1], b = pick.trail[k];
+      ctx.strokeStyle = `rgba(255,${150 + pick.charge * 80 | 0},60,${(k / pick.trail.length) * pick.charge * 0.7})`;
+      ctx.lineWidth = 2 + pick.charge * 5 * (k / pick.trail.length);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+  }
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#2a190f'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(butt.x, butt.y); ctx.lineTo(B.x + ux * 4, B.y + uy * 4); ctx.stroke();
+  ctx.strokeStyle = '#8c5b33'; ctx.lineWidth = 5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(214,160,104,.55)'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(butt.x + nx * 1.3, butt.y + ny * 1.3); ctx.lineTo(B.x + nx * 1.3, B.y + ny * 1.3); ctx.stroke();
+  ctx.strokeStyle = '#3d2618'; ctx.lineWidth = 7.5;
+  ctx.beginPath(); ctx.moveTo(Gp.x - ux * Lh * 0.1, Gp.y - uy * Lh * 0.1); ctx.lineTo(Gp.x + ux * Lh * 0.1, Gp.y + uy * Lh * 0.1); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1;
+  for (let k = 0; k < 5; k++) {
+    const o = -Lh * 0.1 + k * Lh * 0.045;
+    ctx.beginPath(); ctx.moveTo(Gp.x + ux * o + nx * 3.5, Gp.y + uy * o + ny * 3.5); ctx.lineTo(Gp.x + ux * (o + 3) - nx * 3.5, Gp.y + uy * (o + 3) - ny * 3.5); ctx.stroke();
+  }
+  const tipP = P(pick.tipLoc.a, pick.tipLoc.b);
+  if (pick.charge > 0.2) {
+    const rg = ctx.createRadialGradient(tipP[0], tipP[1], 1, tipP[0], tipP[1], 10 + pick.charge * 26);
+    rg.addColorStop(0, `rgba(255,200,90,${0.35 + pick.charge * 0.5})`); rg.addColorStop(1, 'rgba(255,140,40,0)');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(tipP[0], tipP[1], 10 + pick.charge * 26, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.beginPath();
+  let p = P(Lg + thk + 1, 0); ctx.moveTo(p[0], p[1]);
+  let c = P(Lg + thk * 1.4, hw * 0.62); ctx.quadraticCurveTo(c[0], c[1], tipP[0], tipP[1]);
+  c = P(Lg - thk * 1.2, hw * 0.5); p = P(Lg - thk - 1, 0); ctx.quadraticCurveTo(c[0], c[1], p[0], p[1]);
+  p = P(Lg - thk - 1, -hf + 2); ctx.lineTo(p[0], p[1]);
+  p = P(Lg - thk - 2.5, -hf); ctx.lineTo(p[0], p[1]);
+  p = P(Lg + thk + 2.5, -hf); ctx.lineTo(p[0], p[1]);
+  p = P(Lg + thk + 1, -hf + 2); ctx.lineTo(p[0], p[1]);
+  ctx.closePath();
+  const gA = P(Lg - thk, 0), gB = P(Lg + thk, 0);
+  const gr = ctx.createLinearGradient(gA[0], gA[1], gB[0], gB[1]);
+  const heat = clamp(pick.heat * 0.85, 0, 1); // red-hot head after fast mining (looks only, no penalty)
+  const mix = (a, b) => a + (b - a) * heat;
+  gr.addColorStop(0, `rgb(${mix(85, 170) | 0},${mix(92, 40) | 0},${mix(98, 20) | 0})`);
+  gr.addColorStop(0.55, `rgb(${mix(170, 255) | 0},${mix(178, 120) | 0},${mix(186, 40) | 0})`);
+  gr.addColorStop(1, `rgb(${mix(110, 200) | 0},${mix(118, 60) | 0},${mix(124, 25) | 0})`);
+  if (heat > 0.15) { ctx.save(); ctx.shadowColor = `rgba(255,70,20,${heat})`; ctx.shadowBlur = 8 + heat * 22; ctx.fillStyle = gr; ctx.fill(); ctx.restore(); }
+  ctx.fillStyle = gr; ctx.fill();
+  if (heat > 0.05) { // the metal itself glows: a hot red-orange layer that brightens with heat
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const pulse = 0.85 + 0.15 * Math.sin(performance.now() / 180);
+    ctx.fillStyle = `rgba(255,${40 + heat * 60 | 0},10,${heat * 0.55 * pulse})`; ctx.fill(); ctx.restore();
+  }
+  if (pick.locked) { // a band of light sweeping across the metal
+    ctx.save(); ctx.clip();
+    const sw = ((tNow * 1.4) % 1.6) - 0.3, a0 = P(Lg - thk * 3 + sw * thk * 6, -hf), a1 = P(Lg - thk * 3 + sw * thk * 6 + thk, hw);
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,250,220,.75)'; ctx.lineWidth = thk * 1.1;
+    ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,200,90,.25)'; ctx.fillRect(-1e4, -1e4, 2e4, 2e4);
+    ctx.restore();
+  }
+  ctx.strokeStyle = '#1b1e21'; ctx.lineWidth = 1.4; ctx.stroke();
+  const s0 = P(Lg - thk - 1, 4), s1 = P(Lg + thk + 1, 4);
+  ctx.strokeStyle = '#2c3135'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
+  ctx.restore();
+  fingerGuide();
+}
+
+function bagPath() {
+  const P = bag.pts, N = P.length;
+  ctx.beginPath();
+  const m0x = (P[N - 1].x + P[0].x) / 2, m0y = (P[N - 1].y + P[0].y) / 2;
+  ctx.moveTo(m0x, m0y);
+  for (let i = 0; i < N; i++) { const a = P[i], b = P[(i + 1) % N]; ctx.quadraticCurveTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2); }
+  ctx.closePath();
+}
+function drawBagBack() { bagPath(); ctx.fillStyle = 'rgb(26,18,12)'; ctx.fill(); }
+function drawBagFront() {
+  const P = bag.pts, N = bag.N, a = bag.alpha, b = bag.bbox;
+  // cloth
+  ctx.save();
+  ctx.globalAlpha = a * 0.92;
+  bagPath();
+  const gr = ctx.createRadialGradient(bag.cen.x - (b.x1 - b.x0) * 0.15, bag.cen.y - (b.y1 - b.y0) * 0.2, 2, bag.cen.x, bag.cen.y, Math.max(10, (b.x1 - b.x0) * 0.7));
+  gr.addColorStop(0, '#a5845a'); gr.addColorStop(1, '#5e4329');
+  ctx.fillStyle = gr; ctx.fill();
+  ctx.restore();
+  // the mesh: cords run between points of the loop, so every cell stretches with the pouch
+  ctx.save();
+  bagPath(); ctx.clip();
+  ctx.globalAlpha = Math.max(0.55, a);
+  ctx.strokeStyle = 'rgba(48,32,18,.7)'; ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  for (let i = 1; i < N / 2; i++) {
+    const p = P[i], q = P[N - 1 - i], p2 = P[i + 1], q2 = P[N - 2 - i];
+    ctx.moveTo(p.x, p.y); ctx.lineTo(q2.x, q2.y);
+    ctx.moveTo(q.x, q.y); ctx.lineTo(p2.x, p2.y);
+  }
+  ctx.stroke();
+  ctx.restore();
+  ctx.save(); ctx.globalAlpha = Math.max(a, 0.7);
+  bagPath(); ctx.strokeStyle = '#3b2716'; ctx.lineWidth = 1.6; ctx.stroke();
+  // knots where the cords meet the edge
+  ctx.fillStyle = '#3b2716';
+  for (let i = 2; i < N - 2; i += 2) { ctx.beginPath(); ctx.arc(P[i].x, P[i].y, 1.1, 0, Math.PI * 2); ctx.fill(); }
+  // the opening and the rope tied round it
+  const L = P[0], R = P[N - 1], mx = (L.x + R.x) / 2, my = (L.y + R.y) / 2, ang = Math.atan2(R.y - L.y, R.x - L.x), half = Math.hypot(R.x - L.x, R.y - L.y) / 2;
+  ctx.save(); ctx.translate(mx, my); ctx.rotate(ang);
+  ctx.fillStyle = '#140d08'; ctx.beginPath(); ctx.ellipse(0, 0, half + 1.5, 2 + half * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 3.6; ctx.strokeStyle = '#4b3018';
+  ctx.beginPath(); ctx.ellipse(0, 0, half + 3, 3.5 + half * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 1.8; ctx.strokeStyle = '#c59d63'; ctx.setLineDash([2.5, 2]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.restore();
+  // drawstring ends
+  ctx.lineCap = 'round';
+  for (const tail of bag.tails) {
+    ctx.beginPath(); ctx.moveTo(tail[0].x, tail[0].y); for (const p of tail) ctx.lineTo(p.x, p.y);
+    ctx.strokeStyle = '#4b3018'; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.strokeStyle = '#c59d63'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  ctx.fillStyle = '#6b4625'; ctx.beginPath(); ctx.arc(L.x, L.y, 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.font = '600 12px "Space Grotesk", system-ui, sans-serif';
+  ctx.textBaseline = 'bottom';
+  ctx.fillStyle = 'rgba(234,223,206,.85)';
+  const label = bag.count >= BAG_MAX ? `FULL (${bag.count})` : `${bag.count} rock${bag.count === 1 ? '' : 's'}`, lx = Math.max(camX + 6, b.x0), ly = b.y0 - 4;
+  ctx.fillText(label, lx, ly);
+  let w = ctx.measureText(label + '  ').width;
+  if (bag.gold) { ctx.fillStyle = '#f3c25a'; ctx.fillText(`${bag.gold} gold`, lx + w, ly); w += ctx.measureText(`${bag.gold} gold  `).width; }
+  if (bag.gems) { ctx.fillStyle = '#7dffb8'; ctx.fillText(`${bag.gems} emerald${bag.gems > 1 ? 's' : ''}`, lx + w, ly); }
+}
+function drawRock(r) {
+  const s = r.shape;
+  ctx.beginPath(); ctx.moveTo(r.x + s[0], r.y + s[1]);
+  for (let k = 2; k < s.length; k += 2) ctx.lineTo(r.x + s[k], r.y + s[k + 1]);
+  ctx.closePath();
+  ctx.fillStyle = r.col; ctx.fill();
+  ctx.strokeStyle = r.shade; ctx.lineWidth = 1; ctx.stroke();
+  if (r.gem) { // emeralds catch the light: a bright facet and a soft glow
+    ctx.fillStyle = 'rgba(210,255,230,.55)'; ctx.fillRect(r.x - r.r * 0.35, r.y - r.r * 0.4, r.r * 0.45, r.r * 0.3);
+    const a = 0.25 + 0.25 * Math.sin(tNow * 3 + r.ph); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * 1.6, 0, Math.PI * 2); ctx.fillStyle = `rgba(120,255,180,${a * 0.25})`; ctx.fill();
+  }
+  if (r.ore || r.gem) {
+    const a = Math.pow(Math.max(0, Math.sin(tNow * 2.2 + r.ph)), 6);
+    if (a > 0.05) {
+      ctx.fillStyle = `rgba(255,250,220,${a})`;
+      const gx = r.x - r.r * 0.3, gy = r.y - r.r * 0.3, l = 1.5 + a * 2.5;
+      ctx.fillRect(gx - l, gy - 0.5, l * 2, 1); ctx.fillRect(gx - 0.5, gy - l, 1, l * 2);
+    }
+  }
+}
+function drawGold() {
+  for (const g of goldCells) {
+    if (!grid[g.i]) continue;
+    const s = Math.sin(tNow * g.sp + g.ph);
+    ctx.fillStyle = g.gem ? `rgba(140,255,190,${0.12 + 0.2 * (s * 0.5 + 0.5)})` : `rgba(255,226,140,${0.08 + 0.12 * (s * 0.5 + 0.5)})`;
+    ctx.fillRect(g.x * CS, g.y * CS, CS, CS);
+    const a = Math.pow(Math.max(0, s), 14);
+    if (a > 0.05) {
+      const cx = g.x * CS + CS * 0.5, cy = g.y * CS + CS * 0.5, l = 2 + a * 4;
+      ctx.fillStyle = `rgba(255,252,230,${a})`;
+      ctx.fillRect(cx - l, cy - 0.6, l * 2, 1.2); ctx.fillRect(cx - 0.6, cy - l, 1.2, l * 2);
+    }
+  }
+}
+function drawPower() {
+  const x = viewW - 140 - (viewW - W * vs) / 2, y = viewH - 22;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const w = 110;
+  ctx.fillStyle = 'rgba(20,15,12,.7)'; ctx.fillRect(x - 6, y - 18, w + 12, 30);
+  ctx.font = '600 10px "Space Grotesk", system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(234,223,206,.75)'; ctx.fillText('POWER', x, y - 6);
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x, y - 2, w, 6);
+  const c = pick.charge;
+  ctx.fillStyle = c > 0.95 ? '#ffe39a' : `rgb(243,${150 + c * 60 | 0},${60})`;
+  ctx.fillRect(x, y - 2, w * c, 6);
+}
+
+// ---------- shop drawing ----------
+const PRICE = { stone: 1, hard: 3, gold: 10, gem: 40 };
+function sell() {
+  const q = shop.quote; if (!q || !q.total) return false;
+  save.coins += q.total; persist();
+  const k = shop.keeperBox;
+  for (let i = rocks.length - 1; i >= 0; i--) { const r = rocks[i]; if (!r.inside) continue; if (Math.random() < 0.5) spawnSparks(r.x, r.y, (k.x0 - r.x) * 2, -200, 1, true); rocks.splice(i, 1); }
+  bag.count = 0; bag.gold = 0; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
+  buzz(40); updateHud();
+  return true;
+}
+let coinPop = 0;
+function updateQuote(dt) {
+  if (shop.thanksT > 0) shop.thanksT -= dt;
+  coinPop = Math.max(0, coinPop - dt * 2);
+  const bx0 = shop.benchX0 * CS, bx1 = shop.benchX1 * CS, top = shop.benchRow * CS, b = bag.bbox;
+  const onBench = bag.carry === null && b && bag.cen.x > bx0 && bag.cen.x < bx1 && b.y1 - 12 < top + 4 && b.y1 - 12 > top - 30 && Math.hypot(bag.vmx || 0, bag.vmy || 0) < 0.5;
+  if (onBench) {
+    let stone = 0, hard = 0, gold = 0, gem = 0;
+    for (const r of rocks) if (r.inside) { if (r.gem) gem++; else if (r.ore) gold++; else if (r.mat === 2) hard++; else stone++; }
+    shop.quoteT = Math.min(1, shop.quoteT + dt * 3);
+    shop.quote = { stone, hard, gold, gem, total: stone * PRICE.stone + hard * PRICE.hard + gold * PRICE.gold + gem * PRICE.gem };
+  } else { shop.quoteT = Math.max(0, shop.quoteT - dt * 3); if (shop.quoteT === 0) shop.quote = null; }
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function blob(cx, cy, rx, ry, seedN, col, dark) {
+  ctx.beginPath();
+  for (let k = 0; k <= 9; k++) { const a = k / 9 * Math.PI * 2, j = 0.86 + hash(seedN, k) * 0.22; const x = cx + Math.cos(a) * rx * j, y = cy + Math.sin(a) * ry * j; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = dark; ctx.lineWidth = 1.5; ctx.stroke();
+}
+function drawShopBack() {
+  const x0 = -SW, fy = shop.floorRow * CS;
+  // cavern wall, warmer than the mine, lit by a lantern
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#21170f'); g.addColorStop(1, '#120c08');
+  ctx.fillStyle = g; ctx.fillRect(x0, 0, SW, H);
+  for (let y = 0; y < fy; y += 14) for (let x = x0; x < 0; x += 14) {
+    const n = vnoise(x * 0.015 + 500, y * 0.015 + 500);
+    ctx.fillStyle = `rgba(${70 + n * 30 | 0},${48 + n * 20 | 0},${30 + n * 14 | 0},${0.14 + n * 0.2})`; ctx.fillRect(x, y, 14, 14);
+  }
+  // timber frame of the trading post
+  ctx.fillStyle = '#3a2615';
+  ctx.fillRect(x0 + SW * 0.06, H * 0.08, 8, fy - H * 0.08); ctx.fillRect(x0 + SW * 0.5, H * 0.08, 8, fy - H * 0.08);
+  ctx.fillRect(x0 + SW * 0.04, H * 0.08, SW * 0.5, 9);
+  // the sign
+  const sx = x0 + SW * 0.2, sy = H * 0.12;
+  ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx + 10, H * 0.08 + 9); ctx.lineTo(sx + 10, sy); ctx.moveTo(sx + 100, H * 0.08 + 9); ctx.lineTo(sx + 100, sy); ctx.stroke();
+  rr(sx, sy, 110, 28, 4); ctx.fillStyle = '#6b4625'; ctx.fill(); ctx.strokeStyle = '#2b1a0d'; ctx.stroke();
+  ctx.font = '700 14px "Space Grotesk", system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#f3c25a'; ctx.fillText('ROCK TRADER', sx + 55, sy + 15); ctx.textAlign = 'left';
+  // lantern glow
+  const lx = x0 + SW * 0.5 + 4, ly = H * 0.2, fl = 0.9 + Math.sin(tNow * 7) * 0.05 + Math.sin(tNow * 13) * 0.03;
+  const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, SW * 0.45); lg.addColorStop(0, `rgba(255,190,90,${0.22 * fl})`); lg.addColorStop(1, 'rgba(255,190,90,0)');
+  ctx.fillStyle = lg; ctx.fillRect(x0, 0, SW, H);
+  ctx.fillStyle = '#ffcf7a'; ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fill();
+  // floor, with the pit cut into it
+  const px0 = shop.lavaX0 * CS, px1 = shop.lavaX1 * CS, lavaY = shop.lavaRow * CS;
+  const stone = (x, w) => { const sg = ctx.createLinearGradient(0, fy, 0, H); sg.addColorStop(0, '#6d6157'); sg.addColorStop(0.15, '#4a4038'); sg.addColorStop(1, '#2a2420'); ctx.fillStyle = sg; ctx.fillRect(x, fy, w, H - fy); };
+  stone(x0, px0 - x0); stone(px1, -px1 + 1);
+  // lava, glowing and slowly heaving
+  const lgr = ctx.createLinearGradient(0, lavaY, 0, H); lgr.addColorStop(0, '#ffb13a'); lgr.addColorStop(0.3, '#e2501c'); lgr.addColorStop(1, '#6e1a0a');
+  ctx.fillStyle = '#2a2420'; ctx.fillRect(px0, fy, px1 - px0, lavaY - fy);
+  ctx.fillStyle = 'rgba(255,120,40,.18)'; ctx.fillRect(px0, fy, px1 - px0, lavaY - fy);
+  ctx.beginPath(); ctx.moveTo(px0, H);
+  for (let x = px0; x <= px1; x += 4) ctx.lineTo(x, lavaY + Math.sin(x * 0.12 + tNow * 2.2) * 1.6 + Math.sin(x * 0.05 - tNow * 1.3) * 1.2);
+  ctx.lineTo(px1, H); ctx.closePath(); ctx.fillStyle = lgr; ctx.fill();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const hg = ctx.createRadialGradient((px0 + px1) / 2, lavaY, 4, (px0 + px1) / 2, lavaY, (px1 - px0) * 0.9);
+  hg.addColorStop(0, 'rgba(255,110,30,.35)'); hg.addColorStop(1, 'rgba(255,110,30,0)'); ctx.fillStyle = hg; ctx.fillRect(px0 - (px1 - px0), lavaY - (px1 - px0), (px1 - px0) * 3, (px1 - px0) * 2);
+  ctx.restore();
+  if (Math.random() < 0.06) spawnSmoke(px0 + Math.random() * (px1 - px0), lavaY - 2, 1);
+  // the wooden table, drawn in the same chunky blocks as the rock
+  const bx0 = shop.benchX0 * CS, bx1 = shop.benchX1 * CS, by = shop.benchRow * CS;
+  for (let gx = shop.benchX0; gx < shop.benchX1; gx++) for (let k = 0; k < 2; k++) {
+    const v = (hash(gx * 5, k + 70) - 0.5) * 18, plank = Math.floor((gx - shop.benchX0) / 4) % 2;
+    const r = (k ? 104 : 138) + v + plank * 8, g = (k ? 68 : 92) + v * 0.7 + plank * 5, b2 = (k ? 38 : 54) + v * 0.4;
+    ctx.fillStyle = `rgb(${r | 0},${g | 0},${b2 | 0})`; ctx.fillRect(gx * CS, by + k * CS, CS, CS);
+    if ((gx - shop.benchX0) % 4 === 0) { ctx.fillStyle = 'rgba(40,24,12,.55)'; ctx.fillRect(gx * CS, by + k * CS, 1, CS); }
+  }
+  for (const lx of [shop.benchX0 + 1, shop.benchX1 - 2]) for (let gy = shop.benchRow + 2; gy < shop.floorRow; gy++) {
+    const v = (hash(lx, gy + 30) - 0.5) * 14; ctx.fillStyle = `rgb(${96 + v | 0},${62 + v | 0},${34 + v | 0})`; ctx.fillRect(lx * CS, gy * CS, CS, CS);
+    ctx.fillStyle = 'rgba(40,24,12,.4)'; ctx.fillRect(lx * CS + CS - 2, gy * CS, 2, CS);
+  }
+  ctx.fillStyle = 'rgba(255,220,160,.18)'; ctx.fillRect(bx0, by, bx1 - bx0, 2);
+}
+function drawShopFront() {
+  // the shopkeeper: a golem of stone blocks with gems set in him, in the same block size as the rock
+  const fy = shop.floorRow * CS, s = clamp(H / 390, 0.7, 1.5), x = shop.keeperX;
+  const GOLEM = [
+    '....aaaaaa......',
+    '...abbbbbba.....',
+    '...bbebbebb.....',
+    '...bbbbbbbb.....',
+    '....cbbbbc......',
+    '..aaaaaaaaaa....',
+    '.abbbbbbbbbba...',
+    'abbbrbbbbbbbba..',
+    'abbbbbbbgbbbba..',
+    'bbc.bbbybbb.cbb.',
+    'bbc.bbbbbbb.cbb.',
+    'cc..bbbbbbb..cc.',
+    '....cbbbbbc.....',
+    '....bbb.bbb.....',
+    '....bbb.bbb.....',
+    '...cccc.cccc....'];
+  const px = Math.round(CS * 0.75 * s), gw = 16 * px, gh = GOLEM.length * px, gx0 = Math.round(x - gw * 0.42), gy0 = fy - gh;
+  shop.keeperBox = { x0: gx0, y0: gy0, x1: gx0 + gw, y1: fy };
+  const blink = (tNow % 4.3) < 0.12, tw = 0.75 + 0.25 * Math.sin(tNow * 3);
+  const bob = (tNow % 2.4) < 1.2 ? 0 : 1; // the top half shifts by a block now and then: breathing
+  for (let r = 0; r < GOLEM.length; r++) for (let c = 0; c < 16; c++) {
+    const ch = GOLEM[r][c]; if (ch === '.') continue;
+    const v = (hash(c + 300, r + 300) - 0.5) * 16;
+    let col;
+    if (ch === 'a') col = `rgb(${142 + v | 0},${130 + v | 0},${118 + v | 0})`;
+    else if (ch === 'b') col = `rgb(${112 + v | 0},${100 + v | 0},${90 + v | 0})`;
+    else if (ch === 'c') col = `rgb(${70 + v | 0},${62 + v | 0},${56 + v | 0})`;
+    else if (ch === 'r') col = `rgb(${220 * tw | 0},40,70)`;
+    else if (ch === 'g') col = `rgb(50,${200 * tw | 0},110)`;
+    else if (ch === 'y') col = `rgb(${243 * tw | 0},${190 * tw | 0},70)`;
+    else if (ch === 'e') col = blink ? 'rgb(112,100,90)' : '#7fe6ff';
+    const dy = r < 12 ? -bob : 0;
+    ctx.fillStyle = col; ctx.fillRect(gx0 + c * px, gy0 + (r + dy) * px, px, px);
+    if (ch === 'e' && !blink) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(110,220,255,.35)'; ctx.fillRect(gx0 + c * px - px * 0.5, gy0 + (r + dy) * px - px * 0.5, px * 2, px * 2); ctx.restore(); }
+  }
+  // what he says
+  const q = shop.quote, a = shop.quoteT;
+  let lines;
+  if (q && a > 0) {
+    if (!q.stone && !q.hard && !q.gold && !q.gem) lines = ['Empty pouch.', 'Nothing to pay for.'];
+    else {
+      const parts = []; if (q.stone) parts.push(`${q.stone} stone`); if (q.hard) parts.push(`${q.hard} hard`); if (q.gold) parts.push(`${q.gold} gold`); if (q.gem) parts.push(`${q.gem} emerald${q.gem > 1 ? 's' : ''}`);
+      lines = [parts.join(', '), `I'll give you ${q.total} coin${q.total === 1 ? '' : 's'}.`, 'Tap me to sell.'];
+    }
+  } else lines = shop.thanksT > 0 ? ['Pleasure doing', 'business.'] : ['Set your pouch', 'on the bench.'];
+  const alpha = q ? 0.35 + a * 0.65 : 0.75;
+  ctx.font = '600 12px "Space Grotesk", system-ui, sans-serif'; ctx.textBaseline = 'middle';
+  const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 20, h = lines.length * 16 + 12;
+  const bx = clamp(shop.keeperBox.x1 - px * 4, -SW + 6, -w - 6), byy = Math.max(8, shop.keeperBox.y0 - 8 - h);
+  shop.bubble = { x0: bx, y0: byy, x1: bx + w, y1: byy + h };
+  ctx.globalAlpha = alpha;
+  rr(bx, byy, w, h, 8); ctx.fillStyle = 'rgba(234,223,206,.95)'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(bx + 14, byy + h); ctx.lineTo(bx + 8, byy + h + 9); ctx.lineTo(bx + 24, byy + h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2a1d12'; lines.forEach((l, i) => ctx.fillText(l, bx + 10, byy + 14 + i * 16));
+  if (q && q.total) { ctx.fillStyle = '#9a6a10'; ctx.fillText(lines[1], bx + 10, byy + 14 + 16); ctx.fillStyle = '#6a5a48'; ctx.fillText(lines[2], bx + 10, byy + 14 + 32); }
+  ctx.globalAlpha = 1;
+}
+
+let tNow = 0;
+function render() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#0b0807'; ctx.fillRect(0, 0, cvs.width, cvs.height);
+  const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
+  ctx.setTransform(DPR * vs, 0, 0, DPR * vs, DPR * (vox + sx - camX * vs), DPR * (voy + sy));
+  if (camX > -SW + 0.5) {
+    ctx.drawImage(bgCv, 0, 0, W, H);
+    if (depthSlide) { // the old wall slides away to the left as the next depth comes in from the right
+      const t = Math.min(1, depthSlide.t), e = t * t * (3 - 2 * t);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+      ctx.drawImage(depthSlide.old, -e * W, 0, cols * CS, rows * CS); ctx.drawImage(wallCv, (1 - e) * W, 0, cols * CS, rows * CS);
+      ctx.restore();
+    } else { ctx.drawImage(wallCv, 0, 0, cols * CS, rows * CS); drawGold(); }
+  }
+  if (camX < -0.5) drawShopBack();
+  drawBagBack();
+  for (const r of rocks) if (r.inside) drawRock(r);
+  drawBagFront();
+  for (const r of rocks) if (!r.inside) drawRock(r);
+  for (const d of dust) {
+    ctx.globalAlpha = Math.max(0, 1 - d.t / d.life);
+    ctx.fillStyle = d.col; ctx.fillRect(d.x, d.y, d.size, d.size);
+  }
+  ctx.globalAlpha = 1;
+  if (camX < -0.5) drawShopFront();
+  drawFx();
+  drawTool();
+  if (!pick.held) {
+    const g = wpt(0, 0), pr = 11 + Math.sin(tNow * 4) * 2.5;
+    ctx.beginPath(); ctx.arc(g.x, g.y, pr, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(243,181,74,${0.55 + Math.sin(tNow * 4) * 0.25})`; ctx.lineWidth = 2.2; ctx.stroke();
+  }
+  if (grabPtr !== null && grabAt) {
+    ctx.beginPath(); ctx.arc(grabAt.x, grabAt.y, 20, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(234,223,206,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  // a full pouch: a glowing arrow points back to the shop
+  if (bag.count >= BAG_MAX && camTarget === 0) {
+    const p = 0.5 + 0.5 * Math.sin(tNow * 5), x = 16 - p * 5, y = H * 0.3;
+    ctx.save(); ctx.shadowColor = '#ffc44d'; ctx.shadowBlur = 10 + p * 14;
+    ctx.fillStyle = `rgba(255,${196 + p * 40 | 0},90,${0.75 + p * 0.25})`;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 22, y - 18); ctx.lineTo(x + 22, y - 8); ctx.lineTo(x + 46, y - 8); ctx.lineTo(x + 46, y + 8); ctx.lineTo(x + 22, y + 8); ctx.lineTo(x + 22, y + 18); ctx.closePath(); ctx.fill();
+    ctx.font = '700 15px "Space Grotesk", system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText('Sell here', x + 54, y + 1);
+    ctx.restore();
+  }
+  // "Depth N" as you break through
+  if (depthBanner > 0) {
+    const a = Math.min(1, depthBanner / 0.5, (2.2 - depthBanner) / 0.3);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '700 34px "Space Grotesk", system-ui, sans-serif'; ctx.fillStyle = '#f3c25a'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 8;
+    ctx.fillText(`Depth ${depth}`, camX + W / 2, H * 0.36);
+    const gems = goldCells.some(g => g.gem && grid[g.i]);
+    ctx.font = '600 14px "Space Grotesk", system-ui, sans-serif'; ctx.fillStyle = gems ? '#7dffb8' : '#eadfce';
+    ctx.fillText(gems ? 'Emeralds in this wall' : 'More gold in this wall', camX + W / 2, H * 0.36 + 30);
+    ctx.restore();
+  }
+}
+
+function updateFx(dt) {
+  for (let k = smoke.length - 1; k >= 0; k--) {
+    const s = smoke[k]; s.t += dt; if (s.t > s.life) { smoke.splice(k, 1); continue; }
+    s.vx *= 0.96; s.vy = s.vy * 0.97 - 12 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+  }
+  for (let k = sparks.length - 1; k >= 0; k--) {
+    const s = sparks[k]; s.t += dt; if (s.t > s.life) { sparks.splice(k, 1); continue; }
+    s.vy += G * 0.5 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    if (solidPx(s.x, s.y)) { s.vx *= -0.3; s.vy *= -0.3; s.x += s.vx * dt * 2; s.y += s.vy * dt * 2; }
+  }
+}
+function drawFx() {
+  for (const s of smoke) {
+    const k = s.t / s.life, a = (1 - k) * (k < 0.15 ? k / 0.15 : 1) * 0.32, r = s.r + k * 16;
+    ctx.fillStyle = `rgba(${s.shade},${s.shade - 8},${s.shade - 16},${a})`;
+    ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const s of sparks) {
+    const a = 1 - s.t / s.life;
+    ctx.strokeStyle = s.gold ? `rgba(255,${200 + a * 40 | 0},90,${a})` : `rgba(255,${220 + a * 35 | 0},${150 + a * 80 | 0},${a})`;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.018, s.y - s.vy * 0.018); ctx.stroke();
+  }
+  ctx.restore();
+}
+function updateDust(dt) {
+  for (let k = dust.length - 1; k >= 0; k--) {
+    const d = dust[k];
+    d.t += dt; if (d.t > d.life) { dust.splice(k, 1); continue; }
+    d.vy += G * 0.35 * dt; d.vx *= 0.97; d.vy *= 0.97;
+    d.x += d.vx * dt; d.y += d.vy * dt;
+  }
+}
+
+// ---------- loop ----------
+let last = performance.now(), acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!W) { if (viewW !== cvs.getBoundingClientRect().width || viewH !== cvs.getBoundingClientRect().height) resize(); last = now; return; }
+  try { tick(now); } catch (err) { console.error(err); recover(); }
+}
+// if anything in the simulation goes non-finite, put the pick and bag back instead of freezing
+function recover() {
+  resetPick();
+  makeBag(bag.floorY);
+  for (let k = rocks.length - 1; k >= 0; k--) { const r = rocks[k]; if (!isFinite(r.x) || !isFinite(r.y) || r.y > H + 60 || r.y < -60) rocks.splice(k, 1); }
+}
+function tick(now) {
+  let dt = (now - last) / 1000; last = now;
+  if (dt > 0.05) dt = 0.05;
+  tNow += dt;
+  acc += dt;
+  let n = Math.floor(acc / DT); acc -= n * DT;
+  if (n > 0 && fingerFrom && fingerTo) {
+    for (let k = 0; k < n; k++) {
+      const t = (k + 1) / n;
+      fingerCur = { x: fingerFrom.x + (fingerTo.x - fingerFrom.x) * t, y: fingerFrom.y + (fingerTo.y - fingerFrom.y) * t };
+      step();
+    }
+    fingerFrom = fingerTo;
+  } else {
+    for (let k = 0; k < n; k++) step();
+  }
+  // the view slides to the shop when you carry the pouch to the left edge, and back when you carry it to the right edge
+  if (bag.carry !== null && bag.carryAt) {
+    const sx = bag.carryAt.x - camX;
+    if (camTarget === 0 && sx < W * 0.07) camTarget = -SW;
+    else if (camTarget === -SW && sx > W * 0.93) camTarget = 0;
+  }
+  // a pouch thrown (or tumbling) across into the other room takes the view with it
+  if (bag.carry === null && Math.hypot(bag.vmx || 0, bag.vmy || 0) > 120 * DT) {
+    const room = bag.cen.x < 0 ? -SW : 0;
+    if (room !== camTarget) camTarget = room;
+  }
+  {
+    const oc = camX;
+    const e = camTarget - camX, stepMax = SW * 1.6 * dt; // eased, and never faster than a smooth glide
+    camX += clamp(e * Math.min(1, dt * 4), -stepMax, stepMax); if (Math.abs(camTarget - camX) < 0.3) camX = camTarget;
+    const d = camX - oc;
+    if (d) {
+      // whatever your finger holds rides along with the view, so the slide doesn't yank it
+      if (bag.carry !== null) {
+        for (const q of bag.pts) { q.x += d; q.px += d; }
+        for (const t of bag.tails) for (const q of t) { q.x += d; q.px += d; }
+        for (const r of rocks) if (r.inside) { r.x += d; r.px += d; }
+        updateBagInfo();
+      }
+      if (grabPtr !== null) for (const r of rocks) if (r.held) { r.x += d; r.px += d; }
+      if (pick.held && !pick.stuck) pick.cx += d;
+      refreshPointers();
+    }
+  }
+  // how hard the pouch is being shaken (sudden changes in the finger's speed)
+  if (bag.carry !== null && bag.carryAt) {
+    const c = { x: bag.carryAt.x - camX, y: bag.carryAt.y }, l = bag.shakeAt; // on-screen, so the view sliding isn't a shake
+    if (l && dt > 0) {
+      const vx = (c.x - l.x) / dt, vy = (c.y - l.y) / dt, pv = bag.shakeV;
+      bag.stillT = Math.hypot(vx, vy) < 70 ? (bag.stillT || 0) + dt : 0; // holding it still over a spot
+      if (Math.hypot(vx, vy) > 40) {
+        // only back-and-forth counts: a quick but smooth carry isn't a shake
+        if (pv && vx * pv.x + vy * pv.y < 0) bag.shake += Math.hypot(vx - pv.x, vy - pv.y) * 0.0016;
+        bag.shakeV = { x: vx, y: vy };
+      }
+    }
+    bag.shakeAt = { x: c.x, y: c.y };
+  } else { bag.shakeAt = null; bag.shakeV = null; }
+  bag.shake = Math.min(1.5, bag.shake * Math.exp(-dt * 3));
+  navEl.innerHTML = camTarget < 0 ? 'Mine &#9654;' : '&#9664; Shop';
+  navEl.style.left = camTarget < 0 ? 'auto' : ''; navEl.style.right = camTarget < 0 ? 'calc(12px + env(safe-area-inset-right,0px))' : '';
+  document.getElementById('reset').style.display = camTarget < 0 ? 'none' : '';
+  storeBtn.style.display = camTarget < 0 ? 'block' : 'none';
+  document.getElementById('tools').style.display = camTarget < 0 ? 'none' : 'flex';
+  { const ce = document.getElementById('coins'); ce.style.transform = `translateX(-50%) scale(${1 + coinPop * 0.25})`; }
+  updateQuote(dt);
+  // a finger dragging over loose rocks keeps scooping them up while the hand has room
+  if (grabPtr !== null && grabAt && !(Math.hypot(grabAt.x - bag.mouth.x, grabAt.y - bag.mouth.y) < 26 + bag.gap)) {
+    if (sweepRocks(16)) buzz(4);
+  }
+  const tp = wpt(pick.tipLoc.a, pick.tipLoc.b);
+  pick.trail.push({ x: tp.x, y: tp.y }); if (pick.trail.length > 10) pick.trail.shift();
+  // the bag turns see-through while a finger is over it
+  let over = false;
+  const bb = bag.bbox;
+  if (bb) for (const p of pointers.values()) if (p.x > bb.x0 && p.x < bb.x1 && p.y > bb.y0 - 20 && p.y < bb.y1) over = true;
+  bag.alpha += ((over ? 0.25 : 1) - bag.alpha) * Math.min(1, dt * 10);
+  updateDust(dt); updateFx(dt);
+  if (depthSlide) { depthSlide.t += dt / 0.9; if (depthSlide.t >= 1) depthSlide = null; }
+  if (depthBanner > 0) depthBanner -= dt;
+  // dug all the way through the boulder at the far right: on to the next depth
+  if (!depthSlide && camTarget === 0) { for (let y = 0; y < rows - 2; y++) if (!grid[y * cols + cols - 1]) { setDepth(depth + 1, true); break; } }
+  // taking the pouch back to the shop resets the run: the mine starts again from depth 1
+  if (camX <= -SW + 2 && bag.cen && bag.cen.x < 0 && (depth > 1 || broken > 0)) setDepth(1, false);
+  pick.heat = Math.max(0, pick.heat - dt * 0.05);
+  if (pick.tool === 'pick' && pick.heat > 0.9 && Math.random() < (pick.heat - 0.9) * 0.5) { const h = wpt(pick.Lg, 0); spawnSmoke(h.x, h.y - 3, 1); }
+  shake *= Math.pow(0.0005, dt);
+  if (dirty.size) {
+    for (const key of dirty) drawCell(key % 65536, Math.floor(key / 65536));
+    dirty.clear();
+  }
+  if (!isFinite(pick.cx + pick.cy + pick.th) || !bag.pts.every(p => isFinite(p.x + p.y))) recover();
+  else if (pick.cx < -SW - 60 || pick.cx > W + 60 || pick.cy < -60 || pick.cy > H + 60) resetPick();
+  render();
+}
+
+// ---------- sizing ----------
+function resize() {
+  const r = cvs.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  viewW = Math.max(1, r.width); viewH = Math.max(1, r.height);
+  cvs.width = Math.round(viewW * DPR); cvs.height = Math.round(viewH * DPR);
+  const landscape = viewW >= viewH;
+  // build the mine only once the screen has a real landscape size, and rebuild if that size changes a lot
+  // (phones often report a tiny or portrait size for a moment while the page loads)
+  if (landscape && viewH >= 150 && (!W || Math.abs(viewW - W) / W > 0.18 || Math.abs(viewH - H) / H > 0.25)) genWorld();
+  if (!W) return;
+  vs = Math.min(viewW / W, viewH / H);
+  vox = (viewW - W * vs) / 2; voy = (viewH - H * vs);
+}
+window.addEventListener('resize', resize);
+try { new ResizeObserver(() => resize()).observe(cvs); } catch (e) { }
+resize();
+requestAnimationFrame(frame);
+
+// test hooks
+window.__pit = {
+  stats: () => { const g = wpt(0, 0), t = wpt(pick.tipLoc.a, pick.tipLoc.b); return { broken, rocks: rocks.length, held: pick.held, stuck: pick.stuck ? pick.stuck.why : null,
+    charge: +pick.charge.toFixed(2), w: +pick.w.toFixed(1), G: { x: g.x, y: g.y }, tip: { x: t.x, y: t.y }, W, H, bag: bag.count, gold: bag.gold, growth: +bag.growth.toFixed(2),
+    bagBox: bag.bbox, maxRockV: Math.max(0, ...rocks.map(r => Math.hypot(r.x - r.px, r.y - r.py) / DT)) }; },
+  rocks: () => rocks.filter(r => !r.inside).map(r => ({ x: r.x, y: r.y })),
+  spawn: (x, y, n) => { for (let k = 0; k < n; k++) spawnRock(x + (Math.random() - 0.5) * 30, y - k * 3, 0, 0, Math.random() < 0.4 ? 3 : 1); },
+  heat: () => +pick.heat.toFixed(2),
+  fx: () => ({ smoke: smoke.length, sparks: sparks.length }),
+  hitAt: (x, y, hard) => hard ? clang(x, y, 600, 0, 900) : impact(x, y, 600, 0, 900, 0),
+  carryInfo: () => ({ spill: bag.spill, moved: bag.moved, carry: bag.carry }),
+  bagMouth: () => ({ x: bag.mouth.x, y: bag.mouth.y }),
+  bagShape: () => ({ area: Math.abs(polyArea(bag.pts)), cen: bag.cen, mouth: bag.mouth, gap: Math.hypot(bag.pts[0].x - bag.pts[bag.N - 1].x, bag.pts[0].y - bag.pts[bag.N - 1].y) }),
+  faceX: (y) => { for (let x = 0; x < W; x += 2) if (solidPx(x, y)) return x; return W; },
+  kick: (w) => { const r = rel(0, 0); pick.w = w; pick.vx = w * r.y; pick.vy = -w * r.x; },
+  fillBag: (n) => { for (let k = 0; k < n; k++) setTimeout(() => { const r = spawnRock(bag.cen.x + (Math.random() - 0.5) * 6, bag.cen.y, 0, 0, 1); }, k * 120); },
+  bagAngle: () => Math.atan2(bag.mouth.y - bag.cen.y, bag.mouth.x - bag.cen.x),
+  bagOmega: () => { let num = 0, den = 0; for (const p of bag.pts) { const rx = p.x - bag.cen.x, ry = p.y - bag.cen.y; num += rx * (p.y - p.py) - ry * (p.x - p.px); den += rx * rx + ry * ry; } return den ? num / den / DT : 0; },
+  setCharge: (c) => { pick.charge = c; },
+  hammerAt: (x, y) => hammer(x, y, 600, 0, 900),
+  hardAt: () => { for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (grid[y * cols + x] === 2) { let ok = 1; for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]]) if (grid[(y+dy)*cols+x+dx] !== 2) ok = 0; if (ok) return { x: x * CS + 4, y: y * CS + 4 }; } return null; },
+  coins: (n) => { if (n !== undefined) { save.coins = n; updateHud(); } return save.coins; },
+  equip: (k) => { if (!save.owned.includes(k)) save.owned.push(k); save.tool = k; resetPick(); updateHud(); return pick.tool; },
+  depth: () => ({ depth, slide: !!depthSlide, gems: goldCells.filter(g => g.gem && grid[g.i]).length, band: (() => { let x = cols; for (let y = 0; y < rows - 2; y++) for (let c = 0; c < cols; c++) if (grid[y * cols + c] === 5) { x = Math.min(x, c); break; } return x * CS; })(), oreCells: grid.reduce((n, m) => n + (m === 3), 0) }),
+  setDepth: (d) => setDepth(d, true),
+  tool: () => ({ tool: pick.tool, th: +pick.th.toFixed(2), locked: !!pick.locked, charge: +pick.charge.toFixed(2), carried: rocks.filter(r => r.sh).length }),
+  sell: () => sell(),
+  keeperBox: () => { const k = shop.keeperBox; return { cx: (k.x0 + k.x1) / 2, cy: (k.y0 + k.y1) / 2 }; },
+  matAt: (x, y) => matAt(x, y),
+  chiselAt: (x, y, sp) => { const b0 = broken; chiselHit(x, y, sp, 0, sp, matAt(x, y)); return broken - b0; },
+  hardCount: () => grid.reduce((n, m) => n + (m === 2), 0),
+  tipBag: (d) => { const c = Math.cos(d), sn = Math.sin(d), ox = bag.cen.x, oy = bag.cen.y; bag.moved = true;
+    const rot = (o) => { const x = o.x - ox, y = o.y - oy; o.x = ox + x * c - y * sn; o.y = oy + x * sn + y * c; const px = o.px - ox, py = o.py - oy; o.px = ox + px * c - py * sn; o.py = oy + px * sn + py * c; };
+    bag.pts.forEach(rot); rocks.forEach(r => { if (r.inside) rot(r); }); },
+  fast: () => rocks.map(r => ({ x: r.x | 0, y: r.y | 0, v: Math.hypot(r.x - r.px, r.y - r.py) / DT | 0, inside: r.inside, held: r.held, sleep: r.sleep })).sort((a, b) => b.v - a.v).slice(0, 3),
+  dbg: () => { const ins = rocks.filter(r => r.inside); return { spill: bag.spill, open: +bag.open.toFixed(2), shake: +bag.shake.toFixed(2), gap: +Math.hypot(bag.pts[0].x - bag.pts[bag.N-1].x, bag.pts[0].y - bag.pts[bag.N-1].y).toFixed(1), near: Math.min(...ins.map(r => Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) - r.r)).toFixed(1), mouth: bag.mouth, floorHit: solidPx(bag.mouth.x, bag.mouth.y + 6) }; },
+  cam: (t) => { if (t !== undefined) camTarget = t; return { camX, camTarget, SW }; },
+  shopInfo: () => ({ bench: { x0: shop.benchX0 * CS, x1: shop.benchX1 * CS, y: shop.benchRow * CS }, lava: { x0: shop.lavaX0 * CS, x1: shop.lavaX1 * CS, y: shop.lavaRow * CS }, floor: shop.floorRow * CS, quote: shop.quote, melt: shop.melt }),
+  heldCount: () => rocks.filter(r => r.held).length,
+  bodyInSolid: () => pick.samples.filter(s => { const p = wpt(s.a, s.b); return solidPx(p.x, p.y); }).length
+};
+})();
+</script>
+</body></html>
