@@ -51,6 +51,7 @@ body{position:relative}
 #nav{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));
   font:500 13px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.35);
   padding:8px 12px;border-radius:8px;letter-spacing:.04em;text-transform:uppercase}
+#ver{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));top:calc(50px + env(safe-area-inset-top,0px));font:600 11px var(--display);color:rgba(243,181,74,.6);letter-spacing:.06em;pointer-events:none}
 #rotate{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;
   background:var(--bg);font-family:var(--display);text-align:center;padding:24px;pointer-events:auto}
 #rotate .big{font-size:22px;font-weight:700}
@@ -64,6 +65,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
+  <div id="ver">v27</div>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
   <button id="storeBtn" type="button">Buy tools</button>
@@ -624,14 +626,14 @@ function settleGrid() {
   prevGrid.set(grid);
 }
 // ---------- fractures: the pickaxe's critical hits ----------
-// A strike can crit (often when charged) and crack the rock. A crack is a long, thin, jagged line that zips deep into
-// the rock away from the open face, with a few side branches. It lives in the rock, so later strikes anywhere near
+// A strike can crit (often when charged) and crack the rock. A crack is a long, one-block-wide pixel line that zips deep
+// into the rock away from the open face, with side branches; the darker a block on it, the weaker it is. It lives in the rock, so later strikes anywhere near
 // those lines count even though the cells you first hit are gone. Every strike on cracked rock adds a stack (charged
 // strikes add two) and drives the cracks deeper; the rock around them darkens and starts shedding dust. When the stacks
 // reach what that rock needs, light runs out along every crack and blows the rock open behind it, then the core bursts
 // and showers loot. A crack stays for minutes and keeps creeping slowly while it lasts.
 const FRACTURE_NEED = { 1: 3, 3: 3, 6: 3, 5: 4, 2: 4 };
-const FRACTURE_LIFE = 180, CRACK_STEP = 4, CRACK_GROW = 520, BOOM_TIME = 0.6;
+const FRACTURE_LIFE = 180, CRACK_STEP = 4, CRACK_GROW = 560, BOOM_TIME = 0.9;
 // which way is "into" the rock from here: away from the open space nearby
 function inwardAngle(x, y) {
   const gx = Math.floor(x / CS), gy = Math.floor(y / CS); let ax = 0, ay = 0;
@@ -644,22 +646,25 @@ function inwardAngle(x, y) {
 }
 // one jagged line that keeps its heading; it marks only the cells right on the line
 function crackLine(f, x, y, ang, len, width, delay) {
-  let a = ang, px = x, py = y, inRock = solidPx(x, y);
-  const pts = [{ x, y }], n = Math.round(len / CRACK_STEP);
+  let a = ang, px = x, py = y, inRock = false, gap = 0;
+  const pts = [{ x, y }], n = Math.round(len / CRACK_STEP), born = tNow + (delay || 0);
   for (let k = 0; k < n; k++) {
     a += (Math.random() - 0.5) * 0.9 + (ang - a) * 0.15;
     px += Math.cos(a) * CRACK_STEP; py += Math.sin(a) * CRACK_STEP;
     const gx = Math.floor(px / CS), gy = Math.floor(py / CS);
     if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) break;
     const m = grid[gy * cols + gx];
-    if (m === 9 || (m === 2 && f.mat !== 2)) break; // bedrock stops it; so does dark rock, unless the crack started in it
-    if (!m && inRock) break; // it ends where the rock does
-    if (m) inRock = true;
-    f.cells.set(gy * cols + gx, 1); // the stretch through the hole you just made counts too, so the next swing there lands on the crack
+    if (m === 9) break; // bedrock stops it; it runs on through dark rock, though a shatter only breaks dark rock it started in
+    if (!m && inRock && ++gap > 4) break; // it jumps a little pocket of air, but ends where the rock does
+    if (m && k * CRACK_STEP > 24) { inRock = true; gap = 0; } // (the hole right at the strike doesn't end it)
+    // the stretch through the hole you just made counts too, so the next swing there lands on the crack.
+    // Weakness fades toward the tip; the main line is weaker (darker) than its branches.
+    const i = gy * cols + gx, w = Math.min(1, width / 1.7) * (1 - 0.6 * k / n), old = f.cells.get(i);
+    if (!old) f.cells.set(i, { w, at: born + (k + 1) * CRACK_STEP / CRACK_GROW }); else if (old.w < w) old.w = w;
     pts.push({ x: px, y: py });
   }
   if (pts.length < 3) return null;
-  const c = { pts, born: tNow + (delay || 0), w: width, done: 0 };
+  const c = { pts, born, w: width, done: 0 };
   f.cracks.push(c); return c;
 }
 // a trunk plus a couple of side branches that split off as it goes
@@ -668,7 +673,7 @@ function crackTree(f, x, y, ang, len, width, delay) {
   const nb = 1 + (Math.random() * 2 | 0);
   for (let b = 0; b < nb; b++) {
     const k = 3 + (Math.random() * (c.pts.length - 3) | 0), p = c.pts[k]; if (!p) continue;
-    crackLine(f, p.x, p.y, ang + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6), len * (0.25 + Math.random() * 0.3), width * 0.6, (delay || 0) + k * CRACK_STEP / CRACK_GROW);
+    crackLine(f, p.x, p.y, ang + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6), len * (0.25 + Math.random() * 0.25), width * 0.6, (delay || 0) + k * CRACK_STEP / CRACK_GROW);
   }
   return c;
 }
@@ -685,8 +690,8 @@ function fractureCrit(x, y, mat, charged) {
   const ang = inwardAngle(x, y);
   f = { x, y, ang, mat, stacks: 0, need: FRACTURE_NEED[mat], t: 0, cracks: [], cells: new Map(), boom: -1, creep: 0, loot: 0, gems: 0 };
   fractures.push(f);
-  crackTree(f, x, y, ang, 130 + Math.random() * 40, 1.7, 0);
-  crackTree(f, x, y, ang + (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.4), 70 + Math.random() * 30, 1.2, 0.06);
+  crackTree(f, x, y, ang, 330 + Math.random() * 120, 1.7, 0);
+  crackTree(f, x, y, ang + (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.4), 160 + Math.random() * 70, 1.2, 0.08);
   if (!f.cracks.length) { fractures.splice(fractures.indexOf(f), 1); return; }
   addStack(f, x, y, 1, true);
 }
@@ -696,8 +701,8 @@ function addStack(f, x, y, n, fresh) {
   if (!fresh) {
     // the cracks drive deeper: the main line pushes on from its tip, and a new line splits off from the strike
     const main = f.cracks[0], tip = main.pts[main.pts.length - 1];
-    crackLine(f, tip.x, tip.y, f.ang + (Math.random() - 0.5) * 0.5, 40 + f.stacks * 12, main.w * 0.8, 0);
-    crackTree(f, x, y, inwardAngle(x, y) + (Math.random() - 0.5) * 0.8, 60 + f.stacks * 20, 1.4, 0);
+    crackLine(f, tip.x, tip.y, f.ang + (Math.random() - 0.5) * 0.5, 80 + f.stacks * 24, main.w * 0.8, 0);
+    crackTree(f, x, y, inwardAngle(x, y) + (Math.random() - 0.5) * 0.8, 140 + f.stacks * 40, 1.4, 0);
   }
   const done = f.stacks >= f.need;
   popups.push({ x, y: y - 10, text: done ? 'SHATTER!' : `CRACK ${f.stacks}/${f.need}`, t: 0, big: done });
@@ -707,7 +712,7 @@ function addStack(f, x, y, n, fresh) {
 }
 // a cell broken open by a shatter: gold and gems come out as loot far more often than from a normal hit
 function lootBreak(f, i) {
-  const m = grid[i]; if (!m || m === 9) return;
+  const m = grid[i]; if (!m || m === 9 || (m === 2 && f.mat !== 2)) return;
   if (m === 3) f.loot++; if (m === 6) f.gems++;
   breakLoose(i, m === 3 ? 0.9 : m === 6 ? 1 : 0.12);
 }
@@ -718,7 +723,7 @@ function stepBoom(f, dt) {
   for (const c of f.cracks) {
     const upto = Math.floor(ease * (c.pts.length - 1));
     for (; c.done <= upto; c.done++) {
-      const p = c.pts[c.done], gx = Math.floor(p.x / CS), gy = Math.floor(p.y / CS), r = c.w > 1.3 ? 1 : 0;
+      const p = c.pts[c.done], gx = Math.floor(p.x / CS), gy = Math.floor(p.y / CS), r = c.w > 1.3 && c.done < c.pts.length * 0.6 ? 1 : 0;
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         const xx = gx + dx, yy = gy + dy; if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue;
         const i = yy * cols + xx;
@@ -766,59 +771,39 @@ function updateFractures(dt) {
     }
     // and the cracks keep creeping slowly deeper while they last
     f.creep += dt;
-    if (f.creep > 14 - st * 6 && f.cells.size < 400) {
+    if (f.creep > 14 - st * 6 && f.cells.size < 1200) {
       f.creep = 0;
       const c = f.cracks[(Math.random() * f.cracks.length) | 0], q = c.pts[c.pts.length - 1];
-      if (solidPx(q.x, q.y)) { crackLine(f, q.x, q.y, f.ang + (Math.random() - 0.5) * 0.8, 24, c.w * 0.7, 0); spawnDust(q.x, q.y, 0, 30, 3, 'rgb(140,128,116)'); }
+      if (solidPx(q.x, q.y)) { crackLine(f, q.x, q.y, f.ang + (Math.random() - 0.5) * 0.8, 40, c.w * 0.7, 0); spawnDust(q.x, q.y, 0, 30, 3, 'rgb(140,128,116)'); }
     }
   }
   for (let k = popups.length - 1; k >= 0; k--) { const p = popups[k]; p.t += dt; p.y -= dt * (p.gold ? 18 : 30); if (p.t > (p.gold ? 1.8 : 1.1)) popups.splice(k, 1); }
   for (let k = flashes.length - 1; k >= 0; k--) { const f = flashes[k]; f.t += dt; if (f.t > (f.beam ? 0.9 : 0.45)) flashes.splice(k, 1); }
 }
-// stroke the visible, still-in-rock part of a crack in three tapering thirds
-function strokeCrack(c, from, vis, jit, width, style) {
-  ctx.strokeStyle = style;
-  const third = Math.max(1, Math.ceil((c.pts.length - 1) / 3));
-  for (let part = 0; part < 3; part++) {
-    const a0 = Math.max(from + 1, part * third + 1), a1 = Math.min(vis - 1, (part + 1) * third);
-    if (a0 > a1) continue;
-    ctx.lineWidth = width * (1 - part * 0.3);
-    ctx.beginPath(); let pen = false;
-    for (let k = a0; k <= a1; k++) {
-      const a = c.pts[k - 1], b = c.pts[k];
-      if (!solidPx((a.x + b.x) / 2, (a.y + b.y) / 2)) { pen = false; continue; }
-      if (!pen) ctx.moveTo(a.x + jit, a.y); ctx.lineTo(b.x + jit, b.y); pen = true;
-    }
-    ctx.stroke();
-  }
-}
 function drawFractures() {
-  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.save();
   for (const f of fractures) {
     const fade = Math.min(1, (FRACTURE_LIFE - f.t) / 10), heat = f.stacks / f.need, age = Math.min(1, f.t / FRACTURE_LIFE);
     const pulse = 0.6 + 0.4 * Math.sin(tNow * (4 + heat * 12)), boom = f.boom >= 0;
-    const jit = heat >= 0.6 && !boom ? (Math.random() - 0.5) * heat * 0.8 : 0; // nearly gone: the cracked rock trembles
-    for (const c of f.cracks) {
-      const vis = Math.min(c.pts.length, Math.floor((tNow - c.born) * CRACK_GROW / CRACK_STEP) + 1);
-      if (vis < 2) continue;
-      // a soft dark shadow either side of the line: the rock around the crack darkens
-      strokeCrack(c, c.done, vis, jit, (3.5 + 3 * heat) * c.w, `rgba(0,0,0,${(0.2 + 0.22 * heat + 0.1 * age) * fade})`);
-      strokeCrack(c, c.done, vis, jit, c.w * (1 + heat * 0.3), `rgba(14,8,4,${0.95 * fade})`);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      strokeCrack(c, c.done, vis, jit, Math.max(0.6, c.w * 0.5), boom ? 'rgba(255,240,200,1)' : `rgba(255,${140 + heat * 90 | 0},60,${(0.25 + 0.7 * heat) * pulse * fade})`);
-      // a bright point where the crack is still zipping through, or where the shatter light is racing
-      const front = boom ? c.pts[Math.min(c.done, c.pts.length - 1)] : vis < c.pts.length ? c.pts[vis - 1] : null;
-      if (front) {
-        const g = ctx.createRadialGradient(front.x, front.y, 0, front.x, front.y, boom ? 14 : 7);
-        g.addColorStop(0, 'rgba(255,245,210,0.9)'); g.addColorStop(1, 'rgba(255,170,60,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(front.x, front.y, boom ? 14 : 7, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.restore();
+    const jit = heat >= 0.6 && !boom ? Math.round((Math.random() - 0.5) * heat * 1.6) : 0; // nearly gone: the cracked rock trembles
+    // the crack is drawn in whole blocks, like the rock: the weaker a block, the darker it is
+    for (const [i, c] of f.cells) {
+      if (!grid[i] || tNow < c.at) continue;
+      const x = (i % cols) * CS + jit, y = ((i / cols) | 0) * CS;
+      if (tNow - c.at < 0.07) { ctx.fillStyle = 'rgba(255,236,190,0.9)'; ctx.fillRect(x, y, CS, CS); continue; } // the tip as it zips through
+      ctx.fillStyle = `rgba(12,7,4,${Math.min(0.94, (0.5 + 0.35 * heat + 0.1 * age) * (0.35 + 0.65 * c.w)) * fade})`; ctx.fillRect(x, y, CS, CS);
+      // the weakest blocks smoulder once it's close to going
+      if (heat >= 0.5 && c.w > 0.7) { ctx.fillStyle = `rgba(255,110,30,${0.22 * heat * pulse * fade})`; ctx.fillRect(x + 2, y + 2, CS - 4, CS - 4); }
+    }
+    if (boom) for (const c of f.cracks) { // the shatter light racing along each line
+      const p = c.pts[Math.min(c.done, c.pts.length - 1)], gx = Math.floor(p.x / CS), gy = Math.floor(p.y / CS);
+      ctx.fillStyle = 'rgba(255,240,200,0.95)'; ctx.fillRect(gx * CS - 2, gy * CS - 2, CS + 4, CS + 4);
+      ctx.fillStyle = 'rgba(255,190,90,0.5)'; ctx.fillRect(gx * CS - 6, gy * CS - 6, CS + 12, CS + 12);
     }
     if (!boom) for (let k = 0; k < f.need; k++) {
-      ctx.beginPath(); ctx.arc(f.x - (f.need - 1) * 5 + k * 10, f.y - 18, 3, 0, Math.PI * 2);
-      ctx.fillStyle = k < f.stacks ? `rgba(255,190,80,${fade})` : `rgba(30,20,12,${0.7 * fade})`; ctx.fill();
-      ctx.strokeStyle = `rgba(255,220,160,${0.6 * fade})`; ctx.lineWidth = 1; ctx.stroke();
+      const px = Math.round(f.x - (f.need - 1) * 5 + k * 10) - 3, py = Math.round(f.y - 18) - 3;
+      ctx.fillStyle = `rgba(255,220,160,${0.6 * fade})`; ctx.fillRect(px - 1, py - 1, 8, 8);
+      ctx.fillStyle = k < f.stacks ? `rgba(255,190,80,${fade})` : `rgba(30,20,12,${fade})`; ctx.fillRect(px, py, 6, 6);
     }
   }
   ctx.restore();
@@ -2366,6 +2351,7 @@ window.__pit = {
   critAt: (x, y) => { impact(x, y, 600, 0, 900, 0); fractureCrit(x, y, matAt(x, y) || 1, false); },
   strikeAt: (x, y, charged) => { pick.tool = 'pick'; const mat = matAt(x, y); const cr = fractureAt(x, y); impact(x, y, 600, 0, 900, charged ? 1 : 0); if (cr && fractures.includes(cr)) addStack(cr, x, y, charged ? 2 : 1); else fractureCrit(x, y, mat, charged); return fractures.map(f => `${f.stacks}/${f.need}`).join(','); },
   fractures: () => fractures.map(f => `${f.stacks}/${f.need}:${f.cells.size}`),
+  crackLens: () => fractures.map(f => f.cracks.map(c => c.pts.length * CRACK_STEP).join('/')),
   floatTest: () => { // carve a hollow square ring round a 3x3 block inside the wall, leaving it unattached
     const fx = Math.floor(window.__pit.faceX(160) / CS) + 6, fy = 20, cells = [];
     for (let y = fy - 2; y <= fy + 2; y++) for (let x = fx - 2; x <= fx + 2; x++) { const i = y * cols + x; if (Math.abs(x - fx) === 2 || Math.abs(y - fy) === 2) { grid[i] = 0; markDirty(x, y); } else { if (!grid[i]) grid[i] = 1; cells.push(i); } }
