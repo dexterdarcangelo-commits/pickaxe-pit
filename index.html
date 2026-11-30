@@ -52,6 +52,7 @@ body{position:relative}
   font:500 13px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.35);
   padding:8px 12px;border-radius:8px;letter-spacing:.04em;text-transform:uppercase}
 #ver{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));top:calc(50px + env(safe-area-inset-top,0px));font:600 11px var(--display);color:rgba(243,181,74,.6);letter-spacing:.06em;pointer-events:none}
+#snd{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(56px + env(safe-area-inset-top,0px));font:500 12px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.25);padding:6px 10px;border-radius:8px;letter-spacing:.04em;text-transform:uppercase}
 #rotate{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;
   background:var(--bg);font-family:var(--display);text-align:center;padding:24px;pointer-events:auto}
 #rotate .big{font-size:22px;font-weight:700}
@@ -65,7 +66,8 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v27</div>
+  <div id="ver">v28</div>
+  <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
   <button id="storeBtn" type="button">Buy tools</button>
@@ -201,7 +203,7 @@ function setDepth(d, slide, carryBag) {
     for (const r of rocks) if (r.inside) { r.x += dx; r.y += dy; r.px = r.x; r.py = r.y; }
     updateBagInfo();
   }
-  if (slide) { depthSlide = { t: 0, old }; depthBanner = 2.2; buzz(60); }
+  if (slide) { depthSlide = { t: 0, old }; depthBanner = 2.2; buzz(60); sfx('depth', 1, 0.5); }
   updateHud();
 }
 function genWorld() {
@@ -467,7 +469,7 @@ function stick(ax, ay, why, loc) {
   poseStuck(pick.th);
   spawnDust(ax, ay, 0, 0, 5, 'rgb(170,155,140)');
   shake = Math.min(7, shake + 1);
-  buzz(12);
+  buzz(12); sfx('stick', 1, 0.08);
 }
 function unstick(fx, fy) {
   const s = pick.stuck; pick.stuck = null;
@@ -479,7 +481,7 @@ function unstick(fx, fy) {
   for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) damageCell(gx, gy, gx === cx && gy === cy ? 1.2 : 0.35, -pick.vx, -pick.vy);
   spawnDust(s.ax, s.ay, -pick.vx, -pick.vy, 8, 'rgb(170,155,140)');
   shake = Math.min(7, shake + 2);
-  buzz(18);
+  buzz(18); sfx('unstick', 1, 0.08);
   pick.spikePrev = [];
   pick.noStick = 0.35; pick.cool = 0.12;
 }
@@ -535,6 +537,119 @@ function spawnDust(x, y, vx, vy, n, col) {
   }
 }
 function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms | 0); } catch (e) { } }
+// ---------- sound: everything is synthesised on the fly with Web Audio, no sound files ----------
+// Phones only allow sound after a touch, so the audio starts on the first touch.
+let AC = null, master = null, noiseBuf = null, sfxOn = save.sound !== false, voices = 0;
+const sfxLast = {};
+function audioInit() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  try {
+    AC = new C();
+    const comp = AC.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
+    master = AC.createGain(); master.gain.value = sfxOn ? 0.8 : 0;
+    master.connect(comp); comp.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    if (AC.state === 'suspended') AC.resume();
+  } catch (e) { AC = null; }
+}
+// one voice: a tone or a burst of noise, through an optional filter, with a fast attack and an exponential fade
+// o: { w: 'sine'|'triangle'|'square'|'sawtooth'|'noise', f, f2 (glide to), d (seconds), v (volume), a (attack), dl (delay), fl (filter type), ff, ff2, q }
+function voice(o) {
+  const t = AC.currentTime + (o.dl || 0), end = t + o.d;
+  let src;
+  if (o.w === 'noise') { src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true; src.playbackRate.value = o.rate || 1; }
+  else { src = AC.createOscillator(); src.type = o.w || 'sine'; src.frequency.setValueAtTime(o.f, t); if (o.f2) src.frequency.exponentialRampToValueAtTime(o.f2, end); }
+  let node = src;
+  if (o.fl) {
+    const bq = AC.createBiquadFilter(); bq.type = o.fl; bq.frequency.setValueAtTime(o.ff, t);
+    if (o.ff2) bq.frequency.exponentialRampToValueAtTime(o.ff2, end); bq.Q.value = o.q || 0.8; node.connect(bq); node = bq;
+  }
+  const g = AC.createGain(), a = o.a || 0.002;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, o.v), t + a); g.gain.exponentialRampToValueAtTime(0.0001, end);
+  node.connect(g); g.connect(master);
+  src.start(t); src.stop(end + 0.03); voices++; src.onended = () => { voices--; };
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+// little pieces most sounds are built from
+function crunch(k, low) { // rock giving way: a low thump, a gritty burst and a scatter of grit
+  voice({ w: 'sine', f: rnd(140, 170) * (low || 1), f2: 50, d: 0.12 + 0.08 * k, v: 0.25 + 0.35 * k });
+  voice({ w: 'noise', fl: 'lowpass', ff: 2200 + 1800 * k, ff2: 300, d: 0.1 + 0.12 * k, v: 0.25 + 0.3 * k, rate: rnd(0.8, 1.2) });
+  for (let i = 0; i < 2 + (k * 4 | 0); i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(1800, 5000), q: 4, d: 0.018, v: rnd(0.04, 0.1), dl: rnd(0.01, 0.12) });
+}
+function ping(f, v, d, dl) { voice({ w: 'sine', f, d, v, dl }); voice({ w: 'sine', f: f * 2.01, d: d * 0.5, v: v * 0.35, dl }); }
+const NOTES = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5, 1568, 1760, 2093]; // C major pentatonic-ish, rising
+const SFX = {
+  stone(k) { crunch(k); },
+  boulder(k) { crunch(k, 0.75); voice({ w: 'noise', fl: 'lowpass', ff: 600, d: 0.25, v: 0.2 * k + 0.1 }); },
+  gold(k) { crunch(k * 0.8); ping(rnd(1720, 1800), 0.1 + 0.06 * k, 0.4); ping(2637, 0.05, 0.25, 0.03); },
+  gem() { [2093, 2637, 3136, 4186].forEach((f, i) => ping(f, 0.075, 0.55, i * 0.055)); voice({ w: 'noise', fl: 'highpass', ff: 7000, d: 0.35, v: 0.05, a: 0.02 }); },
+  clang(k) { // pick or chisel on dark rock: a bright, inharmonic ring
+    const b = rnd(400, 460);
+    [[1, 0.5, 0.12], [2.76, 0.35, 0.07], [5.4, 0.22, 0.05], [8.93, 0.14, 0.03]].forEach(([m, d, v]) => voice({ w: 'triangle', f: b * m, d, v: v * (0.5 + k) }));
+    voice({ w: 'noise', fl: 'bandpass', ff: 3200, q: 2, d: 0.05, v: 0.2 * (0.5 + k) });
+  },
+  punch(k) { voice({ w: 'sine', f: 130, f2: 55, d: 0.13, v: 0.2 + 0.35 * k }); voice({ w: 'noise', fl: 'lowpass', ff: 500, d: 0.08, v: 0.2 + 0.15 * k }); },
+  chisel(k) {
+    voice({ w: 'triangle', f: rnd(2500, 2800), f2: 2000, d: 0.07, v: 0.08 + 0.12 * k });
+    voice({ w: 'noise', fl: 'highpass', ff: 4500, d: 0.035, v: 0.1 + 0.1 * k });
+    if (k > 0.3) crunch(k * 0.8);
+  },
+  flat() { voice({ w: 'sine', f: 95, f2: 50, d: 0.1, v: 0.28 }); voice({ w: 'noise', fl: 'lowpass', ff: 700, d: 0.08, v: 0.18 }); },
+  charged() { // the pick lights up: a rising sweep and a sparkle
+    voice({ w: 'sine', f: 300, f2: 1300, d: 0.3, v: 0.12, a: 0.03 });
+    voice({ w: 'triangle', f: 150, f2: 650, d: 0.3, v: 0.06, a: 0.03 });
+    [1568, 1976, 2349].forEach((f, i) => ping(f, 0.05, 0.45, 0.24 + i * 0.04));
+  },
+  boom() { // charged strike: a deep boom with crackle
+    voice({ w: 'sine', f: 120, f2: 34, d: 0.75, v: 0.55 });
+    voice({ w: 'noise', fl: 'lowpass', ff: 1200, ff2: 140, d: 0.8, v: 0.45 });
+    voice({ w: 'noise', fl: 'highpass', ff: 2800, d: 0.22, v: 0.14 });
+    for (let i = 0; i < 8; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(1500, 6000), q: 5, d: 0.02, v: rnd(0.06, 0.14), dl: rnd(0.03, 0.4) });
+  },
+  stick() { voice({ w: 'sine', f: 190, f2: 90, d: 0.09, v: 0.22 }); voice({ w: 'noise', fl: 'bandpass', ff: 1300, q: 1.5, d: 0.05, v: 0.14 }); },
+  unstick() { voice({ w: 'sine', f: 280, f2: 620, d: 0.07, v: 0.1 }); voice({ w: 'noise', fl: 'lowpass', ff: 1500, d: 0.08, v: 0.16 }); },
+  crackForm() { // the rock splits: a fast run of crackles and a low creak
+    for (let i = 0; i < 12; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(1500, 5500), q: 5, d: 0.016, v: rnd(0.06, 0.14), dl: i * 0.03 + rnd(0, 0.02) });
+    voice({ w: 'sawtooth', fl: 'lowpass', ff: 320, f: 72, f2: 52, d: 0.45, v: 0.12, a: 0.04 });
+    ping(NOTES[0], 0.08, 0.3, 0.05);
+  },
+  crackStack(n) { // each stack rings a higher note, so a combo climbs
+    for (let i = 0; i < 6; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(1500, 5500), q: 5, d: 0.016, v: rnd(0.06, 0.12), dl: i * 0.025 });
+    const f = NOTES[Math.min(NOTES.length - 1, Math.round(n * 2))];
+    voice({ w: 'triangle', f, d: 0.3, v: 0.12 }); voice({ w: 'sine', f: f * 1.5, d: 0.25, v: 0.05, dl: 0.04 });
+  },
+  shatterStart() { voice({ w: 'noise', fl: 'bandpass', ff: 300, ff2: 3000, q: 1.2, d: 0.85, v: 0.22, a: 0.3 }); voice({ w: 'sine', f: 60, f2: 120, d: 0.85, v: 0.25, a: 0.2 }); },
+  shatterTick(p) { voice({ w: 'noise', fl: 'bandpass', ff: 700 + p * 2500, q: 3, d: 0.035, v: 0.1 }); voice({ w: 'sine', f: 220 + p * 700, d: 0.05, v: 0.05 }); },
+  shatter() { // the payoff (the boom itself comes from the burst): a bright rising chord
+    [0, 2, 4, 5, 7, 9].forEach((n, i) => { voice({ w: 'triangle', f: NOTES[n], d: 0.9, v: 0.07, dl: 0.05 + i * 0.06 }); voice({ w: 'sine', f: NOTES[n] * 2, d: 0.6, v: 0.03, dl: 0.05 + i * 0.06 }); });
+    voice({ w: 'noise', fl: 'highpass', ff: 6500, d: 0.7, v: 0.05, a: 0.05, dl: 0.1 });
+  },
+  rockLand(k) { voice({ w: 'noise', fl: 'bandpass', ff: rnd(900, 2600), q: 3, d: 0.03 + 0.04 * k, v: 0.04 + 0.16 * k }); if (k > 0.5) voice({ w: 'sine', f: rnd(120, 180), f2: 60, d: 0.06, v: 0.1 * k }); },
+  pouchIn(g) { voice({ w: 'sine', f: rnd(240, 290), f2: 140, d: 0.08, v: 0.13 }); voice({ w: 'noise', fl: 'lowpass', ff: 800, d: 0.06, v: 0.09 }); if (g) ping(rnd(2900, 3200), 0.05, 0.15, 0.02); },
+  grab() { voice({ w: 'noise', fl: 'bandpass', ff: 2200, q: 2, d: 0.025, v: 0.08 }); voice({ w: 'sine', f: 520, d: 0.04, v: 0.05 }); },
+  lava() { voice({ w: 'noise', fl: 'highpass', ff: 3200, ff2: 1400, d: 0.4, v: 0.1, a: 0.01 }); voice({ w: 'sine', f: 85, f2: 55, d: 0.22, v: 0.12 }); },
+  sell(n) { // a run of coins that speeds up and climbs, then a cha-ching
+    const c = Math.min(16, 3 + (n / 2 | 0)); let t = 0;
+    for (let i = 0; i < c; i++) { ping(1700 + i * 85, 0.06, 0.16, t); voice({ w: 'triangle', f: (1700 + i * 85) * 1.5, d: 0.07, v: 0.03, dl: t }); t += 0.075 * (1 - i / (c * 1.6)); }
+    [1568, 2093, 2637, 3136].forEach((f, i) => ping(f, 0.06, 0.6, t + 0.05 + i * 0.03));
+  },
+  buy() { [0, 2, 4, 5].forEach((n, i) => voice({ w: 'triangle', f: NOTES[n] * 2, d: 0.4, v: 0.08, dl: i * 0.07 })); },
+  click() { voice({ w: 'sine', f: 900, d: 0.035, v: 0.06 }); },
+  depth() { voice({ w: 'noise', fl: 'bandpass', ff: 200, ff2: 2400, q: 1.4, d: 0.75, v: 0.24, a: 0.25 }); voice({ w: 'sine', f: 55, d: 0.9, v: 0.25, a: 0.1 }); ping(784, 0.06, 0.5, 0.45); ping(1174.7, 0.06, 0.6, 0.55); },
+  rumble() { voice({ w: 'noise', fl: 'lowpass', ff: 350, d: 0.55, v: 0.28, a: 0.03 }); for (let i = 0; i < 6; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(800, 2500), q: 3, d: 0.03, v: 0.07, dl: rnd(0, 0.4) }); }
+};
+// play a sound, at most once per `gap` seconds for that sound, and never more than a few dozen voices at once
+function sfx(name, arg, gap) {
+  if (!AC || !sfxOn || AC.state !== 'running') return;
+  const now = AC.currentTime; if (now - (sfxLast[name] || -9) < (gap === undefined ? 0.035 : gap) || voices > 60) return;
+  sfxLast[name] = now;
+  try { SFX[name](arg === undefined ? 1 : arg); } catch (e) { }
+}
+addEventListener('pointerdown', audioInit, true);
+addEventListener('touchend', audioInit, true);
 
 let shake = 0;
 function damageCell(gx, gy, dmg, vx, vy) {
@@ -548,7 +663,7 @@ function damageCell(gx, gy, dmg, vx, vy) {
     if (Math.random() < 0.6) spawnSmoke(gx * CS + CS / 2, gy * CS + CS / 2, 1);
     if (chiselling && m === 6) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m); // the chisel splits an emerald cell into two pieces
     if (m === 6 || Math.random() < (chiselling && m === 3 ? 0.75 : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
-    if (m === 6) { spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -200, 10, false); buzz(25); }
+    if (m === 6) { spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -200, 10, false); buzz(25); sfx('gem', 1, 0.12); }
     return true;
   }
   return false;
@@ -566,6 +681,8 @@ function impact(x, y, vx, vy, s, charge) {
   }
   crumbleCrumbs(cx, cy, cr + 2, vx, vy);
   if (charge >= 0.9) chargedBurst(x, y, vx, vy);
+  const sk = clamp(power / 2, 0.15, 1);
+  if (charge < 0.9) sfx(centreMat === 3 ? 'gold' : centreMat === 5 ? 'boulder' : 'stone', sk, 0.04);
   if (centreMat === 1) spawnSmoke(x, y, 2 + Math.min(5, power * 2 | 0));
   if (centreMat === 3) spawnSparks(x, y, vx, vy, 8 + Math.min(10, power * 4 | 0), true);
   const c = MAT[centreMat] ? MAT[centreMat].c : [120, 110, 100];
@@ -582,7 +699,7 @@ function chargedBurst(x, y, vx, vy) {
   spawnSmoke(x, y, 22);
   for (let k = 0; k < 10; k++) spawnSmoke(x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 30, 1);
   spawnDust(x, y, -vx, -vy, 30, '#ffd27a');
-  shake = Math.min(14, shake + 6); buzz(70);
+  shake = Math.min(14, shake + 6); buzz(70); sfx('boom', 1, 0.15);
 }
 // a cell knocked loose by settling or a fracture: it crumbles, and sometimes leaves a rock
 function breakLoose(i, chance) {
@@ -622,7 +739,7 @@ function settleGrid() {
     }
     if (comp.length <= 12) for (const i of comp) breakLoose(i, 0.35);
   }
-  if (fell > 6) { shake = Math.min(8, shake + 2); buzz(25); }
+  if (fell > 6) { shake = Math.min(8, shake + 2); buzz(25); sfx('rumble', 1, 0.3); }
   prevGrid.set(grid);
 }
 // ---------- fractures: the pickaxe's critical hits ----------
@@ -633,7 +750,7 @@ function settleGrid() {
 // reach what that rock needs, light runs out along every crack and blows the rock open behind it, then the core bursts
 // and showers loot. A crack stays for minutes and keeps creeping slowly while it lasts.
 const FRACTURE_NEED = { 1: 3, 3: 3, 6: 3, 5: 4, 2: 4 };
-const FRACTURE_LIFE = 180, CRACK_STEP = 4, CRACK_GROW = 560, BOOM_TIME = 0.9;
+const FRACTURE_LIFE = 60, CRACK_STEP = 4, CRACK_GROW = 560, BOOM_TIME = 0.9;
 // which way is "into" the rock from here: away from the open space nearby
 function inwardAngle(x, y) {
   const gx = Math.floor(x / CS), gy = Math.floor(y / CS); let ax = 0, ay = 0;
@@ -686,7 +803,7 @@ function fractureCrit(x, y, mat, charged) {
   if (pick.tool !== 'pick' || !FRACTURE_NEED[mat]) return;
   let f = fractureAt(x, y);
   if (f) { addStack(f, x, y, charged ? 2 : 1); return; }
-  if (Math.random() > (charged ? 0.7 : 0.25)) return; // starting a crack takes a crit
+  if (Math.random() > (charged ? 0.25 : 0.06)) return; // starting a crack takes a crit, and they're rare
   const ang = inwardAngle(x, y);
   f = { x, y, ang, mat, stacks: 0, need: FRACTURE_NEED[mat], t: 0, cracks: [], cells: new Map(), boom: -1, creep: 0, loot: 0, gems: 0 };
   fractures.push(f);
@@ -695,6 +812,8 @@ function fractureCrit(x, y, mat, charged) {
   if (!f.cracks.length) { fractures.splice(fractures.indexOf(f), 1); return; }
   addStack(f, x, y, 1, true);
 }
+// any tool's hit near a crack builds it: fists, chisel, the pick's flat side
+function crackHit(x, y, n) { const f = fractureAt(x, y); if (f) addStack(f, x, y, n || 1); }
 function addStack(f, x, y, n, fresh) {
   if (f.boom >= 0) return;
   f.stacks = Math.min(f.need, f.stacks + n); f.t = 0;
@@ -708,13 +827,16 @@ function addStack(f, x, y, n, fresh) {
   popups.push({ x, y: y - 10, text: done ? 'SHATTER!' : `CRACK ${f.stacks}/${f.need}`, t: 0, big: done });
   spawnSparks(x, y, 0, -200, 10 + f.stacks * 4, false); spawnDust(x, y, 0, 0, 6 + f.stacks * 3, 'rgb(150,138,126)');
   shake = Math.min(10, shake + 1 + f.stacks); buzz(20 + f.stacks * 10);
-  if (done) { f.boom = 0; f.chained = new Set(); buzz(60); }
+  if (fresh) sfx('crackForm', 1, 0.1); else sfx('crackStack', f.stacks, 0.05);
+  if (done) { f.boom = 0; f.chained = new Set(); buzz(60); sfx('shatterStart', 1, 0.2); }
 }
-// a cell broken open by a shatter: gold and gems come out as loot far more often than from a normal hit
 function lootBreak(f, i) {
   const m = grid[i]; if (!m || m === 9 || (m === 2 && f.mat !== 2)) return;
-  if (m === 3) f.loot++; if (m === 6) f.gems++;
-  breakLoose(i, m === 3 ? 0.9 : m === 6 ? 1 : 0.12);
+  const x = i % cols, y = (i / cols) | 0;
+  grid[i] = 0; broken++; markDirty(x, y);
+  // plain rock just crumbles away; gold and gems drop out right where they were in the wall
+  if (m === 6 || (m === 3 && Math.random() < 0.5)) { chiselling = true; spawnRock(x * CS + CS / 2, y * CS + CS / 2, 0, 0, m); chiselling = false; }
+  else if (Math.random() < 0.25) spawnSmoke(x * CS + CS / 2, y * CS + CS / 2, 1);
 }
 // the shatter runs as a short show: light races out along every crack, bursting the rock open behind it
 function stepBoom(f, dt) {
@@ -730,7 +852,7 @@ function stepBoom(f, dt) {
         for (const g of fractures) if (g !== f && g.boom < 0 && !f.chained.has(g) && g.cells.has(i)) { f.chained.add(g); addStack(g, p.x, p.y, 1); }
         lootBreak(f, i);
       }
-      if (c.done % 3 === 0) { spawnSparks(p.x, p.y, (Math.random() - 0.5) * 300, -250, 3, Math.random() < 0.5); spawnDust(p.x, p.y, 0, 0, 2, '#ffd27a'); }
+      if (c.done % 3 === 0) { sfx('shatterTick', k, 0.03); spawnSparks(p.x, p.y, (Math.random() - 0.5) * 300, -250, 3, Math.random() < 0.5); spawnDust(p.x, p.y, 0, 0, 2, '#ffd27a'); }
     }
   }
   shake = Math.min(12, shake + dt * 40);
@@ -746,11 +868,8 @@ function finishShatter(f) {
     if (Math.hypot(gx * CS + CS / 2 - cx0, gy * CS + CS / 2 - cy0) < R * (0.7 + 0.4 * vnoise(gx * 0.5 + cx0, gy * 0.5))) lootBreak(f, gy * cols + gx);
   }
   chargedBurst(cx0, cy0, 0, -300); spawnSmoke(cx0, cy0, 12);
-  flashes.push({ x: cx0, y: cy0, t: 0, R: R * 1.8, beam: true });
-  // the reveal: what the shatter knocked loose
-  const bits = []; if (f.loot) bits.push(`+${f.loot} gold`); if (f.gems) bits.push(`+${f.gems} gem${f.gems > 1 ? 's' : ''}`);
-  if (bits.length) popups.push({ x: cx0, y: cy0 - 30, text: bits.join('  '), t: -0.15, big: true, gold: true });
-  shake = Math.min(16, shake + 8); buzz(110);
+  flashes.push({ x: cx0, y: cy0, t: 0, R: R * 1.8 });
+  shake = Math.min(16, shake + 8); buzz(110); sfx('shatter', 1, 0.1);
   // chain: the blast stresses any other crack nearby
   for (const g of fractures.slice()) {
     let near = false; for (const c of g.cracks) for (const p of c.pts) if (Math.hypot(p.x - cx0, p.y - cy0) < R * 2.2) near = true;
@@ -809,20 +928,6 @@ function drawFractures() {
   ctx.restore();
   for (const f of flashes) {
     const k = f.t / (f.beam ? 0.9 : 0.45);
-    if (f.beam) { // golden light pours out of the burst
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const n = 9, rot = f.x * 0.01, L = 70 + 140 * Math.min(1, k * 2.5);
-      for (let r = 0; r < n; r++) {
-        const a = rot + r / n * Math.PI * 2 + k * 0.6, w = 0.11;
-        const g = ctx.createLinearGradient(f.x, f.y, f.x + Math.cos(a) * L, f.y + Math.sin(a) * L);
-        g.addColorStop(0, `rgba(255,225,150,${0.7 * (1 - k)})`); g.addColorStop(1, 'rgba(255,170,60,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(f.x, f.y);
-        ctx.lineTo(f.x + Math.cos(a - w) * L, f.y + Math.sin(a - w) * L); ctx.lineTo(f.x + Math.cos(a + w) * L, f.y + Math.sin(a + w) * L); ctx.closePath(); ctx.fill();
-      }
-      const hg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 60); hg.addColorStop(0, `rgba(255,240,200,${0.8 * (1 - k)})`); hg.addColorStop(1, 'rgba(255,170,60,0)');
-      ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(f.x, f.y, 60, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
     const kr = Math.min(1, f.t / 0.45);
     if (kr < 1) { ctx.beginPath(); ctx.arc(f.x, f.y, f.R * (0.3 + kr), 0, Math.PI * 2); ctx.strokeStyle = `rgba(255,230,170,${1 - kr})`; ctx.lineWidth = 4 * (1 - kr) + 1; ctx.stroke(); }
   }
@@ -895,7 +1000,7 @@ function clang(x, y, vx, vy, s) {
   spawnDust(x, y, -vx, -vy, 4, '#fff1c4');
   spawnDust(x, y, -vx, -vy, 3, 'rgb(150,150,165)');
   shake = Math.min(7, shake + 0.6 + s / 1500);
-  buzz(14);
+  buzz(14); sfx('clang', clamp(s / 1200, 0, 1), 0.05);
 }
 function markDirty(x, y) {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) dirty.add((y + dy) * 65536 + (x + dx));
@@ -1096,7 +1201,7 @@ function rockVsBag(r) {
     r.touch = true;
   }
   const inside = inPoly(P, r.x, r.y);
-  if (inside && !r.inside) { r.inside = true; r.held = false; r.feed = 0; buzz(6); }
+  if (inside && !r.inside) { r.inside = true; r.held = false; r.feed = 0; buzz(6); sfx('pouchIn', r.ore || r.gem ? 1 : 0, 0.05); }
   else if (!inside && r.inside) {
     // went out through the opening: it's simply a loose rock now, moving as it was
     const h0 = P[0], h1 = P[N - 1];
@@ -1219,6 +1324,7 @@ function sweepRocks(reach) {
     r.ox = ox; r.oy = oy;
   }
   if (got && grabPtr !== null) usedGrab = true;
+  if (got) sfx('grab', 1, 0.08);
   return got;
 }
 function release(e) {
@@ -1244,7 +1350,13 @@ function release(e) {
 cvs.addEventListener('pointerup', release);
 cvs.addEventListener('pointercancel', release);
 cvs.addEventListener('contextmenu', e => e.preventDefault());
-document.getElementById('reset').addEventListener('click', () => { if (W) setDepth(1, false); });
+document.getElementById('reset').addEventListener('click', () => { if (W) setDepth(1, false); sfx('click', 1, 0.05); });
+{ // sound on/off, remembered
+  const el = document.getElementById('snd');
+  const show = () => { el.innerHTML = sfxOn ? '&#9834; On' : '&#9834; Off'; el.style.opacity = sfxOn ? '1' : '.6'; };
+  show();
+  el.addEventListener('click', () => { audioInit(); sfxOn = !sfxOn; save.sound = sfxOn; persist(); if (master) master.gain.value = sfxOn ? 0.8 : 0; show(); sfx('click', 1, 0); });
+}
 // full screen: only offered where the page may ask for it (it can when opened directly in a browser, not inside another app's frame)
 {
   const fsEl = document.getElementById('fs'), de = document.documentElement;
@@ -1287,7 +1399,7 @@ function updateHud() {
     b.textContent = own ? (save.tool === k ? 'Equipped' : 'Equip') : `Buy · ${TOOLS[k].price} coins`;
     b.disabled = (own && save.tool === k) || (!own && save.coins < TOOLS[k].price);
     b.addEventListener('click', () => {
-      if (!own) { if (save.coins < TOOLS[k].price) return; save.coins -= TOOLS[k].price; save.owned.push(k); buzz(30); }
+      if (!own) { if (save.coins < TOOLS[k].price) return; save.coins -= TOOLS[k].price; save.owned.push(k); buzz(30); sfx('buy', 1, 0.2); } else sfx('click', 1, 0.05);
       save.tool = k; persist(); resetPick(); updateHud();
     });
     d.appendChild(b); list.appendChild(d);
@@ -1386,7 +1498,7 @@ function stepPick() {
     const turn = Math.abs(pick.spinAcc || 0) / (Math.PI * 2);
     pick.charge = Math.max(pick.charge, Math.min(0.85, turn * 0.85));
     if (turn >= 1) { pick.charge = 1; pick.spinAcc = 0; }
-    if (pick.charge >= 0.9) { pick.locked = true; pick.charge = 1; buzz(30); spawnSparks(wpt(pick.Lg, 0).x, wpt(pick.Lg, 0).y, 0, -200, 16, true); }
+    if (pick.charge >= 0.9) { if (!pick.locked) sfx('charged', 1, 0.4); pick.locked = true; pick.charge = 1; buzz(30); spawnSparks(wpt(pick.Lg, 0).x, wpt(pick.Lg, 0).y, 0, -200, 16, true); }
   } else { pick.charge = Math.max(0, pick.charge - DT * 0.8); pick.lastW = 0; pick.swingPeak = 0; pick.spinAcc = 0; }
   if (pick.rockT > 0) pick.rockT -= DT;
   pick.assist += ((pick.held && pick.rockT > 0 ? 1 : 0) - pick.assist) * 0.02;
@@ -1443,7 +1555,7 @@ function stepPick() {
       contact(p, o.nx, o.ny, o.depth, 0, 0.6);
       if (s.knuckle && sp > 240 && pick.cool <= 0) { pick.cool = 0.12; punch(p.x, p.y, v.x, v.y, sp); }
       if (s.flat && sp > IMPACT && pick.cool <= 0 && matAt(p.x, p.y) === 2) { pick.cool = 0.1; hammer(p.x, p.y, v.x, v.y, sp); continue; }
-      if (s.flat && sp > IMPACT && pick.cool <= 0) { pick.cool = 0.08; spawnDust(p.x, p.y, -v.x, -v.y, 3, 'rgb(150,140,130)'); shake = Math.min(7, shake + 1); buzz(10); }
+      if (s.flat && sp > IMPACT && pick.cool <= 0) { pick.cool = 0.08; sfx('flat', 1, 0.06); crackHit(p.x, p.y, 1); spawnDust(p.x, p.y, -v.x, -v.y, 3, 'rgb(150,140,130)'); shake = Math.min(7, shake + 1); buzz(10); }
     }
   }
   pick.spikePrev = pick.spike.map(l => { const t = wpt(l.a, l.b); return { x: t.x, y: t.y }; });
@@ -1452,7 +1564,8 @@ function stepPick() {
 function punch(x, y, vx, vy, s) {
   const m = matAt(x, y);
   spawnDust(x, y, -vx * 0.3, -vy * 0.3, 3, 'rgb(150,138,126)');
-  shake = Math.min(5, shake + 0.5); buzz(8);
+  shake = Math.min(5, shake + 0.5); buzz(8); sfx('punch', clamp((s - 240) / 900, 0, 1), 0.05);
+  crackHit(x, y, 1);
   if (m !== 1) return;
   damageCell(Math.floor(x / CS), Math.floor(y / CS), 0.28 + Math.min(0.3, (s - 240) / 1500), vx, vy);
 }
@@ -1496,7 +1609,8 @@ function chiselHit(x, y, vx, vy, along, mat) {
   }
   if (mat === 3) spawnSparks(x, y, vx, vy, 4 + (k * 10 | 0), true); else spawnSmoke(x, y, 1 + (k * 3 | 0));
   spawnDust(x, y, -vx, -vy, 3 + (k * 10 | 0), 'rgb(160,148,136)');
-  shake = Math.min(6, shake + 0.3 + k * 2.5); buzz(6 + k * 24);
+  shake = Math.min(6, shake + 0.3 + k * 2.5); buzz(6 + k * 24); sfx('chisel', k, 0.04); if (mat === 3) sfx('gold', k * 0.5, 0.08);
+  crackHit(x, y, 1);
   pick.heat = Math.min(1.4, pick.heat + 0.02);
 }
 // the shovel's blade carries loose rocks that land on it, and lets them slide off when it's tipped
@@ -1643,7 +1757,7 @@ function stepRocks() {
     // the lava pit takes anything that isn't in the pouch
     if (!r.inside && !r.held && r.x < 0 && inLava(r.x, r.y + r.r)) {
       rocks.splice(k, 1); shop.melt++;
-      spawnSmoke(r.x, r.y - 2, 3); spawnSparks(r.x, r.y, 0, -300, 6, true); buzz(6);
+      spawnSmoke(r.x, r.y - 2, 3); spawnSparks(r.x, r.y, 0, -300, 6, true); buzz(6); sfx('lava', 1, 0.12);
     }
   }
   bag.count = count; bag.gold = gold; bag.gems = gems;
@@ -1652,6 +1766,7 @@ function stepRocks() {
   bag.growth += (target - bag.growth) * 0.01;
 }
 function collideRockGrid(r) {
+  const vin = Math.hypot(r.x - r.px, r.y - r.py) / DT, wasG = r.gT; r.gT = false;
   // keep it in the world first, so a rock squeezed past an edge can't get stuck inside the edge and ride up it
   if (r.x < -SW + r.r) { r.x = -SW + r.r; r.touch = true; }
   if (r.x > W - r.r) { r.x = W - r.r; r.touch = true; }
@@ -1668,8 +1783,9 @@ function collideRockGrid(r) {
       const o = pushOut(r.x, r.y); // the shortest way back out into open space
       r.x += o.nx * (o.depth + r.r * 0.5); r.y += o.ny * (o.depth + r.r * 0.5); if (o.ny < -0.5) r.floor = true;
     }
-    r.touch = true;
+    r.touch = true; r.gT = true;
   }
+  if (r.gT && !wasG && vin > 160 && !r.inside) sfx('rockLand', clamp((vin - 160) / 700, 0, 1) * (r.r / CS), 0.03);
   if (r.x < -SW + r.r) { r.x = -SW + r.r; r.touch = true; }
   if (r.x > W - r.r) { r.x = W - r.r; r.touch = true; }
   // nothing should ever move faster than this; it stops one bad push from launching a rock
@@ -1954,7 +2070,7 @@ function drawPower() {
 const PRICE = { stone: 1, hard: 3, gold: 10, gem: 40 };
 function sell() {
   const q = shop.quote; if (!q || !q.total) return false;
-  save.coins += q.total; persist();
+  save.coins += q.total; persist(); sfx('sell', bag.count, 0.3);
   const k = shop.keeperBox;
   for (let i = rocks.length - 1; i >= 0; i--) { const r = rocks[i]; if (!r.inside) continue; if (Math.random() < 0.5) spawnSparks(r.x, r.y, (k.x0 - r.x) * 2, -200, 1, true); rocks.splice(i, 1); }
   bag.count = 0; bag.gold = 0; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
@@ -2351,6 +2467,12 @@ window.__pit = {
   critAt: (x, y) => { impact(x, y, 600, 0, 900, 0); fractureCrit(x, y, matAt(x, y) || 1, false); },
   strikeAt: (x, y, charged) => { pick.tool = 'pick'; const mat = matAt(x, y); const cr = fractureAt(x, y); impact(x, y, 600, 0, 900, charged ? 1 : 0); if (cr && fractures.includes(cr)) addStack(cr, x, y, charged ? 2 : 1); else fractureCrit(x, y, mat, charged); return fractures.map(f => `${f.stacks}/${f.need}`).join(','); },
   fractures: () => fractures.map(f => `${f.stacks}/${f.need}:${f.cells.size}`),
+  audio: () => ({ state: AC ? AC.state : 'none', voices }),
+  sfxAll: () => { audioInit(); const out = []; for (const k of Object.keys(SFX)) { try { if (AC) SFX[k](0.7); } catch (e) { out.push(k + ':' + e.message); } } return out; },
+  crackRate: (charged) => { let starts = 0; const keep = fractures.slice(); for (let t = 0; t < 2000; t++) { fractures.length = 0; fractureCrit(500, 200, 1, charged); if (fractures.length) starts++; } fractures.length = 0; fractures.push(...keep); return starts / 2000; },
+  punchAt: (x, y) => { const f = fractures[0]; const b = f ? f.stacks : -1; punch(x, y, 300, 0, 400); return b + '->' + (f ? f.stacks : -1); },
+  fillCrack: () => { const f = fractures[0]; if (f) addStack(f, f.x, f.y, 9); },
+  rockCount: () => rocks.length, rockKinds: () => ({ ore: rocks.filter(r => r.ore).length, gem: rocks.filter(r => r.gem).length, other: rocks.filter(r => !r.ore && !r.gem).length }), popupTexts: () => popups.map(p => p.text),
   crackLens: () => fractures.map(f => f.cracks.map(c => c.pts.length * CRACK_STEP).join('/')),
   floatTest: () => { // carve a hollow square ring round a 3x3 block inside the wall, leaving it unattached
     const fx = Math.floor(window.__pit.faceX(160) / CS) + 6, fy = 20, cells = [];
