@@ -123,11 +123,13 @@ let wallCv, wctx, bgCv;
 const dirty = new Set();
 let broken = 0;
 
-let depth = 1, depthBanner = 0, depthSlide = null;
+let depth = 1, depthBanner = 0, depthSlide = null, gemSpots = [];
+const fractures = [], popups = [], flashes = [];
+let prevGrid = null, settleBroken = -1, settleT = 0;
 // one depth's wall: the further in you are, the more gold, and from depth 2 on, emeralds
 function genGrid(d) {
   seed = (Math.random() * 1e4) | 0;
-  grid.fill(0); goldCells = [];
+  grid.fill(0); goldCells = []; gemSpots = []; fractures.length = 0; prevGrid = null;
   const floorRows = Math.max(6, Math.round(rows * 0.17));
   const floorTop = rows - floorRows;
   const wallX = cols * 0.6;
@@ -156,7 +158,9 @@ function genGrid(d) {
     for (let tries = 0; n > 0 && tries < 400; tries++) {
       const x = Math.floor(face0 + 3 + Math.random() * Math.max(1, bandX - face0 - 6)), y = 3 + Math.floor(Math.random() * (floorTop + 2));
       if (grid[y * cols + x] !== 1 && grid[y * cols + x] !== 3) continue;
-      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Math.random() < 0.8 || (dx === 0 && dy === 0)) { const i = (y + dy) * cols + x + dx; if (grid[i] === 1 || grid[i] === 3 || grid[i] === 2) grid[i] = 6; }
+      const spot = { x: (x + 1) * CS, y: (y + 1) * CS, cells: [], seed: Math.random() * 10 };
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Math.random() < 0.8 || (dx === 0 && dy === 0)) { const i = (y + dy) * cols + x + dx; if (grid[i] === 1 || grid[i] === 3 || grid[i] === 2 || grid[i] === 6) { grid[i] = 6; spot.cells.push(i); } }
+      gemSpots.push(spot);
       n--;
     }
   }
@@ -169,7 +173,7 @@ function genGrid(d) {
   return floorTop;
 }
 // rebuild the mine for a depth, keeping the pouch and what's in it
-function setDepth(d, slide) {
+function setDepth(d, slide, carryBag) {
   let old = null;
   if (slide) { old = document.createElement('canvas'); old.width = wallCv.width; old.height = wallCv.height; old.getContext('2d').drawImage(wallCv, 0, 0); }
   depth = d; genGrid(d);
@@ -180,7 +184,14 @@ function setDepth(d, slide) {
   for (let k = rocks.length - 1; k >= 0; k--) { const r = rocks[k]; if (!r.inside && r.x >= 0) rocks.splice(k, 1); }
   if (pick.cx >= -20 || slide) { if (pickPtr !== null) { pickPtr = null; pick.held = false; fingerFrom = fingerTo = fingerCur = null; } if (pick.cx >= -20) resetPick(); }
   // the pouch comes along: if the new wall is where it was, it's set back down on the floor by the entrance
-  if (bag.cen && bag.cen.x >= 0 && bag.pts.some(q => solidPx(q.x, q.y))) {
+  if (carryBag) { // the pouch came through the hole: it comes out at the left of the new depth, still moving
+    if (bag.carry !== null) { bag.carry = null; bag.carryAt = null; bag.carryIdx = null; }
+    const dx = bag.bx + 10 - bag.cen.x;
+    for (const q of bag.pts) { q.x += dx; q.px += dx; }
+    for (const t of bag.tails) for (const q of t) { q.x += dx; q.px += dx; }
+    for (const r of rocks) if (r.inside) { r.x += dx; r.px += dx; }
+    updateBagInfo();
+  } else if (bag.cen && bag.cen.x >= 0 && bag.pts.some(q => solidPx(q.x, q.y))) {
     if (bag.carry !== null) { bag.carry = null; bag.carryAt = null; bag.carryIdx = null; }
     const dx = bag.bx - bag.cen.x, dy = (bag.floorY - bag.R - 4) - bag.cen.y;
     for (const q of bag.pts) { q.x += dx; q.y += dy; q.px = q.x; q.py = q.y; }
@@ -461,7 +472,7 @@ function unstick(fx, fy) {
   const d = spikeDir();
   pick.cx -= d.x * 7; pick.cy -= d.y * 7;
   const g = wpt(0, 0);
-  pick.vx = (fx - g.x) * 5; pick.vy = (fy - g.y) * 5; pick.w = 0;
+  pick.vx = clamp((fx - g.x) * 5, -260, 260); pick.vy = clamp((fy - g.y) * 5, -260, 260); pick.w = 0;
   const cx = Math.floor(s.ax / CS), cy = Math.floor(s.ay / CS);
   for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) damageCell(gx, gy, gx === cx && gy === cy ? 1.2 : 0.35, -pick.vx, -pick.vy);
   spawnDust(s.ax, s.ay, -pick.vx, -pick.vy, 8, 'rgb(170,155,140)');
@@ -492,6 +503,7 @@ function spawnSparks(x, y, vx, vy, n, gold) {
     sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, t: 0, life: 0.18 + Math.random() * 0.35, gold });
   }
 }
+let chiselling = false; // set while the chisel is working: it frees gold and emeralds cleanly
 function spawnRock(x, y, vx, vy, m) {
   if (rocks.length >= MAX_ROCKS) {
     const k = rocks.findIndex(r => !r.inside && !r.held);
@@ -500,7 +512,7 @@ function spawnRock(x, y, vx, vy, m) {
   }
   const r = CS * (0.55 + Math.random() * 0.45);
   const base = MAT[m].c;
-  const ore = m === 3 && Math.random() < 0.6, gem = m === 6;
+  const ore = m === 3 && (chiselling || Math.random() < 0.6), gem = m === 6;
   const v = (Math.random() - 0.5) * 20;
   const col = gem ? `rgb(${70 + v | 0},${200 + v | 0},${140 + v | 0})` : ore ? `rgb(${218 + v | 0},${168 + v | 0},${70})` : `rgb(${base[0] + 14 + v | 0},${base[1] + 12 + v | 0},${base[2] + 10 + v | 0})`;
   const shade = gem ? '#1d5c3c' : ore ? '#6e4a18' : `rgb(${base[0] * 0.5 | 0},${base[1] * 0.5 | 0},${base[2] * 0.5 | 0})`;
@@ -532,7 +544,8 @@ function damageCell(gx, gy, dmg, vx, vy) {
   if (hp[i] <= 0) {
     grid[i] = 0; broken++;
     if (Math.random() < 0.6) spawnSmoke(gx * CS + CS / 2, gy * CS + CS / 2, 1);
-    if (m === 6 || Math.random() < 0.28) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
+    if (chiselling && m === 6) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m); // the chisel splits an emerald cell into two pieces
+    if (m === 6 || Math.random() < (chiselling && m === 3 ? 0.75 : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
     if (m === 6) { spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -200, 10, false); buzz(25); }
     return true;
   }
@@ -568,6 +581,105 @@ function chargedBurst(x, y, vx, vy) {
   for (let k = 0; k < 10; k++) spawnSmoke(x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 30, 1);
   spawnDust(x, y, -vx, -vy, 30, '#ffd27a');
   shake = Math.min(14, shake + 6); buzz(70);
+}
+// a cell knocked loose by settling or a fracture: it crumbles, and sometimes leaves a rock
+function breakLoose(i, chance) {
+  const m = grid[i]; if (!m || m === 9) return;
+  const x = i % cols, y = (i / cols) | 0, px = x * CS + CS / 2, py = y * CS + CS / 2;
+  grid[i] = 0; broken++; markDirty(x, y);
+  if (m === 6 || Math.random() < chance) spawnRock(px, py, (Math.random() - 0.5) * 140, -60 - Math.random() * 90, m);
+  if (m === 2 || m === 5) { if (Math.random() < 0.4) spawnSparks(px, py, 0, -100, 2, false); } else if (Math.random() < 0.3) spawnSmoke(px, py, 1);
+}
+// after breaking: anything left hanging in the air with nothing holding it falls away, and small leftover bits of
+// dark rock near the break crumble too (nobody wants to charge the pick again for seven stray dark cells)
+function settleGrid() {
+  const N = cols * rows;
+  if (!prevGrid || prevGrid.length !== N) { prevGrid = grid.slice(); return; }
+  const changed = []; for (let i = 0; i < N; i++) if (prevGrid[i] && !grid[i]) changed.push(i);
+  if (!changed.length) return;
+  const seen = new Uint8Array(N), st = [];
+  const seed = i => { if (grid[i] && !seen[i]) { seen[i] = 1; st.push(i); } };
+  for (let x = 0; x < cols; x++) { seed(x); seed((rows - 1) * cols + x); }
+  for (let y = 0; y < rows; y++) { seed(y * cols); seed(y * cols + cols - 1); }
+  while (st.length) {
+    const i = st.pop(), x = i % cols, y = (i / cols) | 0;
+    if (x > 0) seed(i - 1); if (x < cols - 1) seed(i + 1); if (y > 0) seed(i - cols); if (y < rows - 1) seed(i + cols);
+  }
+  let fell = 0;
+  for (let i = 0; i < N; i++) if (grid[i] && !seen[i]) { breakLoose(i, 0.3); fell++; }
+  // leftover dark rock near the break
+  const near = new Uint8Array(N);
+  for (const i of changed) { const x = i % cols, y = (i / cols) | 0; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < cols && yy < rows) near[yy * cols + xx] = 1; } }
+  const done = new Uint8Array(N);
+  for (let i0 = 0; i0 < N; i0++) {
+    if (!near[i0] || grid[i0] !== 2 || done[i0]) continue;
+    const comp = [], q = [i0]; done[i0] = 1;
+    while (q.length && comp.length <= 12) {
+      const i = q.pop(); comp.push(i); const x = i % cols, y = (i / cols) | 0;
+      for (const j of [x > 0 ? i - 1 : -1, x < cols - 1 ? i + 1 : -1, y > 0 ? i - cols : -1, y < rows - 1 ? i + cols : -1]) if (j >= 0 && grid[j] === 2 && !done[j]) { done[j] = 1; q.push(j); }
+    }
+    if (comp.length <= 12) for (const i of comp) breakLoose(i, 0.35);
+  }
+  if (fell > 6) { shake = Math.min(8, shake + 2); buzz(25); }
+  prevGrid.set(grid);
+}
+// ---------- fractures: the pickaxe's critical hits ----------
+// A strike can crit (more likely when charged) and crack the rock. Crits landing on the same crack stack up;
+// when the stacks reach what that rock needs, the whole cracked area shatters and falls away.
+// Cracks heal if you leave them alone too long.
+const FRACTURE_NEED = { 1: 3, 3: 3, 6: 3, 5: 4, 2: 4 };
+const FRACTURE_LIFE = 7;
+function fractureCrit(x, y, mat, charged) {
+  if (pick.tool !== 'pick' || !FRACTURE_NEED[mat]) return;
+  if (Math.random() > (charged ? 0.45 : 0.14)) return;
+  let f = fractures.find(f => Math.hypot(f.x - x, f.y - y) < 40);
+  if (!f) { f = { x, y, stacks: 0, need: FRACTURE_NEED[mat], t: 0, cracks: [] }; fractures.push(f); }
+  f.need = Math.max(f.need, FRACTURE_NEED[mat]);
+  f.stacks++; f.t = 0;
+  // a new jagged crack runs out from the strike, longer with every stack
+  for (let c = 0; c < 2; c++) {
+    let a = Math.random() * Math.PI * 2, px = x, py = y; const pts = [{ x: px, y: py }], L = 16 + f.stacks * 12;
+    for (let k = 0; k < 6; k++) { a += (Math.random() - 0.5) * 1.1; px += Math.cos(a) * L / 6; py += Math.sin(a) * L / 6; if (!solidPx(px, py)) break; pts.push({ x: px, y: py }); }
+    if (pts.length > 1) f.cracks.push(pts);
+  }
+  popups.push({ x, y: y - 10, text: f.stacks >= f.need ? 'SHATTER!' : `CRACK ${f.stacks}/${f.need}`, t: 0, big: f.stacks >= f.need });
+  spawnSparks(x, y, 0, -200, 14, false); shake = Math.min(10, shake + 2); buzz(30);
+  if (f.stacks >= f.need) shatter(f);
+}
+function shatter(f) {
+  const R = 26 + f.need * 8, cx = Math.floor(f.x / CS), cy = Math.floor(f.y / CS), cr = Math.ceil(R / CS) + 1;
+  for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
+    if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+    const d = Math.hypot(gx * CS + CS / 2 - f.x, gy * CS + CS / 2 - f.y);
+    if (d < R * (0.7 + 0.4 * vnoise(gx * 0.5 + f.x, gy * 0.5))) breakLoose(gy * cols + gx, 0.22);
+  }
+  for (const c of f.cracks) for (const p of c) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const gx = Math.floor(p.x / CS) + dx, gy = Math.floor(p.y / CS) + dy; if (gx >= 0 && gy >= 0 && gx < cols && gy < rows) breakLoose(gy * cols + gx, 0.22); }
+  chargedBurst(f.x, f.y, 0, -300); spawnSmoke(f.x, f.y, 12);
+  flashes.push({ x: f.x, y: f.y, t: 0, R: R * 1.6 });
+  shake = Math.min(16, shake + 8); buzz(90);
+  fractures.splice(fractures.indexOf(f), 1);
+}
+function updateFractures(dt) {
+  for (let k = fractures.length - 1; k >= 0; k--) { const f = fractures[k]; f.t += dt; if (f.t > FRACTURE_LIFE) fractures.splice(k, 1); }
+  for (let k = popups.length - 1; k >= 0; k--) { const p = popups[k]; p.t += dt; p.y -= dt * 30; if (p.t > 1.1) popups.splice(k, 1); }
+  for (let k = flashes.length - 1; k >= 0; k--) { const f = flashes[k]; f.t += dt; if (f.t > 0.45) flashes.splice(k, 1); }
+}
+function drawFractures() {
+  for (const f of fractures) {
+    const life = 1 - f.t / FRACTURE_LIFE, heat = f.stacks / f.need, pulse = 0.6 + 0.4 * Math.sin(tNow * (6 + heat * 10));
+    for (const c of f.cracks) {
+      ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); for (let k = 1; k < c.length; k++) ctx.lineTo(c[k].x, c[k].y);
+      ctx.strokeStyle = `rgba(14,8,4,${0.9 * Math.min(1, life * 3)})`; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,${150 + heat * 80 | 0},60,${(0.35 + 0.55 * heat) * pulse * life})`; ctx.lineWidth = 1.3; ctx.stroke(); ctx.restore();
+    }
+    // stack pips: filled dots for each crit landed
+    for (let k = 0; k < f.need; k++) { ctx.beginPath(); ctx.arc(f.x - (f.need - 1) * 5 + k * 10, f.y - 16, 3, 0, Math.PI * 2); ctx.fillStyle = k < f.stacks ? `rgba(255,190,80,${life})` : `rgba(30,20,12,${0.7 * life})`; ctx.fill(); ctx.strokeStyle = `rgba(255,220,160,${0.6 * life})`; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+  for (const f of flashes) { const k = f.t / 0.45; ctx.beginPath(); ctx.arc(f.x, f.y, f.R * (0.3 + k), 0, Math.PI * 2); ctx.strokeStyle = `rgba(255,230,170,${1 - k})`; ctx.lineWidth = 4 * (1 - k) + 1; ctx.stroke(); }
+  for (const p of popups) {
+    ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p.t / 1.1); ctx.textAlign = 'center'; ctx.font = `700 ${p.big ? 18 : 12}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.fillStyle = p.big ? '#ffd36e' : '#ffb35a'; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 4; ctx.fillText(p.text, p.x, p.y); ctx.restore();
+  }
 }
 // small leftover pieces of hard rock (or any floating speck) break off instead of snagging the pick
 function crumbleCrumbs(cx, cy, cr, vx, vy) {
@@ -617,6 +729,7 @@ function hammer(x, y, vx, vy, s) {
     if (Math.random() < 0.4) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 90 - Math.random() * 120, 2);
   }
   crumbleCrumbs(cx, cy, cr + 2, vx, vy);
+  fractureCrit(x, y, 2, true);
   spawnSparks(x, y, vx, vy, 18 + n, false);
   spawnSmoke(x, y, 2);
   pick.charge = 0;
@@ -1049,6 +1162,8 @@ function stepStuck() {
     const g = wpt(0, 0), pull = Math.hypot(fingerCur.x - g.x, fingerCur.y - g.y);
     s.tension = clamp(pull / 46, 0, 1);
     if (pull > 46) { unstick(fingerCur.x, fingerCur.y); return; }
+    // trackpad: while it's stuck, don't let the aim run off far from the grip, or it slingshots when it comes free
+    if (padAim && pickPtr !== null) { const sp = screenPts.get(pickPtr); if (sp) { const t = padTarget(sp), dx = t.x - g.x, dy = t.y - g.y, d = Math.hypot(dx, dy); if (d > 50) { padAim.x -= dx * (1 - 50 / d); padAim.y -= dy * (1 - 50 / d); } } }
   } else {
     s.theta += (s.theta0 - s.theta) * 0.1; s.tension *= 0.9;
     poseStuck(s.theta);
@@ -1111,10 +1226,15 @@ function stepPick() {
       }
       pick.lastW = pick.w;
     }
-    if (aw > 9) pick.charge = Math.min(1, pick.charge + (aw - 9) * DT * 0.1);
     pick.charge = Math.max(0, pick.charge - DT * 0.07);
+    // spinning: one full turn the same way, at a decent speed, charges it completely
+    if (aw > 4 && (!pick.spinAcc || Math.sign(pick.w) === Math.sign(pick.spinAcc))) pick.spinAcc = (pick.spinAcc || 0) + pick.w * DT;
+    else if (aw < 2.5 || (pick.spinAcc && Math.sign(pick.w) !== Math.sign(pick.spinAcc))) pick.spinAcc = 0;
+    const turn = Math.abs(pick.spinAcc || 0) / (Math.PI * 2);
+    pick.charge = Math.max(pick.charge, Math.min(0.85, turn * 0.85));
+    if (turn >= 1) { pick.charge = 1; pick.spinAcc = 0; }
     if (pick.charge >= 0.9) { pick.locked = true; pick.charge = 1; buzz(30); spawnSparks(wpt(pick.Lg, 0).x, wpt(pick.Lg, 0).y, 0, -200, 16, true); }
-  } else { pick.charge = Math.max(0, pick.charge - DT * 0.8); pick.lastW = 0; pick.swingPeak = 0; }
+  } else { pick.charge = Math.max(0, pick.charge - DT * 0.8); pick.lastW = 0; pick.swingPeak = 0; pick.spinAcc = 0; }
   if (pick.rockT > 0) pick.rockT -= DT;
   pick.assist += ((pick.held && pick.rockT > 0 ? 1 : 0) - pick.assist) * 0.02;
 
@@ -1136,11 +1256,15 @@ function stepPick() {
     if (s > IMPACT && align > 0.45 && pick.cool <= 0 && !UNBREAKABLE(mat)) {
       const ch = pick.charge;
       const cleared = impact(hit.sx, hit.sy, v.x, v.y, s, ch);
+      fractureCrit(hit.sx, hit.sy, mat, ch >= 0.9);
       pick.charge = 0; pick.locked = false;
       pick.cool = 0.06;
       if (cleared && !solidPx(tip.x, tip.y)) { pick.vx *= 0.55; pick.vy *= 0.55; pick.w *= 0.55; done = true; }
     } else if (s > IMPACT && UNBREAKABLE(mat) && pick.cool <= 0) {
-      clang(hit.sx, hit.sy, v.x, v.y, s); pick.cool = 0.06; pick.charge = 0; pick.locked = false;
+      // the ceiling and the edges of the world are just bounds: bumping them doesn't spend the charge
+      const edge = hit.sy < 0 || hit.sx < 0 || hit.sx >= cols * CS || hit.sy >= rows * CS;
+      if (!edge) { clang(hit.sx, hit.sy, v.x, v.y, s); pick.charge = 0; pick.locked = false; }
+      pick.cool = 0.06;
     } else if (!UNBREAKABLE(mat) && pick.noStick <= 0 && align > 0.6 && s > 140 && s <= IMPACT) { // only a deliberate tap sets it in the rock
       stick(hit.fx, hit.fy, 'tap', loc); done = true;
     } else if (!UNBREAKABLE(mat) && pick.noStick <= 0 && pick.contactT > 1.2 && align > 0.3) {
@@ -1214,7 +1338,7 @@ function chiselHit(x, y, vx, vy, along, mat) {
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
   for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
     const d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y); if (d > rad) continue;
-    damageCell(gx, gy, (0.45 + k * 3) * (1 - d * 0.6 / rad), vx, vy);
+    chiselling = true; damageCell(gx, gy, (0.45 + k * 3) * (1 - d * 0.6 / rad), vx, vy); chiselling = false;
   }
   if (mat === 3) spawnSparks(x, y, vx, vy, 4 + (k * 10 | 0), true); else spawnSmoke(x, y, 1 + (k * 3 | 0));
   spawnDust(x, y, -vx, -vy, 3 + (k * 10 | 0), 'rgb(160,148,136)');
@@ -1275,7 +1399,7 @@ function rockVsPick(r, caps) {
     if (vn < 0) {
       const j = -1.1 * vn / (1 / mr + 1 / mp);
       r.px -= nx * j / mr * DT; r.py -= ny * j / mr * DT;
-      impulse(rx, ry, -nx * j, -ny * j);
+      if (pick.tool !== 'pick') impulse(rx, ry, -nx * j, -ny * j); // loose rocks don't kick the heavy pickaxe around (that wound it up and flung it)
     }
   }
 }
@@ -1523,6 +1647,7 @@ function drawPick() {
     const pulse = 0.85 + 0.15 * Math.sin(performance.now() / 180);
     ctx.fillStyle = `rgba(255,${40 + heat * 60 | 0},10,${heat * 0.55 * pulse})`; ctx.fill(); ctx.restore();
   }
+  ctx.strokeStyle = '#1b1e21'; ctx.lineWidth = 1.4; ctx.stroke(); // outline the head now, while its outline is still the current path
   if (pick.locked) { // a band of light sweeping across the metal
     ctx.save(); ctx.clip();
     const sw = ((tNow * 1.4) % 1.6) - 0.3, a0 = P(Lg - thk * 3 + sw * thk * 6, -hf), a1 = P(Lg - thk * 3 + sw * thk * 6 + thk, hw);
@@ -1531,7 +1656,6 @@ function drawPick() {
     ctx.fillStyle = 'rgba(255,200,90,.25)'; ctx.fillRect(-1e4, -1e4, 2e4, 2e4);
     ctx.restore();
   }
-  ctx.strokeStyle = '#1b1e21'; ctx.lineWidth = 1.4; ctx.stroke();
   const s0 = P(Lg - thk - 1, 4), s1 = P(Lg + thk + 1, 4);
   ctx.strokeStyle = '#2c3135'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
@@ -1609,6 +1733,7 @@ function drawRock(r) {
   ctx.closePath();
   ctx.fillStyle = r.col; ctx.fill();
   ctx.strokeStyle = r.shade; ctx.lineWidth = 1; ctx.stroke();
+  if (r.gem && !r.inside) gemRays(r.x, r.y, 28, r.ph, 1);
   if (r.gem) { // emeralds catch the light: a bright facet and a soft glow
     ctx.fillStyle = 'rgba(210,255,230,.55)'; ctx.fillRect(r.x - r.r * 0.35, r.y - r.r * 0.4, r.r * 0.45, r.r * 0.3);
     const a = 0.25 + 0.25 * Math.sin(tNow * 3 + r.ph); ctx.beginPath(); ctx.arc(r.x, r.y, r.r * 1.6, 0, Math.PI * 2); ctx.fillStyle = `rgba(120,255,180,${a * 0.25})`; ctx.fill();
@@ -1622,7 +1747,29 @@ function drawRock(r) {
     }
   }
 }
+// emeralds throw slow-turning rays of green light, with glints, both in the wall and once they're loose
+function gemRays(x, y, len, seed, alpha) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const n = 6, rot = tNow * 0.35 + seed;
+  for (let k = 0; k < n; k++) {
+    const a = rot + k / n * Math.PI * 2, flick = 0.55 + 0.45 * Math.sin(tNow * 2.3 + k * 1.7 + seed * 3), L = len * (0.7 + 0.5 * flick), w = 0.16;
+    const g = ctx.createLinearGradient(x, y, x + Math.cos(a) * L, y + Math.sin(a) * L);
+    g.addColorStop(0, `rgba(150,255,190,${Math.min(0.75, 0.5 * alpha * flick)})`); g.addColorStop(1, 'rgba(60,255,140,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a - w) * L, y + Math.sin(a - w) * L); ctx.lineTo(x + Math.cos(a + w) * L, y + Math.sin(a + w) * L); ctx.closePath(); ctx.fill();
+  }
+  const hg = ctx.createRadialGradient(x, y, 0, x, y, len * 0.45); hg.addColorStop(0, `rgba(170,255,205,${0.5 * alpha})`); hg.addColorStop(1, 'rgba(60,255,140,0)');
+  ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x, y, len * 0.45, 0, Math.PI * 2); ctx.fill();
+  // a few glints drifting around it
+  for (let k = 0; k < 3; k++) {
+    const ph = (tNow * 0.6 + k / 3 + seed) % 1, gx = x + Math.cos(seed * 7 + k * 2.1) * len * 0.5 * ph, gy = y - len * 0.6 * ph + Math.sin(seed + k) * 4;
+    const ga = Math.sin(ph * Math.PI) * alpha, l = 1.5 + 2.5 * ga;
+    ctx.fillStyle = `rgba(220,255,235,${ga})`; ctx.fillRect(gx - l, gy - 0.5, l * 2, 1); ctx.fillRect(gx - 0.5, gy - l, 1, l * 2);
+  }
+  ctx.restore();
+}
 function drawGold() {
+  for (const g of gemSpots) { let n = 0; for (const i of g.cells) if (grid[i] === 6) n++; if (n) gemRays(g.x, g.y, 52 + n * 9, g.seed, 1.3); }
   for (const g of goldCells) {
     if (!grid[g.i]) continue;
     const s = Math.sin(tNow * g.sp + g.ph);
@@ -1821,6 +1968,7 @@ function render() {
   }
   ctx.globalAlpha = 1;
   if (camX < -0.5) drawShopFront();
+  drawFractures();
   drawFx();
   drawTool();
   if (!pick.held) {
@@ -1980,11 +2128,13 @@ function tick(now) {
   const bb = bag.bbox;
   if (bb) for (const p of pointers.values()) if (p.x > bb.x0 && p.x < bb.x1 && p.y > bb.y0 - 20 && p.y < bb.y1) over = true;
   bag.alpha += ((over ? 0.25 : 1) - bag.alpha) * Math.min(1, dt * 10);
-  updateDust(dt); updateFx(dt);
+  updateDust(dt); updateFx(dt); updateFractures(dt);
+  if ((settleT -= dt) <= 0 && broken !== settleBroken) { settleT = 0.12; settleBroken = broken; settleGrid(); }
   if (depthSlide) { depthSlide.t += dt / 0.9; if (depthSlide.t >= 1) depthSlide = null; }
   if (depthBanner > 0) depthBanner -= dt;
   // dug all the way through the boulder at the far right: on to the next depth
-  if (!depthSlide && camTarget === 0) { for (let y = 0; y < rows - 2; y++) if (!grid[y * cols + cols - 1]) { setDepth(depth + 1, true); break; } }
+  // (the pouch has to make it through: carry or throw it into the hole at the far right edge)
+  if (!depthSlide && camTarget === 0 && bag.bbox && bag.bbox.x1 >= W - 5 && bag.cen.x > W * 0.75) setDepth(depth + 1, true, true);
   // taking the pouch back to the shop resets the run: the mine starts again from depth 1
   if (camX <= -SW + 2 && bag.cen && bag.cen.x < 0 && (depth > 1 || broken > 0)) setDepth(1, false);
   pick.heat = Math.max(0, pick.heat - dt * 0.05);
@@ -2043,6 +2193,14 @@ window.__pit = {
   equip: (k) => { if (!save.owned.includes(k)) save.owned.push(k); save.tool = k; resetPick(); updateHud(); return pick.tool; },
   depth: () => ({ depth, slide: !!depthSlide, gems: goldCells.filter(g => g.gem && grid[g.i]).length, band: (() => { let x = cols; for (let y = 0; y < rows - 2; y++) for (let c = 0; c < cols; c++) if (grid[y * cols + c] === 5) { x = Math.min(x, c); break; } return x * CS; })(), oreCells: grid.reduce((n, m) => n + (m === 3), 0) }),
   setDepth: (d) => setDepth(d, true),
+  carve: (x0, y0, x1, y1) => { for (let y = Math.floor(y0 / CS); y <= Math.floor(y1 / CS); y++) for (let x = Math.floor(x0 / CS); x <= Math.floor(x1 / CS) && x < cols; x++) { if (grid[y * cols + x] !== 9) { grid[y * cols + x] = 0; markDirty(x, y); } } broken++; },
+  critAt: (x, y) => { impact(x, y, 600, 0, 900, 0); fractureCrit(x, y, matAt(x, y) || 1, false); },
+  fractures: () => fractures.map(f => `${f.stacks}/${f.need}`),
+  floatTest: () => { // carve a hollow square ring round a 3x3 block inside the wall, leaving it unattached
+    const fx = Math.floor(window.__pit.faceX(160) / CS) + 6, fy = 20, cells = [];
+    for (let y = fy - 2; y <= fy + 2; y++) for (let x = fx - 2; x <= fx + 2; x++) { const i = y * cols + x; if (Math.abs(x - fx) === 2 || Math.abs(y - fy) === 2) { grid[i] = 0; markDirty(x, y); } else { if (!grid[i]) grid[i] = 1; cells.push(i); } }
+    broken++; return cells; },
+  cellsLeft: (cells) => cells.filter(i => grid[i]).length,
   tool: () => ({ tool: pick.tool, th: +pick.th.toFixed(2), locked: !!pick.locked, charge: +pick.charge.toFixed(2), carried: rocks.filter(r => r.sh).length }),
   sell: () => sell(),
   keeperBox: () => { const k = shop.keeperBox; return { cx: (k.x0 + k.x1) / 2, cy: (k.y0 + k.y1) / 2 }; },
