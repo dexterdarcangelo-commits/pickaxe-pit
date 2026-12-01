@@ -46,7 +46,8 @@ body{position:relative}
 #treeCoins .gemi{margin-left:8px}
 #treeX{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));background:var(--panel);border:1px solid rgba(234,223,206,.2);color:var(--ink);font-size:16px;width:40px;height:40px;border-radius:8px}
 #treePanel{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(60px + env(safe-area-inset-top,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(230px,38vw);
-  background:rgba(22,16,12,.97);border:1px solid rgba(243,181,74,.28);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+  background:rgba(22,16,12,.97);border:1px solid rgba(243,181,74,.28);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+#treeScroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
 #treeInfo b{font-size:15px;display:block}
 #treeInfo .lvl{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--lamp);margin-top:2px}
 #treeInfo p{margin:6px 0 0;font-size:12px;line-height:1.4;color:var(--ink)}
@@ -63,13 +64,35 @@ body{position:relative}
 #treePath button.owned{color:#ffe2a0}#treePath button.owned i{background:#f3b54a;border-color:#ffe2a0}
 #treePath button.next{color:var(--ink)}#treePath button.next i{border-color:var(--lamp)}
 #treePath button.on{background:rgba(243,181,74,.12)}
-#treePanel .row{display:flex;flex-direction:column;gap:6px;margin-top:auto}
+#treePanel .row{display:flex;flex-direction:column;gap:6px;margin-top:auto;flex:none}
 #treeBuy,#treeEquip{font:700 14px var(--display);border-radius:8px;min-height:44px;padding:8px;color:var(--lamp);border:1px solid var(--lamp)}
 #treeBuy{--p:0;background:linear-gradient(90deg,rgba(243,181,74,.6) calc(var(--p)*100%),rgba(243,181,74,.12) calc(var(--p)*100%));touch-action:none;-webkit-user-select:none;user-select:none}
 #treeBuy:disabled,#treeEquip:disabled{opacity:.5;border-color:rgba(234,223,206,.25);color:var(--muted);background:none}
 #treeEquip{background:none}
 #treeBuy[hidden],#treeEquip[hidden]{display:none}
 #tree button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+#forge{position:absolute;inset:0;pointer-events:auto;background:#140d09;font-family:var(--display)}
+#forge[hidden]{display:none}
+#forgeCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#forgeTop{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:14px;pointer-events:none}
+#forgeTop b{font-size:15px;letter-spacing:.04em;color:var(--lamp)}
+#forgeStep{display:flex;gap:6px}
+#forgeStep span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;border:1px solid rgba(234,223,206,.2);color:var(--muted)}
+#forgeStep span.on{border-color:var(--lamp);color:var(--lamp)}
+#forgeStep span.ok{background:rgba(243,181,74,.2);color:#ffe2a0;border-color:transparent}
+#forgeHint{position:absolute;left:50%;transform:translateX(-50%);top:calc(48px + env(safe-area-inset-top,0px));max-width:min(560px,80vw);text-align:center;background:var(--panel);padding:7px 14px;border-radius:10px;font-size:13px;line-height:1.35;pointer-events:none}
+#forgeSkip{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));font:600 12px var(--display);color:var(--muted);background:var(--panel);border:1px solid rgba(234,223,206,.18);border-radius:8px;padding:8px 10px;min-height:36px}
+#forgeSkip[hidden]{display:none}
+#forgeDone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,6,4,.55)}
+#forgeDone[hidden]{display:none}
+#forgeDone .card{background:#1d1510;border:2px solid #5a3d22;border-radius:12px;padding:18px 22px;text-align:center;min-width:260px;max-width:80vw}
+#forgeDone .stars{display:flex;justify-content:center;gap:10px;margin-bottom:10px}
+#forgeDone .stars i{width:26px;height:26px;background:#3a2c20;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+#forgeDone .stars i.on{background:linear-gradient(#ffe8a0,#f3b54a);animation:starpop .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes starpop{from{transform:scale(0) rotate(-40deg)}to{transform:scale(1) rotate(0)}}
+#forgeDone .name{font-size:18px;font-weight:700;color:#ffe2a0}
+#forgeDone .bonus{font-size:13px;color:var(--ink);margin:6px 0 14px}
+#forgeOk{font:700 14px var(--display);border-radius:8px;min-height:44px;padding:8px 28px;color:var(--lamp);border:1px solid var(--lamp);background:rgba(243,181,74,.14)}
 #fs{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));font:600 16px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(234,223,206,.18);border-radius:8px;min-width:40px;min-height:36px}
 #nav{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));
   font:500 13px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.35);
@@ -91,7 +114,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v34</div>
+  <div id="ver">v35</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
@@ -100,7 +123,14 @@ body{position:relative}
     <canvas id="treeCv" aria-label="Upgrade tree: drag to look around, tap a node to see it"></canvas>
     <div id="treeTop"><b>Upgrades</b><div id="treeCoins"></div></div>
     <button id="treeX" type="button" aria-label="Close">&#10005;</button>
-    <div id="treePanel"><div id="treeInfo"></div><div id="treeCost"></div><div id="treePath"></div><div class="row"><button id="treeBuy" type="button">Hold to unlock</button><button id="treeEquip" type="button">Equip</button></div></div>
+    <div id="treePanel"><div id="treeScroll"><div id="treeInfo"></div><div id="treeCost"></div><div id="treePath"></div></div><div class="row"><button id="treeBuy" type="button">Hold to unlock</button><button id="treeEquip" type="button">Equip</button></div></div>
+  </div>
+  <div id="forge" role="dialog" aria-modal="true" aria-label="Forge" hidden>
+    <canvas id="forgeCv" aria-label="The forge"></canvas>
+    <div id="forgeTop"><b id="forgeT"></b><div id="forgeStep"></div></div>
+    <div id="forgeHint"></div>
+    <button id="forgeSkip" type="button">Skip (plain quality)</button>
+    <div id="forgeDone" hidden><div class="card"><div class="stars"></div><div class="name"></div><div class="bonus"></div><button id="forgeOk" type="button">Done</button></div></div>
   </div>
   <div id="rotate"><div class="big">Turn your phone sideways</div><div class="small">The mine is built for landscape.</div></div>
 </div>
@@ -721,6 +751,10 @@ const SFX = {
   },
   buy() { [0, 2, 4, 5].forEach((n, i) => voice({ w: 'triangle', f: NOTES[n] * 2, d: 0.4, v: 0.08, dl: i * 0.07 })); },
   click() { voice({ w: 'sine', f: 900, d: 0.035, v: 0.06 }); },
+  bellows() { voice({ w: 'noise', fl: 'lowpass', ff: 1100, ff2: 250, d: 0.28, v: 0.22, a: 0.04 }); voice({ w: 'sine', f: 70, f2: 50, d: 0.25, v: 0.12, a: 0.05 }); for (let i = 0; i < 3; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(1500, 4000), q: 4, d: 0.02, v: 0.05, dl: 0.08 + i * 0.05 }); },
+  fizz() { voice({ w: 'noise', fl: 'highpass', ff: 5000, d: 0.15, v: 0.06 }); },
+  pour(k) { voice({ w: 'noise', fl: 'bandpass', ff: rnd(700, 1100), q: 1.2, d: 0.14, v: 0.05 + 0.08 * k }); if (Math.random() < 0.5) voice({ w: 'noise', fl: 'bandpass', ff: rnd(2500, 5000), q: 6, d: 0.015, v: 0.05 }); },
+  quench() { voice({ w: 'noise', fl: 'highpass', ff: 2500, ff2: 6500, d: 1.3, v: 0.3, a: 0.01 }); voice({ w: 'noise', fl: 'bandpass', ff: 700, q: 1, d: 0.6, v: 0.15 }); for (let i = 0; i < 10; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(2000, 6000), q: 6, d: 0.015, v: rnd(0.04, 0.09), dl: rnd(0, 0.8) }); },
   fossilFind() { // a hollow knock and a soft three-note chime: something's in here
     voice({ w: 'sine', f: 180, f2: 120, d: 0.18, v: 0.25 }); voice({ w: 'noise', fl: 'bandpass', ff: 900, q: 3, d: 0.06, v: 0.12 });
     [4, 6, 9].forEach((n, i) => ping(NOTES[n], 0.07, 0.6, 0.12 + i * 0.11));
@@ -793,7 +827,7 @@ function damageCell(gx, gy, dmg, vx, vy) {
   return false;
 }
 function impact(x, y, vx, vy, s, charge) {
-  const power = ((s - IMPACT) / 700 + 0.25) * (1 + charge * 3.2) * (pick.tool === 'pick' ? lvOf('pick').mul : 1);
+  const power = ((s - IMPACT) / 700 + 0.25) * (1 + charge * 3.2) * (pick.tool === 'pick' ? lvOf('pick').mul * (1 + qualOf('pick')) : 1);
   pick.heat = Math.min(1.4, pick.heat + 0.11 + Math.min(0.12, power * 0.04));
   const rad = CS * (0.9 + Math.min(4.2, power * 0.55));
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
@@ -1825,6 +1859,8 @@ function treeInfo() {
     h = `<b>${d.name}</b>${lad && lad.length > 1 ? `<span class="lvl">Level ${n.lv} of ${lad.length}</span>` : ''}<p>${d.info}</p>`;
     if (n.k === 'stick') h += `<p class="dim">Carrying ${save.dynamite || 0} of ${dynMax()}.</p>`;
     if (st === 'locked') h += `<p class="dim">Unlock ${nodeDef(treeNode(n.parent)).name} first.</p>`;
+    if (forgeKind(n) && st !== 'owned') h += `<p class="dim">${forgeKind(n) === 'smelt' ? 'Smelted and poured at the forge' : 'Forged on the anvil'}: do it well for a better piece.</p>`;
+    if (forgeKind(n) && st === 'owned' && (n.k === 'pick' ? save.lv.pick === n.lv : true)) { const qb = qualOf(n.k), Q = QUALITY.find(x => x.bonus === qb) || QUALITY[0]; h += `<p class="dim">Your ${n.k === 'pick' ? 'pick head' : 'chisel'}: ${'\u2605'.repeat(Q.stars)}${'\u2606'.repeat(3 - Q.stars)} ${Q.name}${qb ? ` (+${Math.round(qb * 100)}%)` : ''}</p>`; }
   }
   el.innerHTML = h;
   // the whole branch as a list: tap a row to fly to that node
@@ -1844,7 +1880,7 @@ function treeInfo() {
     cost.innerHTML = c;
   }
   const buyable = st === 'next' && d && canAfford(d);
-  hb.hidden = !(st === 'next' && d); hb.disabled = !buyable; hb.textContent = !buyable ? 'Not enough yet' : n.k === 'stick' ? 'Hold to buy' : 'Hold to unlock';
+  hb.hidden = !(st === 'next' && d); hb.disabled = !buyable; hb.textContent = !buyable ? 'Not enough yet' : n.k === 'stick' ? 'Hold to buy' : forgeKind(n) === 'smelt' ? 'Hold to smelt it' : forgeKind(n) ? 'Hold to forge it' : 'Hold to unlock';
   hb.style.setProperty('--p', '0');
   eq.hidden = !(TOOLS[n.k] && st === 'owned'); eq.disabled = save.tool === n.k; if (TOOLS[n.k]) eq.textContent = save.tool === n.k ? `${toolName(n.k)} in hand` : `Equip ${toolName(n.k)}`;
 }
@@ -1858,10 +1894,10 @@ function treeBuy(n) {
   }
   persist(); updateHud(); buzz(40);
   // the light runs down the branch into the node, then it bursts open
-  const p = treeNode(n.parent);
-  tree.fx.push({ from: p, to: n, t: 0, em: !!d.em, ru: !!d.ru });
-  sfx('unlockRun', 1, 0.1);
-  treeInfo();
+  const reveal = () => { tree.fx.push({ from: treeNode(n.parent), to: n, t: 0, em: !!d.em, ru: !!d.ru }); sfx('unlockRun', 1, 0.1); treeInfo(); };
+  const fk = forgeKind(n);
+  if (fk) { save.q = save.q || {}; save.q[n.k === 'pick' ? 'pick' : 'chisel'] = 0; persist(); treeInfo(); setTimeout(() => forgeOpen(fk, n, reveal), 250); }
+  else reveal();
 }
 function treeStep(dt) {
   // gliding to a node, or coasting after a drag
@@ -1992,10 +2028,257 @@ function treeDraw() {
   const top = c.createLinearGradient(0, 0, 0, 70); top.addColorStop(0, 'rgba(12,8,6,.95)'); top.addColorStop(1, 'rgba(12,8,6,0)'); c.fillStyle = top; c.fillRect(0, 0, w, 70);
 }
 
+// ---------- the forge: new pick heads are smelted and poured, new chisels are forged on the anvil ----------
+// Unlocking a pick level or a chisel opens a short hands-on job instead of just paying. You've already paid, so it
+// always works out; how well you do sets the piece's quality (plain, fine or masterwork), a small lasting bonus.
+//   smelt (picks):   heat  -> pour   -> quench
+//   forge (chisels): heat  -> hammer -> quench
+const forgeKind = n => n.k === 'pick' ? 'smelt' : (n.k === 'chisel' || n.k === 'gold' || (n.k === 'fossil' && n.lv === 1)) ? 'forge' : null;
+const QUALITY = [{ stars: 1, name: 'Plain', bonus: 0 }, { stars: 2, name: 'Fine', bonus: 0.05 }, { stars: 3, name: 'Masterwork', bonus: 0.1 }];
+const qualOf = k => ((save.q || {})[k === 'pick' ? 'pick' : 'chisel'] || 0);
+const fg = { open: false, cv: null, ctx: null, raf: 0, kind: null, node: null, done: null, stage: 0, t: 0, heat: 0.15, prog: 0, hot: 0, scores: [], fx: [], pump: 0, tilt: 0, holding: false, fill: 0, flow: 0, dry: 0, marks: [], mi: 0, strike: 0, temp: 1, drag: null, piece: null, quenched: 0, result: null, msg: '' };
+const HEAT_BAND = [0.6, 0.82];
+function forgeOpen(kind, node, done) {
+  if (!fg.cv) {
+    fg.cv = document.getElementById('forgeCv'); fg.ctx = fg.cv.getContext('2d');
+    fg.cv.addEventListener('pointerdown', forgeDown); fg.cv.addEventListener('pointermove', forgeMove);
+    fg.cv.addEventListener('pointerup', forgeUp); fg.cv.addEventListener('pointercancel', forgeUp);
+    document.getElementById('forgeSkip').addEventListener('click', () => forgeFinish(true));
+    document.getElementById('forgeOk').addEventListener('click', forgeClose);
+  }
+  Object.assign(fg, { open: true, kind, node, done, stage: 0, t: 0, heat: 0.15, prog: 0, hot: 0, scores: [], fx: [], pump: 0, tilt: 0, holding: false, fill: 0, flow: 0, dry: 0, marks: [], mi: 0, strike: 0, temp: 1, drag: null, piece: null, quenched: 0, result: null });
+  const d = nodeDef(node);
+  document.getElementById('forgeT').textContent = `${kind === 'smelt' ? 'Smelting' : 'Forging'}: ${d.name}`;
+  document.getElementById('forge').hidden = false; document.getElementById('forgeDone').hidden = true; document.getElementById('forgeSkip').hidden = false;
+  forgeResize(); forgeStage(0);
+  cancelAnimationFrame(fg.raf); let last = performance.now();
+  const loop = now => { if (!fg.open) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; forgeStep(dt); forgeDraw(); fg.raf = requestAnimationFrame(loop); };
+  fg.raf = requestAnimationFrame(loop);
+}
+function forgeResize() { const r = fg.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); fg.cv.width = Math.max(1, r.width * dpr | 0); fg.cv.height = Math.max(1, r.height * dpr | 0); fg.dpr = dpr; fg.w = r.width; fg.h = r.height; }
+const FORGE_HINTS = {
+  smelt: ['Tap the bellows to keep the heat in the green band until the ore melts. Too hot spoils it.', 'Hold anywhere to tip the crucible. Let go just before the mould is full: it keeps dripping for a moment.', 'Drag the glowing head into the water barrel while it is cherry red.'],
+  forge: ['Tap the bellows to bring the bar into the green band and hold it there. Too hot spoils it.', 'Tap each glowing mark as the ring closes on it to draw out the point.', 'Drag the glowing chisel into the water barrel while it is cherry red.']
+};
+function forgeStage(s) {
+  fg.stage = s; fg.t = 0;
+  const steps = fg.kind === 'smelt' ? ['Heat', 'Pour', 'Quench'] : ['Heat', 'Hammer', 'Quench'];
+  document.getElementById('forgeStep').innerHTML = steps.map((n, i) => `<span class="${i < s ? 'ok' : i === s ? 'on' : ''}">${n}</span>`).join('');
+  document.getElementById('forgeHint').textContent = FORGE_HINTS[fg.kind][s];
+  if (s === 1 && fg.kind === 'forge') { // marks along the bar, each with its own timing ring
+    fg.marks = []; for (let i = 0; i < 6; i++) fg.marks.push({ u: 0.18 + i * 0.13, t: -0.35 - i * 0.9, hit: null });
+    fg.mi = 0;
+  }
+  if (s === 2) { fg.temp = 1; fg.piece = forgeAnvilPos(); }
+}
+// where things stand, in screen units
+function forgeLayout() {
+  const w = fg.w, h = fg.h, floor = h * 0.84, u = clamp(h / 390, 0.75, 1.4);
+  return { w, h, floor, u, bel: { x: w * 0.04, y: floor - 70 * u, w: 70 * u, h: 52 * u }, fur: { x: w * 0.14, y: floor - 128 * u, w: 128 * u, h: 128 * u },
+    mould: { x: w * 0.14 + 150 * u, y: floor - 26 * u, w: 86 * u, h: 26 * u }, anvil: { x: w * 0.5, y: floor - 58 * u, w: 120 * u, h: 58 * u }, barrel: { x: w * 0.74, y: floor - 92 * u, w: 74 * u, h: 92 * u },
+    gauge: { x: w * 0.92, y: h * 0.2, w: 16 * u, h: h * 0.5 } };
+}
+function forgeAnvilPos() { const L = forgeLayout(); return { x: L.anvil.x + L.anvil.w * 0.5, y: L.anvil.y - 6 * L.u }; }
+function forgePt(e) { const r = fg.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function forgeDown(e) {
+  if (fg.result) return;
+  fg.cv.setPointerCapture(e.pointerId);
+  const p = forgePt(e), L = forgeLayout();
+  if (fg.stage === 0) { // a pump of the bellows (anywhere left of the anvil counts, so a thumb can't miss)
+    if (p.x < L.anvil.x) { fg.heat = Math.min(1.08, fg.heat + 0.085); fg.pump = 1; sfx('bellows', 1, 0.04); for (let i = 0; i < 6; i++) fg.fx.push({ x: L.fur.x + L.fur.w * (0.3 + Math.random() * 0.4), y: L.fur.y + L.fur.h * 0.55, vx: (Math.random() - 0.5) * 60, vy: -120 - Math.random() * 160, t: 0, life: 0.6, c: '255,170,60', s: 2 }); }
+  } else if (fg.stage === 1 && fg.kind === 'smelt') { fg.holding = true; }
+  else if (fg.stage === 1 && fg.kind === 'forge') { forgeStrike(); }
+  else if (fg.stage === 2 && fg.piece && Math.hypot(p.x - fg.piece.x, p.y - fg.piece.y) < 50 * L.u) { fg.drag = { dx: fg.piece.x - p.x, dy: fg.piece.y - p.y }; sfx('grab', 1, 0.05); }
+}
+function forgeMove(e) { if (fg.drag && fg.piece) { const p = forgePt(e); fg.piece.x = p.x + fg.drag.dx; fg.piece.y = p.y + fg.drag.dy; } }
+function forgeUp() {
+  fg.holding = false;
+  if (fg.drag && fg.piece) {
+    fg.drag = null; const L = forgeLayout(), b = L.barrel;
+    if (fg.piece.x > b.x - 10 && fg.piece.x < b.x + b.w + 10 && fg.piece.y > b.y - 30) forgeQuench();
+    else { const a = forgeAnvilPos(); fg.piece.back = { x: a.x, y: a.y }; }
+  }
+}
+// hammer: the ring for the current mark closes in; a strike when it meets the mark is perfect
+function forgeStrike() {
+  const m = fg.marks[fg.mi]; if (!m) return;
+  const off = Math.abs(m.t); // 0 = the ring is right on the mark
+  const sc = off < 0.09 ? 1 : off < 0.2 ? 0.75 : off < 0.35 ? 0.45 : 0.2;
+  m.hit = sc; fg.mi++; fg.strike = 1;
+  const L = forgeLayout(), a = forgeAnvilPos(), x = a.x - 44 * L.u + m.u * 88 * L.u;
+  for (let i = 0; i < 18 + sc * 20; i++) { const an = -Math.PI * Math.random(); const s = 120 + Math.random() * 380; fg.fx.push({ x, y: a.y, vx: Math.cos(an) * s, vy: Math.sin(an) * s, t: 0, life: 0.4 + Math.random() * 0.4, c: sc >= 1 ? '255,235,160' : '255,170,70', s: 2, g: 1 }); }
+  sfx('clang', 0.3 + sc * 0.6, 0.02); buzz(10 + sc * 25);
+  fg.msg = sc >= 1 ? 'Perfect!' : sc >= 0.75 ? 'Good' : sc >= 0.45 ? 'Off' : 'Miss'; fg.msgT = 0.7;
+  if (fg.mi >= fg.marks.length) { fg.scores.push(fg.marks.reduce((a, m) => a + m.hit, 0) / fg.marks.length); setTimeout(() => { if (fg.open && fg.stage === 1) forgeStage(2); }, 500); }
+}
+function forgeQuench() {
+  const T = fg.temp, sc = clamp(1 - Math.max(0, Math.abs(T - 0.55) - 0.08) / 0.3, 0.15, 1); // cherry red is about halfway down the glow
+  fg.scores.push(sc); fg.quenched = 1; fg.piece = null;
+  const b = forgeLayout().barrel;
+  for (let i = 0; i < 40; i++) fg.fx.push({ x: b.x + b.w * (0.2 + Math.random() * 0.6), y: b.y + 6, vx: (Math.random() - 0.5) * 80, vy: -60 - Math.random() * 140, t: 0, life: 1 + Math.random(), c: '230,230,225', s: 6 + Math.random() * 8, steam: 1 });
+  sfx('quench', 1, 0.1); buzz(30);
+  fg.msg = sc > 0.85 ? 'Perfect temper' : sc > 0.55 ? 'Good temper' : 'A bit off'; fg.msgT = 1;
+  setTimeout(() => forgeFinish(false), 900);
+}
+function forgeStep(dt) {
+  if (!fg.open) return;
+  fg.t += dt; fg.pump = Math.max(0, fg.pump - dt * 4); fg.strike = Math.max(0, fg.strike - dt * 6); if (fg.msgT > 0) fg.msgT -= dt;
+  const L = forgeLayout();
+  if (fg.stage === 0 && !fg.result) {
+    fg.heat = Math.max(0, fg.heat - dt * (0.1 + fg.heat * 0.08)); // the fire dies back without air
+    const inBand = fg.heat >= HEAT_BAND[0] && fg.heat <= HEAT_BAND[1], over = fg.heat > HEAT_BAND[1];
+    if (inBand) fg.prog += dt / (fg.kind === 'smelt' ? 3.2 : 2.4);
+    if (over) { fg.hot += dt; if (Math.random() < 0.3) fg.fx.push({ x: L.fur.x + L.fur.w * 0.5, y: L.fur.y + 10, vx: (Math.random() - 0.5) * 200, vy: -200 - Math.random() * 200, t: 0, life: 0.5, c: '255,255,220', s: 2, g: 1 }); if (Math.random() < 0.1) sfx('fizz', 1, 0.15); }
+    if (fg.prog >= 1) { fg.scores.push(clamp(1 - fg.hot / 2.5, 0.2, 1)); sfx('buy', 1, 0.2); forgeStage(1); }
+  } else if (fg.stage === 1 && fg.kind === 'smelt' && !fg.result) {
+    fg.tilt += ((fg.holding ? 1 : 0) - fg.tilt) * Math.min(1, dt * (fg.holding ? 2.2 : 4));
+    const target = Math.max(0, (fg.tilt - 0.25) / 0.75); fg.flow += (target - fg.flow) * Math.min(1, dt * 3); // the stream lags behind the tip
+    fg.fill += fg.flow * dt * 0.42;
+    if (fg.flow > 0.05) sfx('pour', fg.flow, 0.09);
+    if (fg.fill > 1.02 && fg.flow > 0.05 && Math.random() < 0.4) { const m = L.mould; fg.fx.push({ x: m.x + (Math.random() < 0.5 ? 0 : m.w), y: m.y, vx: (Math.random() - 0.5) * 80, vy: -40, t: 0, life: 0.6, c: '255,140,40', s: 3, g: 1 }); }
+    if (fg.fill > 0.5 && fg.flow < 0.03 && !fg.holding) fg.dry += dt; else fg.dry = 0;
+    if (fg.fill >= 1.25 || (fg.dry > 0.5 && fg.fill >= 0.88)) { fg.scores.push(clamp(1 - Math.abs(fg.fill - 1) * 4, 0.15, 1)); fg.msg = Math.abs(fg.fill - 1) < 0.05 ? 'Right to the line!' : fg.fill > 1 ? 'Spilled a little' : 'A touch short'; fg.msgT = 1; sfx('stick', 1, 0.1); forgeStage(2); }
+  } else if (fg.stage === 1 && fg.kind === 'forge' && !fg.result) {
+    for (let i = fg.mi; i < fg.marks.length; i++) fg.marks[i].t += dt;
+    const m = fg.marks[fg.mi]; if (m && m.t > 0.4) { m.hit = 0.2; fg.mi++; fg.msg = 'Miss'; fg.msgT = 0.6; sfx('click', 1, 0.05); if (fg.mi >= fg.marks.length) { fg.scores.push(fg.marks.reduce((a, m) => a + m.hit, 0) / fg.marks.length); setTimeout(() => { if (fg.open && fg.stage === 1) forgeStage(2); }, 500); } }
+  } else if (fg.stage === 2 && fg.piece) {
+    fg.temp = Math.max(0, fg.temp - dt / 5.5); // it cools from white-hot to dark over a few seconds
+    if (fg.piece.back && !fg.drag) { fg.piece.x += (fg.piece.back.x - fg.piece.x) * Math.min(1, dt * 10); fg.piece.y += (fg.piece.back.y - fg.piece.y) * Math.min(1, dt * 10); }
+  }
+  for (let i = fg.fx.length - 1; i >= 0; i--) { const p = fg.fx[i]; p.t += dt; if (p.t > p.life) { fg.fx.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy += 900 * dt; if (p.steam) { p.vx *= 0.98; p.s += dt * 10; } }
+}
+function forgeFinish(skipped) {
+  if (fg.result) return;
+  const avg = skipped ? 0 : fg.scores.reduce((a, b) => a + b, 0) / Math.max(1, fg.scores.length);
+  const Q = skipped ? QUALITY[0] : avg >= 0.82 ? QUALITY[2] : avg >= 0.55 ? QUALITY[1] : QUALITY[0];
+  fg.result = { Q, avg };
+  save.q = save.q || {}; save.q[fg.node.k === 'pick' ? 'pick' : 'chisel'] = Q.bonus; persist();
+  if (skipped) { forgeClose(); return; }
+  document.getElementById('forgeSkip').hidden = true;
+  const d = nodeDef(fg.node), el = document.getElementById('forgeDone');
+  el.querySelector('.stars').innerHTML = [0, 1, 2].map(i => `<i class="${i < Q.stars ? 'on' : ''}" style="animation-delay:${0.15 + i * 0.25}s"></i>`).join('');
+  el.querySelector('.name').textContent = `${Q.name} ${d.name}`;
+  el.querySelector('.bonus').textContent = Q.bonus ? `+${Math.round(Q.bonus * 100)}% ${fg.node.k === 'pick' ? 'striking power' : 'chisel bite'} for as long as you use it.` : 'No bonus this time. The next one can be better.';
+  el.hidden = false;
+  for (let i = 0; i < Q.stars; i++) setTimeout(() => ping(NOTES[4 + i * 2], 0.08, 0.6, 0), 150 + i * 250);
+}
+function forgeClose() {
+  fg.open = false; cancelAnimationFrame(fg.raf); document.getElementById('forge').hidden = true;
+  const cb = fg.done; fg.done = null; if (cb) cb(fg.result ? fg.result.Q : QUALITY[0]);
+}
+// ---- drawing ----
+function fBlocks(c, x, y, w, h, base, seedN, bs) { // a slab of chunky blocks, like the rock
+  for (let by = 0; by < h; by += bs) for (let bx = 0; bx < w; bx += bs) { const v = (hash(bx + seedN, by + seedN * 3) - 0.5) * 18; c.fillStyle = `rgb(${base[0] + v | 0},${base[1] + v | 0},${base[2] + v | 0})`; c.fillRect(x + bx, y + by, Math.min(bs, w - bx), Math.min(bs, h - by)); }
+}
+function glowCol(T) { // the colour of hot metal: dark, cherry, orange, yellow, white
+  const stops = [[0, [70, 60, 58]], [0.35, [150, 30, 20]], [0.55, [220, 60, 30]], [0.75, [255, 150, 50]], [0.9, [255, 230, 140]], [1, [255, 255, 235]]];
+  for (let i = 1; i < stops.length; i++) if (T <= stops[i][0]) { const [t0, a] = stops[i - 1], [t1, b] = stops[i], k = (T - t0) / (t1 - t0); return a.map((v, j) => v + (b[j] - v) * k | 0); }
+  return [255, 255, 235];
+}
+function forgeDraw() {
+  const c = fg.ctx, dpr = fg.dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const L = forgeLayout(), { w, h, floor, u } = L, t = performance.now() / 1000;
+  // the smithy: warm dark stone, lit by the furnace
+  c.fillStyle = '#140d09'; c.fillRect(0, 0, w, h);
+  for (let y = 0; y < floor; y += 16) for (let x = 0; x < w; x += 16) { const n = vnoise(x * 0.02 + 900, y * 0.02 + 900); c.fillStyle = `rgba(${80 + n * 30 | 0},${54 + n * 20 | 0},${34 + n * 14 | 0},${0.12 + n * 0.18})`; c.fillRect(x, y, 16, 16); }
+  const fire = fg.stage === 0 ? fg.heat : 0.45, fx0 = L.fur.x + L.fur.w / 2, fy0 = L.fur.y + L.fur.h * 0.62;
+  const lg = c.createRadialGradient(fx0, fy0, 10, fx0, fy0, w * 0.6); lg.addColorStop(0, `rgba(255,140,50,${0.12 + fire * 0.3})`); lg.addColorStop(1, 'rgba(255,140,50,0)'); c.fillStyle = lg; c.fillRect(0, 0, w, h);
+  fBlocks(c, 0, floor, w, h - floor, [70, 60, 52], 7, 12 * u); c.fillStyle = 'rgba(255,220,160,.12)'; c.fillRect(0, floor, w, 2);
+  // bellows: two boards and leather, squeezed on each pump
+  const B = L.bel, sq = fg.pump * 0.5;
+  c.fillStyle = '#5a3a1e'; c.beginPath(); c.moveTo(B.x, B.y + B.h * (0.1 + sq * 0.3)); c.lineTo(B.x + B.w, B.y + B.h * 0.45); c.lineTo(B.x + B.w, B.y + B.h * 0.55); c.lineTo(B.x, B.y + B.h * (0.9 - sq * 0.3)); c.closePath(); c.fill();
+  c.fillStyle = '#8a5c30'; c.fillRect(B.x - 4, B.y + B.h * (0.06 + sq * 0.3), B.w * 0.75, 6 * u); c.fillRect(B.x - 4, B.y + B.h * (0.9 - sq * 0.3) - 6 * u, B.w * 0.75, 6 * u);
+  c.fillStyle = '#3a2615'; c.fillRect(B.x + B.w, B.y + B.h * 0.45, L.fur.x - B.x - B.w + 4, B.h * 0.1);
+  if (fg.stage === 0) { c.fillStyle = `rgba(243,181,74,${0.5 + 0.3 * Math.sin(t * 6)})`; c.font = `700 ${12 * u}px "Space Grotesk", system-ui, sans-serif`; c.textAlign = 'center'; c.fillText('TAP', B.x + B.w * 0.4, B.y - 8); }
+  // furnace: a stone box with a fire mouth
+  const F = L.fur; fBlocks(c, F.x, F.y, F.w, F.h, [96, 86, 78], 3, 12 * u);
+  const mx = F.x + F.w * 0.2, my = F.y + F.h * 0.45, mw = F.w * 0.6, mh = F.h * 0.4;
+  c.fillStyle = '#1a0c06'; c.fillRect(mx, my, mw, mh);
+  for (let i = 0; i < 9; i++) { const fx = mx + (i + 0.5) * mw / 9, fl = (0.35 + fire * 0.65) * (0.6 + 0.4 * Math.sin(t * 9 + i * 2.3)); const col = glowCol(0.55 + fire * 0.4); c.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},.9)`; c.fillRect(fx - mw / 22, my + mh * (1 - fl), mw / 11, mh * fl); }
+  c.fillStyle = 'rgba(255,200,120,.15)'; c.fillRect(mx, my + mh - 6 * u, mw, 6 * u);
+  // what's in the fire: a crucible on top (smelting) or a bar in the coals (forging)
+  if (fg.kind === 'smelt' && fg.stage <= 1) {
+    const cx = F.x + F.w * 0.5, cy = F.y - 2, ang = fg.tilt * 1.15;
+    c.save(); c.translate(cx + 18 * u * fg.tilt, cy); c.rotate(ang);
+    c.fillStyle = '#4a3a30'; c.beginPath(); c.moveTo(-26 * u, -44 * u); c.lineTo(26 * u, -44 * u); c.lineTo(18 * u, 0); c.lineTo(-18 * u, 0); c.closePath(); c.fill();
+    const melt = fg.stage === 0 ? fg.prog : 1 - Math.min(1, fg.fill * 0.85), mc = glowCol(fg.stage === 0 ? 0.4 + fg.heat * 0.6 : 0.85);
+    if (fg.stage === 0) { for (let i = 0; i < 5; i++) { c.fillStyle = `rgb(${120 + melt * 100 | 0},${100 + melt * 40 | 0},${70})`; c.fillRect((-18 + i * 8) * u, (-46 - (i % 2) * 5) * u * (1 - melt * 0.6), 7 * u, 7 * u); } }
+    if (melt > 0.05) { c.fillStyle = `rgb(${mc[0]},${mc[1]},${mc[2]})`; c.fillRect(-22 * u, -40 * u, 44 * u, 10 * u * Math.min(1, melt + 0.2)); }
+    c.restore();
+    if (fg.stage === 1 && fg.flow > 0.02) { // the stream into the mould
+      const lipX = cx + 18 * u * fg.tilt + Math.cos(ang) * 26 * u + Math.sin(ang) * 44 * u, lipY = cy + Math.sin(ang) * 26 * u - Math.cos(ang) * 44 * u, M = L.mould;
+      const tx = M.x + M.w * 0.5, ty = M.y + M.h * (0.5 - Math.min(1, fg.fill) * 0.4);
+      c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = 'rgba(255,190,80,.95)'; c.lineCap = 'round'; c.lineWidth = 2 + fg.flow * 7 * u;
+      c.beginPath(); c.moveTo(lipX, lipY); c.quadraticCurveTo(tx + 6, lipY + 10, tx, ty); c.stroke(); c.restore();
+    }
+  } else if (fg.kind === 'forge' && fg.stage === 0) {
+    const col = glowCol(Math.min(1, 0.2 + fg.prog * 0.5 + fg.heat * 0.4));
+    c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; c.fillRect(mx + mw * 0.15, my + mh * 0.55, mw * 0.95, 7 * u);
+    c.fillStyle = '#3a2615'; c.fillRect(mx + mw * 1.1, my + mh * 0.55 - 1, 40 * u, 9 * u);
+  }
+  // the mould for a pick head
+  if (fg.kind === 'smelt') {
+    const M = L.mould; fBlocks(c, M.x - 6, M.y - 4, M.w + 12, M.h + 8, [60, 52, 46], 11, 8 * u);
+    // the cavity is the shape of a pick head; the metal fills it from the bottom
+    const cav = () => { c.beginPath(); c.moveTo(M.x + 2, M.y + M.h * 0.95); c.quadraticCurveTo(M.x + M.w / 2, M.y - M.h * 0.6, M.x + M.w - 2, M.y + M.h * 0.95); c.lineTo(M.x + M.w * 0.86, M.y + M.h); c.quadraticCurveTo(M.x + M.w / 2, M.y + M.h * 0.15, M.x + M.w * 0.14, M.y + M.h); c.closePath(); c.rect(M.x + M.w * 0.44, M.y + M.h * 0.1, M.w * 0.12, M.h * 0.9); };
+    c.fillStyle = '#120a06'; cav(); c.fill();
+    if (fg.fill > 0 && fg.stage <= 1) { const lv = Math.min(1, fg.fill), col = glowCol(0.88); c.save(); cav(); c.clip(); c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; c.fillRect(M.x, M.y + M.h * (1 - lv * 1.05), M.w, M.h * lv * 1.05 + 1); c.restore(); }
+    if (fg.stage === 1) { c.fillStyle = 'rgba(160,255,140,.9)'; c.fillRect(M.x - 8, M.y, M.w + 16, 2); c.font = `600 ${10 * u}px "Space Grotesk", system-ui, sans-serif`; c.textAlign = 'left'; c.fillText('FULL', M.x + M.w + 10, M.y + 4); }
+  }
+  // the anvil
+  const A = L.anvil; c.fillStyle = '#3c3a40';
+  c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(A.x + A.w, A.y); c.lineTo(A.x + A.w * 0.86, A.y + A.h * 0.3); c.lineTo(A.x + A.w * 0.66, A.y + A.h * 0.36); c.lineTo(A.x + A.w * 0.72, A.y + A.h); c.lineTo(A.x + A.w * 0.28, A.y + A.h); c.lineTo(A.x + A.w * 0.34, A.y + A.h * 0.36); c.lineTo(A.x - A.w * 0.12, A.y + A.h * 0.12); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(A.x, A.y, A.w, 3);
+  // the hot piece: a bar being drawn to a point, or the cast pick head
+  const drawPiece = (x, y, T, kind) => {
+    const col = glowCol(T); c.save(); c.translate(x, y);
+    if (T > 0.5) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(0, 0, 4, 0, 0, 60 * u); g.addColorStop(0, `rgba(255,120,40,${(T - 0.5) * 0.6})`); g.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g; c.fillRect(-60 * u, -60 * u, 120 * u, 120 * u); c.restore(); }
+    c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+    if (kind === 'smelt') { c.beginPath(); c.moveTo(-46 * u, 4 * u); c.quadraticCurveTo(0, -22 * u, 46 * u, 4 * u); c.lineTo(40 * u, 8 * u); c.quadraticCurveTo(0, -10 * u, -40 * u, 8 * u); c.closePath(); c.fill(); c.fillRect(-6 * u, -10 * u, 12 * u, 12 * u); }
+    else { const pt = fg.stage >= 2 ? 1 : fg.mi / 6; c.beginPath(); c.moveTo(-46 * u, -4 * u); c.lineTo(30 * u - pt * 4 * u, -4 * u); c.lineTo(46 * u, -1 * u + pt * 1 * u); c.lineTo(46 * u, 1 * u); c.lineTo(30 * u - pt * 4 * u, 4 * u); c.lineTo(-46 * u, 4 * u); c.closePath(); c.fill(); }
+    c.restore();
+  };
+  if (fg.kind === 'forge' && fg.stage === 1) {
+    const a = forgeAnvilPos(); drawPiece(a.x, a.y, 0.82 - fg.mi * 0.04, 'forge');
+    for (let i = 0; i < fg.marks.length; i++) { const m = fg.marks[i], x = a.x - 44 * u + m.u * 88 * u;
+      if (m.hit !== null) { c.fillStyle = m.hit >= 1 ? 'rgba(255,240,170,.9)' : m.hit >= 0.75 ? 'rgba(255,200,90,.8)' : 'rgba(160,120,90,.6)'; c.fillRect(x - 2, a.y - 10 * u, 4, 4); continue; }
+      const live = i === fg.mi, rr0 = live ? Math.max(6 * u, 6 * u + (-m.t) * 70 * u) : 0;
+      c.beginPath(); c.arc(x, a.y, 6 * u, 0, Math.PI * 2); c.fillStyle = live ? `rgba(255,240,170,${0.7 + 0.3 * Math.sin(t * 12)})` : 'rgba(255,200,120,.35)'; c.fill();
+      if (live && m.t < 0.3) { c.beginPath(); c.arc(x, a.y, rr0, 0, Math.PI * 2); c.strokeStyle = Math.abs(m.t) < 0.09 ? '#b6f5a0' : 'rgba(255,240,200,.85)'; c.lineWidth = 2.5; c.stroke(); }
+    }
+    // the hammer comes down on each strike
+    const hm = fg.marks[Math.max(0, fg.mi - 1)], hx = a.x - 44 * u + (hm ? hm.u : 0.2) * 88 * u, lift = fg.strike > 0 ? (1 - fg.strike) * 30 * u : 30 * u;
+    c.fillStyle = '#6b4625'; c.fillRect(hx + 10 * u, a.y - 30 * u - lift, 50 * u, 6 * u); c.fillStyle = '#7a7d86'; c.fillRect(hx - 8 * u, a.y - 40 * u - lift, 18 * u, 26 * u);
+  }
+  if (fg.stage === 2 && fg.piece) drawPiece(fg.piece.x, fg.piece.y, fg.temp, fg.kind);
+  // the water barrel
+  const Bb = L.barrel; c.fillStyle = '#5a3a1e'; c.fillRect(Bb.x, Bb.y, Bb.w, Bb.h); for (let i = 1; i < 5; i++) { c.fillStyle = 'rgba(30,18,8,.5)'; c.fillRect(Bb.x + i * Bb.w / 5, Bb.y, 2, Bb.h); }
+  c.fillStyle = '#2b2f36'; c.fillRect(Bb.x - 3, Bb.y + Bb.h * 0.2, Bb.w + 6, 5 * u); c.fillRect(Bb.x - 3, Bb.y + Bb.h * 0.75, Bb.w + 6, 5 * u);
+  c.fillStyle = `rgb(40,${80 + 10 * Math.sin(t * 2) | 0},110)`; c.fillRect(Bb.x + 3, Bb.y, Bb.w - 6, 7 * u);
+  if (fg.stage === 2 && fg.piece) { // the temper strip: when to quench
+    const sx = Bb.x - 10 * u, sy = Bb.y - 40 * u, sw = Bb.w + 20 * u;
+    for (let i = 0; i < 40; i++) { const col = glowCol(1 - i / 40); c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; c.fillRect(sx + i * sw / 40, sy, sw / 40 + 1, 8 * u); }
+    c.strokeStyle = 'rgba(160,255,140,.9)'; c.lineWidth = 2; c.strokeRect(sx + (1 - 0.72) * sw, sy - 2, (0.34) * sw, 8 * u + 4);
+    c.fillStyle = '#fff'; c.fillRect(sx + (1 - fg.temp) * sw - 1, sy - 5, 3, 8 * u + 10);
+  }
+  // the heat gauge
+  if (fg.stage === 0) {
+    const G0 = L.gauge; c.fillStyle = 'rgba(20,14,10,.8)'; c.fillRect(G0.x - 4, G0.y - 4, G0.w + 8, G0.h + 8);
+    for (let i = 0; i < 30; i++) { const col = glowCol(1 - i / 30); c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; c.fillRect(G0.x, G0.y + i * G0.h / 30, G0.w, G0.h / 30 + 1); }
+    const by0 = G0.y + G0.h * (1 - HEAT_BAND[1] / 1.08), by1 = G0.y + G0.h * (1 - HEAT_BAND[0] / 1.08);
+    c.strokeStyle = '#b6f5a0'; c.lineWidth = 2.5; c.strokeRect(G0.x - 6, by0, G0.w + 12, by1 - by0);
+    const ny = G0.y + G0.h * (1 - fg.heat / 1.08); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(G0.x - 14, ny - 6); c.lineTo(G0.x - 4, ny); c.lineTo(G0.x - 14, ny + 6); c.closePath(); c.fill();
+    // progress: the ore melting / the bar coming up to heat
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(F.x, F.y - 70 * u, F.w, 6 * u); c.fillStyle = '#f3c25a'; c.fillRect(F.x, F.y - 70 * u, F.w * Math.min(1, fg.prog), 6 * u);
+    c.font = `600 ${10 * u}px "Space Grotesk", system-ui, sans-serif`; c.textAlign = 'left'; c.fillStyle = 'rgba(234,223,206,.8)'; c.fillText(fg.kind === 'smelt' ? 'MELTING' : 'HEATING', F.x, F.y - 76 * u);
+  }
+  for (const p of fg.fx) { const a = 1 - p.t / p.life; c.fillStyle = `rgba(${p.c},${p.steam ? a * 0.35 : a})`; c.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+  if (fg.msgT > 0) { c.font = `700 ${18 * u}px "Space Grotesk", system-ui, sans-serif`; c.textAlign = 'center'; c.fillStyle = `rgba(255,226,140,${Math.min(1, fg.msgT * 2)})`; c.fillText(fg.msg, w * 0.5, h * 0.3); }
+}
 const storeBtn = document.getElementById('storeBtn');
 storeBtn.addEventListener('click', () => { sfx('click', 1, 0.05); treeOpen(); document.getElementById('treeX').focus(); });
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && tree.open) treeClose(); });
-window.addEventListener('resize', () => { if (tree.open) treeResize(); });
+window.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (fg.open) { if (fg.result) forgeClose(); else forgeFinish(true); } else if (tree.open) treeClose(); });
+window.addEventListener('resize', () => { if (tree.open) treeResize(); if (fg.open) forgeResize(); });
 updateHud();
 navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
 
@@ -2187,7 +2470,7 @@ function chiselTip() {
 }
 function chiselHit(x, y, vx, vy, along, mat) {
   // a gentle ram flakes a cell or two; a hard one splits off a big piece
-  const k = Math.pow(Math.min(1, (along - 130) / 1000), 1.4), rad = CS * (0.45 + k * 2.6);
+  const k = Math.pow(Math.min(1, (along - 130) / 1000), 1.4), rad = CS * (0.45 + k * 2.6) * (1 + qualOf('chisel'));
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
   if (save.lv.chisel >= 2) { // the hard chisel's point cuts dark rock: a smaller bite than stone
     for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
@@ -3310,6 +3593,8 @@ window.__pit = {
   cellMat: (gx, gy) => grid[gy * cols + gx],
   spawnOre: (x, y) => { chiselling = true; spawnRock(x, y, 0, 0, 3); chiselling = false; },
   fillFossil: (id, cond) => { const r = spawnRock(bag.cen.x, bag.cen.y - 4, 0, 0, 1); const F = FOSSIL_BY[id]; const rr0 = fossilR(F); Object.assign(r, { r: rr0, m: rr0 * rr0 * 0.025, fossil: { id, cond }, ore: false, gem: false, mat: 8 }); },
+  forgeState: () => fg.open ? { kind: fg.kind, stage: fg.stage, heat: +fg.heat.toFixed(2), prog: +fg.prog.toFixed(2), fill: +fg.fill.toFixed(2), flow: +fg.flow.toFixed(2), mi: fg.mi, mark: fg.marks[fg.mi] ? +fg.marks[fg.mi].t.toFixed(2) : null, temp: +fg.temp.toFixed(2), piece: fg.piece && { x: fg.piece.x | 0, y: fg.piece.y | 0 }, barrel: (() => { const b = forgeLayout().barrel; return { x: b.x + b.w / 2 | 0, y: b.y + 10 | 0 }; })(), scores: fg.scores.map(x => +x.toFixed(2)), result: fg.result && fg.result.Q.name } : null,
+  quality: () => save.q || {},
   gems: (e, r) => { save.emeralds = e; save.rubies = r; persist(); updateHud(); },
   lv: () => Object.assign({}, save.lv),
   treeState: () => tree.open ? { sel: tree.sel, cx: tree.cx | 0, cy: tree.cy | 0, nodes: tree.nodes.map(n => n.id + ':' + nodeState(n)).join(' ') } : null,
