@@ -72,6 +72,17 @@ body{position:relative}
 #treeEquip{background:none}
 #treeBuy[hidden],#treeEquip[hidden]{display:none}
 #tree button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+#sortBtn{pointer-events:auto;position:absolute;left:0;top:0;transform:translate(-50%,0);font:700 12px var(--display);color:var(--lamp);background:var(--panel);border:1px solid rgba(243,181,74,.55);padding:8px 12px;border-radius:8px;min-height:36px;letter-spacing:.03em;display:none;white-space:nowrap}
+#sorter{position:absolute;inset:0;pointer-events:auto;background:#120c08;font-family:var(--display)}
+#sorter[hidden]{display:none}
+#sortCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#sortTop{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:2px;pointer-events:none}
+#sortTop b{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--lamp)}
+#sortSum{font-size:12px;color:var(--ink)}
+#sortBtns{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));display:flex;gap:8px}
+#sortBtns button{font:700 13px var(--display);border-radius:8px;min-height:40px;padding:8px 14px;color:var(--ink);background:var(--panel);border:1px solid rgba(234,223,206,.2)}
+#sortBtns #sortSell{color:var(--lamp);border-color:var(--lamp);background:rgba(243,181,74,.14)}
+#sorter button:focus-visible,#sortBtn:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #museum{position:absolute;inset:0;pointer-events:auto;background:#0c0806;font-family:var(--display)}
 #museum[hidden]{display:none}
 #museumCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -126,12 +137,13 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v36</div>
+  <div id="ver">v37</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
   <button id="storeBtn" type="button">Upgrades</button>
   <button id="museumBtn" type="button">Museum</button>
+  <button id="sortBtn" type="button">Sort it on the table</button>
   <div id="tree" role="dialog" aria-modal="true" aria-label="Upgrades" hidden>
     <canvas id="treeCv" aria-label="Upgrade tree: drag to look around, tap a node to see it"></canvas>
     <div id="treeTop"><b>Upgrades</b><div id="treeCoins"></div></div>
@@ -144,6 +156,11 @@ body{position:relative}
     <div id="forgeHint"></div>
     <button id="forgeSkip" type="button">Skip (plain quality)</button>
     <div id="forgeDone" hidden><div class="card"><div class="stars"></div><div class="name"></div><div class="bonus"></div><button id="forgeOk" type="button">Done</button></div></div>
+  </div>
+  <div id="sorter" role="dialog" aria-modal="true" aria-label="Sorting table" hidden>
+    <canvas id="sortCv" aria-label="The sorting table: drag, flick or sweep the rocks into the trays"></canvas>
+    <div id="sortTop"><b>Sorting table</b><span id="sortSum"></span></div>
+    <div id="sortBtns"><button id="sortBack" type="button">Put it back</button><button id="sortSell" type="button">Sell</button></div>
   </div>
   <div id="museum" role="dialog" aria-modal="true" aria-label="Museum" hidden>
     <canvas id="museumCv" aria-label="The museum: drag sideways to walk between the skeletons, tap a piece to see it"></canvas>
@@ -2628,12 +2645,228 @@ function muFlyPiece(c, sp, L, f) {
   c.restore();
 }
 
+// ---------- the sorting table: tip the pouch out and sort it for the golem ----------
+// Everything in the pouch slides out onto a big table, seen from above. Drag a rock to carry it, flick it to send it
+// sliding, or drag across the bare table to sweep a whole bunch along. Trays along the near edge take gold, emeralds,
+// rubies and dark rock; plain stone is junk, pushed off the far end into the lava (it still fetches its coin as fuel,
+// but gold or a gem that goes in is lost). A tray with only the right things
+// in it pays the sorted price; a clean table (nothing left on it, no tray mixed) earns 15% on top.
+const SORT_TRAYS = [
+  { k: 'gold', name: 'Gold', col: '#f3c25a', note: '12 each' },
+  { k: 'em', name: 'Emeralds', col: '#7dffb8', note: '+3 coins each' },
+  { k: 'ru', name: 'Rubies', col: '#ff8aa0', note: '+3 coins each' },
+  { k: 'hard', name: 'Dark rock', col: '#a9a6b8', note: '4 each' }
+];
+const SORT_PRICE = { gold: 12, hard: 4, em: 3, ru: 3 }, CLEAN_BONUS = 0.15;
+const so = { open: false, items: [], drag: null, sweep: null, fx: [], t: 0, touched: false };
+const sortKind = r => r.ruby ? 'ru' : r.gem ? 'em' : r.ore ? 'gold' : r.mat === 2 ? 'hard' : 'stone';
+function sortOpen() {
+  if (!so.cv) {
+    so.cv = document.getElementById('sortCv'); so.ctx = so.cv.getContext('2d');
+    so.cv.addEventListener('pointerdown', soDown); so.cv.addEventListener('pointermove', soMove);
+    so.cv.addEventListener('pointerup', soUp); so.cv.addEventListener('pointercancel', soUp);
+    document.getElementById('sortBack').addEventListener('click', () => sortClose(false));
+    document.getElementById('sortSell').addEventListener('click', () => sortClose(true));
+  }
+  const src = rocks.filter(r => r.inside); if (!src.length) return;
+  document.getElementById('sorter').hidden = false; sortResize();
+  // as big as the table allows: the rocks cover about a fifth of it
+  const L = soLayout(), area = src.reduce((a, r) => a + Math.PI * r.r * r.r, 0), sc = clamp(Math.sqrt(0.2 * L.w * L.h / Math.max(1, area)), 2, 4);
+  // the pouch is tipped out at the left end: everything spills across the table
+  so.items = src.map((r, n) => {
+    const a = (Math.random() - 0.5) * 1.6, v = 260 + Math.random() * 420, R = Math.max(5, r.r * sc);
+    return { kind: sortKind(r), x: L.x0 + 26 + Math.random() * 20, y: (L.y0 + L.y1) / 2 + (Math.random() - 0.5) * 40, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: R,
+      shape: r.shape.map(c => c * R / r.r), col: r.col, shade: r.shade, ph: r.ph || Math.random() * 6, where: null, t: 0, delay: n * 0.012 };
+  });
+  Object.assign(so, { open: true, drag: null, sweep: null, fx: [], t: 0, touched: false });
+  sfx('pouchIn', 1, 0.1); setTimeout(() => sfx('rockLand', 1, 0.05), 120);
+  cancelAnimationFrame(so.raf); let last = performance.now();
+  const loop = now => { if (!so.open) return; const dt = Math.min(0.033, (now - last) / 1000); last = now; soStep(dt); soDraw(); so.raf = requestAnimationFrame(loop); };
+  so.raf = requestAnimationFrame(loop); soUi();
+}
+function sortResize() { const r = so.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); so.cv.width = Math.max(1, r.width * dpr | 0); so.cv.height = Math.max(1, r.height * dpr | 0); so.dpr = dpr; so.W = r.width; so.H = r.height; }
+// the table fills the screen between the top bar and the trays; the lava chute runs down its far (right) end
+function soLayout() {
+  const x0 = 16 + 24, x1 = so.W - 76, y0 = 64, y1 = so.H - 84;
+  const tw = (x1 - x0) / SORT_TRAYS.length;
+  return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0, trays: SORT_TRAYS.map((T, k) => ({ T, x0: x0 + k * tw, x1: x0 + (k + 1) * tw, y0: y1, y1: so.H - 12 })), lava: { x0: x1, x1: so.W - 14, y0, y1: so.H - 12 } };
+}
+// what the golem pays for the table as it stands, and what it would pay for the pouch unsorted
+function soQuote() {
+  let coins = 0, em = 0, ru = 0, lost = 0, plain = 0; const base = { stone: PRICE.stone, hard: PRICE.hard, gold: PRICE.gold, em: 0, ru: 0 };
+  const inTray = {}; for (const T of SORT_TRAYS) inTray[T.k] = so.items.filter(it => it.where === T.k);
+  const mixed = {}; for (const T of SORT_TRAYS) mixed[T.k] = inTray[T.k].some(it => it.kind !== T.k);
+  for (const it of so.items) {
+    plain += base[it.kind];
+    if (it.where === 'lava') { if (it.kind !== 'stone') lost++; else coins += base.stone; continue; }
+    if (it.kind === 'em') em++; if (it.kind === 'ru') ru++;
+    if (it.where && !mixed[it.where] && it.kind === it.where) coins += SORT_PRICE[it.kind]; else coins += base[it.kind];
+  }
+  const left = so.items.filter(it => !it.where).length, anyMixed = SORT_TRAYS.some(T => mixed[T.k]);
+  const clean = left === 0 && !anyMixed, bonus = clean ? Math.round(coins * CLEAN_BONUS) : 0;
+  return { coins, bonus, total: coins + bonus, em, ru, lost, left, mixed, clean, plain };
+}
+function soUi() {
+  const q = soQuote();
+  document.getElementById('sortSell').textContent = `Sell for ${q.total}`;
+  document.getElementById('sortSum').textContent = q.clean ? `Clean table: +${q.bonus} bonus` : q.left ? `${q.left} left on the table` : 'A tray has the wrong thing in it';
+}
+function sortClose(sellIt) {
+  if (sellIt) {
+    const q = soQuote();
+    shop.quote = { stone: 0, hard: 0, gold: 0, gem: q.em, ruby: q.ru, total: q.total };
+    if (!sell()) { shop.quote = null; }
+    else { shop.sortedT = 3; shop.sortedMsg = q.clean ? ['A clean table!', `${q.total} coins, with ${q.bonus} extra.`] : [`${q.total} coins.`, 'Sorted is worth more.']; }
+  }
+  so.open = false; cancelAnimationFrame(so.raf); document.getElementById('sorter').hidden = true; so.items = [];
+}
+// ---- input ----
+function soPt(e) { const r = so.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() }; }
+function soDown(e) {
+  const p = soPt(e), L = soLayout(); so.touched = true;
+  try { so.cv.setPointerCapture(e.pointerId); } catch (err) { } e.preventDefault();
+  // a tray tapped tips back out onto the table, to fix a mistake
+  for (const tr of L.trays) if (p.x > tr.x0 && p.x < tr.x1 && p.y > tr.y0 + 6 && p.y < tr.y1) {
+    const its = so.items.filter(it => it.where === tr.T.k); if (!its.length) return;
+    for (const it of its) { it.where = null; it.x = clamp(tr.x0 + 14 + Math.random() * (tr.x1 - tr.x0 - 28), L.x0 + it.r, L.x1 - it.r); it.y = L.y1 - it.r - 4 - Math.random() * 20; it.vx = (Math.random() - 0.5) * 120; it.vy = -200 - Math.random() * 200; }
+    sfx('rockLand', 0.8, 0.05); soUi(); return;
+  }
+  // the nearest rock under the finger is picked up; otherwise the finger sweeps
+  let best = null, bd = 1e9;
+  for (const it of so.items) { if (it.where) continue; const d = Math.hypot(it.x - p.x, it.y - p.y) - it.r; if (d < Math.max(10, 22 - it.r * 0.5) && d < bd) { bd = d; best = it; } }
+  if (best) { so.drag = { it: best, ox: best.x - p.x, oy: best.y - p.y, hist: [p], id: e.pointerId }; sfx('grab', 0.6, 0.05); }
+  else so.sweep = { x: p.x, y: p.y, vx: 0, vy: 0, last: p, id: e.pointerId };
+}
+function soMove(e) {
+  const p = soPt(e);
+  if (so.drag && so.drag.id === e.pointerId) { so.drag.hist.push(p); if (so.drag.hist.length > 5) so.drag.hist.shift(); so.drag.to = p; }
+  if (so.sweep && so.sweep.id === e.pointerId) { const dt = Math.max(0.008, (p.t - so.sweep.last.t) / 1000); so.sweep.vx = (p.x - so.sweep.last.x) / dt; so.sweep.vy = (p.y - so.sweep.last.y) / dt; so.sweep.x = p.x; so.sweep.y = p.y; so.sweep.last = p; }
+}
+function soUp(e) {
+  if (so.drag && so.drag.id === e.pointerId) { // let go: it keeps the finger's speed, so a flick sends it sliding
+    const h = so.drag.hist, a = h[0], b = h[h.length - 1], dt = (b.t - a.t) / 1000, it = so.drag.it;
+    if (dt > 0.01) { it.vx = clamp((b.x - a.x) / dt, -1400, 1400); it.vy = clamp((b.y - a.y) / dt, -1400, 1400); }
+    so.drag = null;
+  }
+  if (so.sweep && so.sweep.id === e.pointerId) so.sweep = null;
+}
+// ---- simulation: rocks slide on the wood and slow down, knock into each other and the rails ----
+function soStep(dt) {
+  so.t += dt; const L = soLayout(), items = so.items, SW_R = 24;
+  if (so.drag) { const it = so.drag.it, to = so.drag.to; if (to) { const tx = to.x + so.drag.ox, ty = to.y + so.drag.oy; it.vx = (tx - it.x) / Math.max(dt, 0.016) * 0.6; it.vy = (ty - it.y) / Math.max(dt, 0.016) * 0.6; } }
+  const sub = 3, h = dt / sub;
+  for (let s = 0; s < sub; s++) {
+    for (const it of items) {
+      if (it.where) { it.t += h; continue; }
+      if (so.t < it.delay) continue;
+      const f = Math.exp(-h * (so.drag && so.drag.it === it ? 0 : 2.6)); it.vx *= f; it.vy *= f;
+      it.x += it.vx * h; it.y += it.vy * h;
+      // rails: the far wall and the left end; the near edge is open over the trays, the right end over the lava
+      if (it.y < L.y0 + it.r) { it.y = L.y0 + it.r; it.vy = Math.abs(it.vy) * 0.45; }
+      if (it.x < L.x0 + it.r) { it.x = L.x0 + it.r; it.vx = Math.abs(it.vx) * 0.45; }
+      if (so.t < 1.4) { // while it all spills out, the open edges hold it on the table
+        if (it.x > L.x1 - it.r) { it.x = L.x1 - it.r; it.vx = -Math.abs(it.vx) * 0.45; }
+        if (it.y > L.y1 - it.r) { it.y = L.y1 - it.r; it.vy = -Math.abs(it.vy) * 0.45; }
+      }
+      if (it.x > L.x1) { soDrop(it, 'lava', L); continue; }
+      if (it.y > L.y1) { const tr = L.trays.find(t => it.x >= t.x0 && it.x < t.x1) || L.trays[L.trays.length - 1]; soDrop(it, tr.T.k, L); continue; }
+    }
+    // the sweeping finger pushes everything it meets
+    if (so.sweep) for (const it of items) { if (it.where) continue; const dx = it.x - so.sweep.x, dy = it.y - so.sweep.y, d = Math.hypot(dx, dy), m = SW_R + it.r;
+      if (d < m && d > 0.01) { const nx = dx / d, ny = dy / d; it.x = so.sweep.x + nx * m; it.y = so.sweep.y + ny * m; const vn = so.sweep.vx * nx + so.sweep.vy * ny; if (vn > 0) { it.vx += (vn - (it.vx * nx + it.vy * ny)) * nx * 0.8; it.vy += (vn - (it.vx * nx + it.vy * ny)) * ny * 0.8; } } }
+    // rock on rock
+    for (let i = 0; i < items.length; i++) { const a = items[i]; if (a.where || so.t < a.delay) continue;
+      for (let j = i + 1; j < items.length; j++) { const b = items[j]; if (b.where || so.t < b.delay) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, m = a.r + b.r; if (Math.abs(dx) > m || Math.abs(dy) > m) continue;
+        const d = Math.hypot(dx, dy); if (d >= m || d < 0.01) continue;
+        const nx = dx / d, ny = dy / d, ov = (m - d) / 2, ma = a.r * a.r, mb = b.r * b.r, wa = mb / (ma + mb), wb = ma / (ma + mb);
+        const held = so.drag && (so.drag.it === a ? a : so.drag.it === b ? b : null);
+        a.x -= nx * ov * 2 * (held === a ? 0 : held === b ? 1 : wa); a.y -= ny * ov * 2 * (held === a ? 0 : held === b ? 1 : wa);
+        b.x += nx * ov * 2 * (held === b ? 0 : held === a ? 1 : wb); b.y += ny * ov * 2 * (held === b ? 0 : held === a ? 1 : wb);
+        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { const jimp = -(1.35) * rv; a.vx -= jimp * nx * wa; a.vy -= jimp * ny * wa; b.vx += jimp * nx * wb; b.vy += jimp * ny * wb; if (-rv > 120) sfx('rockLand', Math.min(1, -rv / 700), 0.04); }
+      } }
+  }
+  for (let k = so.fx.length - 1; k >= 0; k--) { const f = so.fx[k]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.g || 0) * dt; if (f.t > f.life) so.fx.splice(k, 1); }
+}
+function soDrop(it, where, L) {
+  if (so.drag && so.drag.it === it) so.drag = null;
+  it.where = where; it.t = 0;
+  if (where === 'lava') {
+    it.lx = L.lava.x0 + 14 + Math.random() * (L.lava.x1 - L.lava.x0 - 28); it.ly = clamp(it.y, L.lava.y0 + 20, L.lava.y1 - 20);
+    for (let n = 0; n < 8; n++) so.fx.push({ x: it.lx, y: it.ly, vx: (Math.random() - 0.5) * 60, vy: -30 - Math.random() * 60, t: 0, life: 0.6 + Math.random() * 0.5, col: n % 2 ? '#ffb13a' : 'rgba(120,110,100,.8)', s: 3 });
+    sfx('lava', 1, 0.08);
+    if (it.kind !== 'stone') so.fx.push({ x: it.lx, y: it.ly - 24, vx: 0, vy: -30, t: 0, life: 1.4, text: it.kind === 'gold' ? 'Gold melted!' : 'Lost in the lava!', col: '#ff8a7a' });
+  } else {
+    const tr = L.trays.find(t => t.T.k === where), right = it.kind === where;
+    it.lx = tr.x0 + 14 + Math.random() * (tr.x1 - tr.x0 - 28); it.ly = tr.y0 + 40 + Math.random() * Math.max(2, tr.y1 - tr.y0 - 50);
+    sfx(right ? (where === 'gold' ? 'gold' : where === 'hard' ? 'stone' : 'gem') : 'click', right ? 0.6 : 1, 0.05);
+    if (!right) so.fx.push({ x: (tr.x0 + tr.x1) / 2, y: tr.y0 - 10, vx: 0, vy: -24, t: 0, life: 1.2, text: 'Wrong tray: tap it to tip it out', col: '#ff8a7a' });
+  }
+  soUi();
+}
+// ---- drawing ----
+function soDraw() {
+  const c = so.ctx, W2 = so.W, H2 = so.H, L = soLayout(); c.setTransform(so.dpr, 0, 0, so.dpr, 0, 0);
+  c.fillStyle = '#120c08'; c.fillRect(0, 0, W2, H2);
+  // the table top: broad planks in chunky blocks, like the bench in the shop
+  const B = 8;
+  for (let y = L.y0 - 10; y < L.y1; y += B) for (let x = L.x0 - 10; x < L.x1; x += B) {
+    const plank = Math.floor((y - L.y0 + 10) / 32) % 2, v = (hash(x * 0.37 | 0, y * 0.53 | 0) - 0.5) * 14 + (vnoise(x * 0.02, y * 0.15) - 0.5) * 18;
+    c.fillStyle = `rgb(${128 + v + plank * 8 | 0},${86 + v * 0.7 + plank * 5 | 0},${50 + v * 0.4 | 0})`; c.fillRect(x, y, B, B);
+  }
+  c.fillStyle = 'rgba(40,24,12,.5)'; for (let y = L.y0 - 10 + 32; y < L.y1; y += 32) c.fillRect(L.x0 - 10, y, L.x1 - L.x0 + 10, 2);
+  c.fillStyle = '#3a2615'; c.fillRect(L.x0 - 18, L.y0 - 18, L.x1 - L.x0 + 18, 10); c.fillRect(L.x0 - 18, L.y0 - 18, 10, L.y1 - L.y0 + 18); // the rails
+  // trays
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  const q = soQuote();
+  for (const tr of L.trays) {
+    const its = so.items.filter(it => it.where === tr.T.k), bad = q.mixed[tr.T.k];
+    c.fillStyle = '#1d140d'; c.fillRect(tr.x0 + 3, tr.y0, tr.x1 - tr.x0 - 6, tr.y1 - tr.y0);
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(tr.x0 + 3, tr.y0, tr.x1 - tr.x0 - 6, 6);
+    c.strokeStyle = bad ? 'rgba(255,110,90,.8)' : its.length ? tr.T.col : 'rgba(234,223,206,.15)'; c.lineWidth = 1.5; c.strokeRect(tr.x0 + 3.5, tr.y0 + 0.5, tr.x1 - tr.x0 - 7, tr.y1 - tr.y0 - 1);
+    c.font = '700 12px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = tr.T.col; c.fillText(`${tr.T.name}${its.length ? '  ' + its.length : ''}`, (tr.x0 + tr.x1) / 2, tr.y0 + 14);
+    c.font = '500 10px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = bad ? '#ff8a7a' : 'rgba(234,223,206,.5)'; c.fillText(bad ? 'mixed: no bonus' : tr.T.note, (tr.x0 + tr.x1) / 2, tr.y0 + 28);
+  }
+  // the lava chute
+  const lv = L.lava, lg = c.createLinearGradient(lv.x0, 0, lv.x1, 0); lg.addColorStop(0, '#6e1a0a'); lg.addColorStop(0.4, '#e2501c'); lg.addColorStop(1, '#ffb13a');
+  c.fillStyle = '#2a2420'; c.fillRect(lv.x0, lv.y0 - 18, lv.x1 - lv.x0, lv.y1 - lv.y0 + 18);
+  c.fillStyle = lg; c.beginPath(); c.moveTo(lv.x0 + 6, lv.y1);
+  for (let y = lv.y1; y >= lv.y0; y -= 4) c.lineTo(lv.x0 + 6 + Math.sin(y * 0.1 + so.t * 2.2) * 2, y);
+  c.lineTo(lv.x1 - 4, lv.y0); c.lineTo(lv.x1 - 4, lv.y1); c.closePath(); c.fill();
+  c.save(); c.translate((lv.x0 + lv.x1) / 2, (lv.y0 + lv.y1) / 2); c.rotate(-Math.PI / 2); c.font = '700 11px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = 'rgba(40,10,4,.8)'; c.fillText('LAVA  ·  JUNK STONE HERE', 0, 0); c.restore();
+  // what's in the trays, and what's sinking
+  for (const it of so.items) {
+    if (it.where === 'lava') { if (it.t > 1) continue; const k = clamp(it.t, 0, 1); soRock(c, it, it.lx, it.ly + k * 6, 0.7 * (1 - k * 0.6), 1 - k); continue; }
+    if (it.where) { const k = Math.min(1, it.t * 5); soRock(c, it, it.x + (it.lx - it.x) * k, it.y + (it.ly - it.y) * k, 1 - (1 - Math.min(1, 9 / it.r)) * k, 1); if (k >= 1) { it.x = it.lx; it.y = it.ly; } }
+  }
+  // the rocks on the table
+  for (const it of so.items) if (!it.where && so.t >= it.delay) soRock(c, it, it.x, it.y, so.drag && so.drag.it === it ? 1.12 : 1, 1, true);
+  if (so.sweep) { c.beginPath(); c.arc(so.sweep.x, so.sweep.y, 24, 0, Math.PI * 2); c.strokeStyle = 'rgba(243,181,74,.45)'; c.lineWidth = 2; c.stroke(); }
+  for (const f of so.fx) { const a = Math.max(0, 1 - f.t / f.life); c.globalAlpha = a; if (f.text) { c.font = '700 12px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = f.col; c.fillText(f.text, f.x, f.y); } else { c.fillStyle = f.col; c.fillRect(f.x, f.y, f.s, f.s); } } c.globalAlpha = 1;
+  // how it works, until the first touch
+  if (!so.touched && so.t > 0.8) { const a = Math.min(1, (so.t - 0.8) * 2); c.globalAlpha = a; c.font = '600 13px "Space Grotesk", system-ui, sans-serif'; const msg = 'Drag a rock, flick it, or sweep the bare table with your finger'; const tw = c.measureText(msg).width + 24; c.fillStyle = 'rgba(16,11,8,.8)'; c.beginPath(); c.roundRect((L.x0 + L.x1) / 2 - tw / 2, L.y0 + 10, tw, 26, 8); c.fill(); c.fillStyle = '#eadfce'; c.fillText(msg, (L.x0 + L.x1) / 2, L.y0 + 23); c.globalAlpha = 1; }
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+}
+function soRock(c, it, x, y, s, a, shadow) {
+  c.save(); c.globalAlpha = a; c.translate(x, y); c.scale(s, s);
+  const sh = it.shape;
+  if (shadow) { c.beginPath(); c.moveTo(sh[0] + 2, sh[1] + 3); for (let k = 2; k < sh.length; k += 2) c.lineTo(sh[k] + 2, sh[k + 1] + 3); c.closePath(); c.fillStyle = 'rgba(30,16,6,.35)'; c.fill(); }
+  c.beginPath(); c.moveTo(sh[0], sh[1]); for (let k = 2; k < sh.length; k += 2) c.lineTo(sh[k], sh[k + 1]); c.closePath();
+  c.fillStyle = it.col; c.fill(); c.strokeStyle = it.shade; c.lineWidth = 1.2 / s; c.stroke();
+  if (it.kind === 'em' || it.kind === 'ru') { c.fillStyle = it.kind === 'ru' ? 'rgba(255,215,225,.6)' : 'rgba(210,255,230,.6)'; c.fillRect(-it.r * 0.35, -it.r * 0.4, it.r * 0.45, it.r * 0.3);
+    const g = 0.25 + 0.2 * Math.sin(so.t * 3 + it.ph); c.beginPath(); c.arc(0, 0, it.r * 1.7, 0, Math.PI * 2); c.fillStyle = it.kind === 'ru' ? `rgba(255,90,120,${g * 0.3})` : `rgba(120,255,180,${g * 0.3})`; c.fill(); }
+  if (it.kind === 'gold' || it.kind === 'em' || it.kind === 'ru') { const g = Math.pow(Math.max(0, Math.sin(so.t * 2.2 + it.ph)), 6); if (g > 0.05) { c.fillStyle = `rgba(255,250,220,${g})`; const l = 2 + g * 3; c.fillRect(-it.r * 0.3 - l, -it.r * 0.3 - 0.6, l * 2, 1.2); c.fillRect(-it.r * 0.3 - 0.6, -it.r * 0.3 - l, 1.2, l * 2); } }
+  c.restore();
+}
+
 const storeBtn = document.getElementById('storeBtn');
 storeBtn.addEventListener('click', () => { sfx('click', 1, 0.05); treeOpen(); document.getElementById('treeX').focus(); });
 const museumBtn = document.getElementById('museumBtn');
 museumBtn.addEventListener('click', () => { museumOpen(); document.getElementById('museumX').focus(); });
-window.addEventListener('keydown', e => { if (mu.open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { muGo(mu.page + (e.key === 'ArrowLeft' ? -1 : 1)); return; } if (e.key !== 'Escape') return; if (mu.open) museumClose(); else if (fg.open) { if (fg.result) forgeClose(); else forgeFinish(true); } else if (tree.open) treeClose(); });
-window.addEventListener('resize', () => { if (tree.open) treeResize(); if (fg.open) forgeResize(); if (mu.open) museumResize(); });
+const sortBtn = document.getElementById('sortBtn');
+sortBtn.addEventListener('click', () => { sortOpen(); });
+window.addEventListener('keydown', e => { if (mu.open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { muGo(mu.page + (e.key === 'ArrowLeft' ? -1 : 1)); return; } if (e.key !== 'Escape') return; if (so.open) sortClose(false); else if (mu.open) museumClose(); else if (fg.open) { if (fg.result) forgeClose(); else forgeFinish(true); } else if (tree.open) treeClose(); });
+window.addEventListener('resize', () => { if (tree.open) treeResize(); if (fg.open) forgeResize(); if (mu.open) museumResize(); if (so.open) sortResize(); });
 updateHud();
 navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
 
@@ -3532,6 +3765,7 @@ function sell() {
 let coinPop = 0;
 function updateQuote(dt) {
   if (shop.thanksT > 0) shop.thanksT -= dt;
+  if (shop.sortedT > 0) shop.sortedT -= dt;
   coinPop = Math.max(0, coinPop - dt * 2);
   const bx0 = shop.benchX0 * CS, bx1 = shop.benchX1 * CS, top = shop.benchRow * CS, b = bag.bbox;
   const onBench = bag.carry === null && b && bag.cen.x > bx0 && bag.cen.x < bx1 && b.y1 - 12 < top + 4 && b.y1 - 12 > top - 30 && Math.hypot(bag.vmx || 0, bag.vmy || 0) < 0.5;
@@ -3656,7 +3890,7 @@ function drawShopFront() {
       if (keep.length) lines.push(`You keep ${keep.join(' and ')}.`);
       lines.push(parts.length ? 'Tap me to sell.' : 'Tap me to bank them.');
     }
-  } else lines = shop.thanksT > 0 ? ['Pleasure doing', 'business.'] : ['Set your pouch', 'on the bench.'];
+  } else lines = shop.sortedT > 0 ? shop.sortedMsg : shop.thanksT > 0 ? ['Pleasure doing', 'business.'] : ['Set your pouch', 'on the bench.'];
   const alpha = q ? 0.35 + a * 0.65 : 0.75;
   ctx.font = '600 12px "Space Grotesk", system-ui, sans-serif'; ctx.textBaseline = 'middle';
   const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 20, h = lines.length * 16 + 12;
@@ -3845,6 +4079,9 @@ function tick(now) {
   navEl.style.left = camTarget < 0 ? 'auto' : ''; navEl.style.right = camTarget < 0 ? 'calc(12px + env(safe-area-inset-right,0px))' : '';
   document.getElementById('reset').style.display = camTarget < 0 ? 'none' : '';
   storeBtn.style.display = museumBtn.style.display = camTarget < 0 ? 'block' : 'none';
+  { const q = shop.quote, show = camTarget < 0 && Math.abs(camX - camTarget) < 4 && !so.open && q && shop.quoteT > 0.5 && (q.stone + q.hard + q.gold + q.gem + q.ruby) > 0;
+    sortBtn.style.display = show ? 'block' : 'none';
+    if (show) { const wx = (shop.benchX0 + shop.benchX1) / 2 * CS, wy = (shop.benchRow + 2) * CS + 14; sortBtn.style.left = `${vox + (wx - camX) * vs}px`; sortBtn.style.top = `${voy + wy * vs}px`; } }
   document.getElementById('tools').style.display = camTarget < 0 ? 'none' : 'flex';
   { const ce = document.getElementById('coins'); ce.style.transform = `translateX(-50%) scale(${1 + coinPop * 0.25})`; }
   updateQuote(dt);
@@ -3933,7 +4170,7 @@ window.__pit = {
   wallGems: () => ({ em: goldCells.filter(g => g.gem && !g.ruby && grid[g.i]).length, ru: goldCells.filter(g => g.ruby && grid[g.i]).length }),
   quote: () => shop.quote,
   fossils: () => fossils.map(f => ({ id: f.F.id, x: f.x, y: f.y, w: f.F.mask[0].length, h: f.F.mask.length, seen: f.seen, done: f.done, cond: +f.cond.toFixed(2), loose: +f.loose.toFixed(2), cells: f.cells.filter(i => grid[i] === 8).length, n0: f.cells.length })),
-  bones: () => ({ bones: save.bones, fresh: save.boneNew, done: save.boneDone }), pieceIds: () => PIECES.map(P => P.id), museum: () => ({ open: mu.open, page: mu.page, x: +mu.x.toFixed(3), sel: mu.sel && mu.sel.id, fly: mu.fly.length, hide: [...mu.hide], cheer: !!mu.cheer }), museumOpen: (p) => museumOpen(p), museumLayout: (k) => { const sp = SPECIES[k == null ? mu.page : k], L = muLayout(sp); return { S: L.S, ox: L.ox, oy: L.oy, P: sp.P.map(P => ({ id: P.id, x: L.ox + (P.x0 + P.mask[0].length / 2) * L.S, y: L.oy + (P.y0 + P.mask.length / 2) * L.S })) }; }, givePiece: (id, cond, keep) => { const P = PIECE_BY[id]; return bankPiece(P, cond, keep || '1'.repeat(P.n), depth); }, clearBones: () => { save.bones = {}; save.boneNew = []; save.boneDone = {}; persist(); },
+  bones: () => ({ bones: save.bones, fresh: save.boneNew, done: save.boneDone }), pieceIds: () => PIECES.map(P => P.id), museum: () => ({ open: mu.open, page: mu.page, x: +mu.x.toFixed(3), sel: mu.sel && mu.sel.id, fly: mu.fly.length, hide: [...mu.hide], cheer: !!mu.cheer }), museumOpen: (p) => museumOpen(p), museumLayout: (k) => { const sp = SPECIES[k == null ? mu.page : k], L = muLayout(sp); return { S: L.S, ox: L.ox, oy: L.oy, P: sp.P.map(P => ({ id: P.id, x: L.ox + (P.x0 + P.mask[0].length / 2) * L.S, y: L.oy + (P.y0 + P.mask.length / 2) * L.S })) }; }, givePiece: (id, cond, keep) => { const P = PIECE_BY[id]; return bankPiece(P, cond, keep || '1'.repeat(P.n), depth); }, sortOpen: () => sortOpen(), sortState: () => ({ open: so.open, n: so.items.length, where: so.items.reduce((a, it) => { const k = it.where || 'table'; a[k] = (a[k] || 0) + 1; return a; }, {}), q: so.open ? soQuote() : null }), sortAuto: (wrong) => { const L = soLayout(); for (const it of so.items) if (!it.where) soDrop(it, it.kind === 'stone' ? (wrong ? 'gold' : 'lava') : it.kind, L); }, sortItems: () => so.items.filter(it => !it.where).map(it => ({ kind: it.kind, x: +it.x.toFixed(1), y: +it.y.toFixed(1), r: +it.r.toFixed(1) })), sortLayout: () => soLayout(), sortClose: (s) => sortClose(s), clearBones: () => { save.bones = {}; save.boneNew = []; save.boneDone = {}; persist(); },
   setLv: (k, n) => { save.lv[k] = n; persist(); updateHud(); },
   chiselCell: (gx, gy, k) => { chiselHit(gx * CS + CS / 2, gy * CS + CS / 2, 300, 0, 130 + k * 1000, matAt(gx * CS + CS / 2, gy * CS + CS / 2)); },
   cellMat: (gx, gy) => grid[gy * cols + gx],
