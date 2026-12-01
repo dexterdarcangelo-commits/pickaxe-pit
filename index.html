@@ -46,7 +46,7 @@ body{position:relative}
 #treeCoins .gemi{margin-left:8px}
 #treeX{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));background:var(--panel);border:1px solid rgba(234,223,206,.2);color:var(--ink);font-size:16px;width:40px;height:40px;border-radius:8px}
 #treePanel{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(60px + env(safe-area-inset-top,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(230px,38vw);
-  background:rgba(22,16,12,.88);border:1px solid rgba(243,181,74,.28);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+  background:rgba(22,16,12,.97);border:1px solid rgba(243,181,74,.28);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;overflow:auto}
 #treeInfo b{font-size:15px;display:block}
 #treeInfo .lvl{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--lamp);margin-top:2px}
 #treeInfo p{margin:6px 0 0;font-size:12px;line-height:1.4;color:var(--ink)}
@@ -91,7 +91,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v33</div>
+  <div id="ver">v34</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
@@ -125,10 +125,12 @@ const MAT = {
   5: { hp: 2.2, c: [112, 70, 56] },          // the big boulder at the end of each depth: slow to dig through
   6: { hp: 1.35, c: [62, 168, 118] },        // gem (emerald)
   7: { hp: 1.6, c: [176, 38, 58] },          // gem (ruby), from depth 4
+  8: { hp: 0.8, c: [226, 212, 180] },        // fossil bone: brittle
   9: { hp: Infinity, c: [38, 33, 32] }      // bedrock
 };
 const UNBREAKABLE = m => m === 2 || m === 9;
 const isGem = m => m === 6 || m === 7;
+const valuable = r => r.ore || r.gem || r.fossil;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
@@ -195,6 +197,7 @@ function genGrid(d) {
     } };
   if (d >= 2) placeGems(6, (d % 2 === 0 ? 1 : (Math.random() < 0.5 ? 1 : 0)) + Math.floor((d - 2) / 4));
   if (d >= 4) placeGems(7, 1 + Math.floor((d - 4) / 3));
+  placeFossils(d, face0, bandX, floorTop);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const i = y * cols + x, m = grid[i]; if (!m) continue;
     maxhp[i] = hp[i] = MAT[m].hp * (0.85 + hash(x, y) * 0.3) * (m === 5 ? 1 + 0.3 * (d - 1) : 1); // and the boulder gets tougher every depth
@@ -301,6 +304,7 @@ function drawCell(x, y) {
   if (m === 5) { const h = hash(x * 5 + 2, y * 3 + 1); if (h > 0.75) { r += 22; g += 12; b += 6; } else if (h < 0.15) { r -= 18; g -= 14; b -= 10; } }
   if (m === 6) { const h = hash(x + 3, y + 8); r = 52 + h * 40; g = 176 + h * 50; b = 122 + h * 40; }
   if (m === 7) { const h = hash(x + 3, y + 8); r = 168 + h * 60; g = 28 + h * 30; b = 48 + h * 30; }
+  if (m === 8) [r, g, b] = boneCol(i, m);
   if (!solidCell(x, y - 1)) { r += 26; g += 22; b += 16; }
   if (!solidCell(x - 1, y)) { r += 14; g += 11; b += 7; }
   if (!solidCell(x, y + 1)) { r -= 20; g -= 20; b -= 18; }
@@ -403,6 +407,15 @@ const LADDERS = {
   chisel: [
     { name: 'Chisel', price: 15, info: 'Aims itself at the wall. Ram it in: the harder you ram, the more breaks. Stone and gold.' },
     { name: 'Hard chisel', price: 140, em: 2, info: 'A hardened point: it cuts dark rock too.' }],
+  gold: [ // off the chisel: more out of gold
+    { name: "Prospector's chisel", price: 120, em: 1, info: 'Chiselled gold always comes out, and one gold block in three gives two pieces.' },
+    { name: "Assayer's chisel", price: 520, ru: 2, info: 'Every chiselled gold block gives two pieces, and gems split into three.' }],
+  fossil: [ // off the chisel: fossil work
+    { name: 'Fine point', price: 90, info: 'A needle-fine chisel point: even a hard ram never chips bone.' },
+    { name: 'Field journal', price: 320, em: 1, info: 'The golem pays half again for every fossil you bring in.' }],
+  magnet: [ // a chore done for you: gold and gems near the pouch roll in
+    { name: 'Lodestone', price: 200, em: 1, info: 'Hangs in the pouch mouth. Loose gold and gems close by roll in by themselves.', R: 60 },
+    { name: 'Horseshoe magnet', price: 600, ru: 2, info: 'Pulls gold and gems in from twice as far.', R: 120 }],
   shovel: [
     { name: 'Shovel', price: 30, info: 'Scoops up loose rocks on its blade (18). Hold it over the pouch opening and they slide in.' },
     { name: 'Wide shovel', price: 90, info: 'A wider blade that carries 28 rocks.' },
@@ -411,7 +424,8 @@ const LADDERS = {
     { name: 'Pickaxe', price: 80, info: 'Swing it. Spin it a full turn to charge it, then strike. The flat side cracks dark rock when glowing.', mul: 1, spin: 1, col: [[85, 92, 98], [170, 178, 186], [110, 118, 124]] },
     { name: 'Iron pick', price: 260, em: 2, info: 'Hits 40% harder.', mul: 1.4, spin: 1, col: [[62, 64, 70], [138, 142, 150], [86, 90, 96]] },
     { name: 'Steel pick', price: 650, ru: 2, info: 'Hits 80% harder and charges in three quarters of a turn.', mul: 1.8, spin: 0.75, col: [[78, 94, 116], [196, 214, 232], [112, 130, 152]] },
-    { name: 'Diamond pick', price: 1500, em: 4, ru: 4, info: 'Hits 2.4 times harder and charges in half a turn.', mul: 2.4, spin: 0.5, col: [[40, 120, 140], [170, 245, 255], [80, 175, 195]] }],
+    { name: 'Diamond pick', price: 1500, em: 4, ru: 4, info: 'Hits 2.4 times harder and charges in half a turn.', mul: 2.4, spin: 0.5, col: [[40, 120, 140], [170, 245, 255], [80, 175, 195]] },
+    { name: 'Obsidian pick', price: 3200, em: 6, ru: 6, info: 'Hits 3 times harder and charges in under half a turn.', mul: 3, spin: 0.4, col: [[26, 18, 34], [132, 98, 176], [62, 44, 84]] }],
   pouch: [
     { name: 'Pouch', price: 0, info: 'Holds 40 rocks.', cap: 40 },
     { name: 'Big pouch', price: 70, info: 'Holds 50 rocks.', cap: 50 },
@@ -420,7 +434,8 @@ const LADDERS = {
   belt: [
     { name: 'Dynamite belt', price: 0, info: 'Carries 3 sticks.', slots: 3, R: 88 },
     { name: 'Bigger belt', price: 160, em: 1, info: 'Carries 4 sticks, and blasts are wider.', slots: 4, R: 100 },
-    { name: 'Bandolier', price: 450, ru: 2, info: 'Carries 5 sticks, and blasts are wider still.', slots: 5, R: 115 }]
+    { name: 'Bandolier', price: 450, ru: 2, info: 'Carries 5 sticks, and blasts are wider still.', slots: 5, R: 115 },
+    { name: 'Demolition belt', price: 900, em: 2, ru: 3, info: 'Carries 6 sticks, with the widest blasts.', slots: 6, R: 132 }]
 };
 const save = { coins: 0, owned: ['fist'], tool: 'fist', lv: {} };
 const tree = { open: false, cx: 0, cy: 0, vx: 0, vy: 0, zoom: 1, sel: 'root', drag: null, glide: null, hold: null, fx: [], parts: [], pop: {}, shake: 0, nodes: [], cv: null, ctx: null, raf: 0 };
@@ -428,7 +443,7 @@ const DYN_PRICE = 20, STICK_L = 30, FUSE_L = 11, MATCH_L = 18, FUSE_TIME = 3;
 const dyn = { mode: null, stick: null, match: null, blasts: [] }; // mode: null | 'stick' | 'match'
 try { const d = JSON.parse(localStorage.getItem('pickaxe-pit-save') || 'null'); if (d && Array.isArray(d.owned)) Object.assign(save, d); } catch (e) { }
 // levels: 0 = don't have it yet. Older saves: owning a tool means level 1; the old separate sieve becomes the shovel's sieve level.
-save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1 }, save.lv || {});
+save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0 }, save.lv || {});
 if (save.owned.includes('sieve')) { save.lv.shovel = 3; if (!save.owned.includes('shovel')) save.owned.push('shovel'); save.owned = save.owned.filter(k => k !== 'sieve'); if (save.tool === 'sieve') save.tool = 'shovel'; }
 const lvOf = k => LADDERS[k][Math.max(0, (save.lv[k] || 1) - 1)];
 const bagMax = () => lvOf('pouch').cap, dynMax = () => lvOf('belt').slots;
@@ -706,6 +721,20 @@ const SFX = {
   },
   buy() { [0, 2, 4, 5].forEach((n, i) => voice({ w: 'triangle', f: NOTES[n] * 2, d: 0.4, v: 0.08, dl: i * 0.07 })); },
   click() { voice({ w: 'sine', f: 900, d: 0.035, v: 0.06 }); },
+  fossilFind() { // a hollow knock and a soft three-note chime: something's in here
+    voice({ w: 'sine', f: 180, f2: 120, d: 0.18, v: 0.25 }); voice({ w: 'noise', fl: 'bandpass', ff: 900, q: 3, d: 0.06, v: 0.12 });
+    [4, 6, 9].forEach((n, i) => ping(NOTES[n], 0.07, 0.6, 0.12 + i * 0.11));
+  },
+  boneCrack(k) { // dry, brittle snap
+    voice({ w: 'noise', fl: 'highpass', ff: rnd(2200, 3200), d: 0.03 + 0.04 * k, v: 0.12 + 0.18 * k });
+    voice({ w: 'square', fl: 'lowpass', ff: 900, f: rnd(150, 210), f2: 70, d: 0.06, v: 0.06 + 0.08 * k });
+  },
+  boneTick(k) { voice({ w: 'triangle', f: rnd(3100, 3500), d: 0.04, v: 0.05 + 0.04 * k }); voice({ w: 'noise', fl: 'bandpass', ff: 6000, q: 4, d: 0.015, v: 0.05 }); },
+  fossilFree(c) { // it comes away whole: a pop, then a rising run that goes higher the better it's kept
+    voice({ w: 'sine', f: 240, f2: 90, d: 0.16, v: 0.3 }); voice({ w: 'noise', fl: 'lowpass', ff: 1400, d: 0.12, v: 0.15 });
+    const top = 4 + Math.round((c || 1) * 5); for (let i = 0; i <= top; i++) ping(NOTES[Math.min(10, i)], 0.06, 0.4, 0.1 + i * 0.06);
+  },
+  boneRuin() { voice({ w: 'noise', fl: 'lowpass', ff: 2200, ff2: 200, d: 0.6, v: 0.25, a: 0.02 }); [5, 3, 1].forEach((n, i) => voice({ w: 'triangle', f: NOTES[n] * 0.5, d: 0.35, v: 0.06, dl: 0.1 + i * 0.12 })); },
   tick(p) { // a wooden tick that climbs as the hold fills
     voice({ w: 'triangle', f: 700 + p * 1100, d: 0.035, v: 0.06 + p * 0.03 });
     voice({ w: 'noise', fl: 'bandpass', ff: 2500 + p * 2500, q: 5, d: 0.012, v: 0.05 });
@@ -750,11 +779,14 @@ function damageCell(gx, gy, dmg, vx, vy) {
   if (!m || UNBREAKABLE(m)) return false;
   hp[i] -= dmg;
   markDirty(gx, gy);
+  if (m === 8) { const br = hp[i] <= 0; if (br) { grid[i] = 0; broken++; } boneHit(i, br); return br; }
   if (hp[i] <= 0) {
     grid[i] = 0; broken++;
     if (Math.random() < 0.6) spawnSmoke(gx * CS + CS / 2, gy * CS + CS / 2, 1);
-    if (chiselling && isGem(m)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m); // the chisel splits an emerald cell into two pieces
-    if (isGem(m) || Math.random() < (chiselling && m === 3 ? 0.75 : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
+    const gl = chiselling ? (save.lv.gold || 0) : 0; // the prospector's chisels get more out of gold and gems
+    if (chiselling && isGem(m)) for (let e = gl >= 2 ? 2 : 1; e > 0; e--) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m); // the chisel splits a gem cell into pieces
+    if (isGem(m) || Math.random() < (chiselling && m === 3 ? (gl ? 1 : 0.75) : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
+    if (chiselling && m === 3 && (gl >= 2 || (gl === 1 && Math.random() < 0.34))) { spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 180, -120 - Math.random() * 100, m); spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -150, 4, true); }
     if (isGem(m)) { spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -200, 10, false); buzz(25); sfx('gem', m === 7 ? 0.7 : 1, 0.12); }
     return true;
   }
@@ -798,6 +830,7 @@ function breakLoose(i, chance) {
   const m = grid[i]; if (!m || m === 9) return;
   const x = i % cols, y = (i / cols) | 0, px = x * CS + CS / 2, py = y * CS + CS / 2;
   grid[i] = 0; broken++; markDirty(x, y);
+  if (m === 8) { boneHit(i, true); return; }
   if (isGem(m) || Math.random() < chance) spawnRock(px, py, (Math.random() - 0.5) * 140, -60 - Math.random() * 90, m);
   if (m === 2 || m === 5) { if (Math.random() < 0.4) spawnSparks(px, py, 0, -100, 2, false); } else if (Math.random() < 0.3) spawnSmoke(px, py, 1);
 }
@@ -817,7 +850,10 @@ function settleGrid() {
     if (x > 0) seed(i - 1); if (x < cols - 1) seed(i + 1); if (y > 0) seed(i - cols); if (y < rows - 1) seed(i + cols);
   }
   let fell = 0;
-  for (let i = 0; i < N; i++) if (grid[i] && !seen[i]) { breakLoose(i, 0.3); fell++; }
+  for (let i = 0; i < N; i++) if (grid[i] && !seen[i]) {
+    if (grid[i] === 8) { const f = fossilOf(i); if (f && !f.done) { f.seen = true; popFossil(f); continue; } }
+    breakLoose(i, 0.3); fell++;
+  }
   // leftover dark rock near the break
   const near = new Uint8Array(N);
   for (const i of changed) { const x = i % cols, y = (i / cols) | 0; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < cols && yy < rows) near[yy * cols + xx] = 1; } }
@@ -834,6 +870,190 @@ function settleGrid() {
   if (fell > 6) { shake = Math.min(8, shake + 2); buzz(25); sfx('rumble', 1, 0.3); }
   prevGrid.set(grid);
 }
+// ---------- fossils: old bones set in the rock ----------
+// A wall can hold a fossil: a shape of bone blocks (mat 8), buried, with only a faint pale tint in the rock to give it away.
+// Uncover any of it and the whole bone shows. The pick, fists and dynamite chip and smash bone; the chisel works the
+// rock away from it safely (only a hard ram chips it, until you have the fine point). Clear most of the rock around it
+// and it comes loose whole, to carry home. The golem pays a finder's fee by its condition, and the best of each kind
+// goes on the shelf in the shop.
+const FOSSILS = [
+  { id: 'tooth', name: 'Shark tooth', d: 1, fee: 30, mask: ['.###.', '#####', '.###.', '.##o.', '..#..'] },
+  { id: 'shell', name: 'Ammonite', d: 1, fee: 40, mask: ['.###.', '#oo##', '#o#o#', '#oo##', '.###.'] },
+  { id: 'claw', name: 'Raptor claw', d: 2, fee: 60, mask: ['###..', '.###.', '..###', '...##', '...o.'] },
+  { id: 'vert', name: 'Vertebra', d: 2, fee: 60, mask: ['..#..', '#####', '.#o#.', '#####', '..#..'] },
+  { id: 'trilo', name: 'Trilobite', d: 3, fee: 90, mask: ['.###.', '#####', '#o#o#', '#####', '#o#o#', '.###.', '..#..'] },
+  { id: 'rib', name: 'Rib', d: 4, fee: 120, mask: ['###.....', '.####...', '...####.', '......##'] },
+  { id: 'femur', name: 'Femur', d: 5, fee: 160, mask: ['##......##', '##########', '##......##'] },
+  { id: 'skull', name: 'Skull', d: 6, fee: 300, mask: ['..#####..', '.#######.', '##oo#oo##', '#########', '#.#.#.#..'] }
+];
+const FOSSIL_BY = Object.fromEntries(FOSSILS.map(F => [F.id, F]));
+let fossils = [], boneOf = null; // boneOf[cell] = index into fossils + 1
+const RUIN_AT = 0.35, FREE_AT = 0.5; // crumbles below 35% condition; comes loose once half the rock around it is gone
+function placeFossils(d, face0, bandX, floorTop) {
+  fossils = []; boneOf = new Int16Array(cols * rows);
+  const n = d === 1 ? (Math.random() < 0.6 ? 1 : 0) : d < 5 ? 1 : (Math.random() < 0.5 ? 2 : 1);
+  const have = save.fossils || {};
+  const tried = new Set();
+  for (let k = 0; k < n; k++) {
+    // kinds you haven't found yet turn up more often
+    const pool = FOSSILS.filter(F => F.d <= d && !fossils.some(f => f.F === F) && !tried.has(F)); if (!pool.length) break;
+    let tot = 0; const wts = pool.map(F => { const w = have[F.id] ? 1 : 2.5; tot += w; return w; });
+    let pickR = Math.random() * tot, F = pool[0]; for (let j = 0; j < pool.length; j++) { pickR -= wts[j]; if (pickR <= 0) { F = pool[j]; break; } }
+    const h = F.mask.length, w = F.mask[0].length;
+    let placed = false;
+    for (let tries = 0; tries < 500 && !placed; tries++) {
+      const x0 = Math.floor(face0 + 2 + Math.random() * Math.max(1, bandX - face0 - w - 4)), y0 = 2 + Math.floor(Math.random() * Math.max(1, floorTop - h - 4));
+      let ok = true; // buried in plain rock (two blocks deep), with no dark rock right against it (so the chisel can reach it)
+      for (let y = y0 - 2; y < y0 + h + 2 && ok; y++) for (let x = x0 - 2; x < x0 + w + 2 && ok; x++) {
+        if (x < 0 || y < 0 || x >= cols || y >= rows) { ok = false; break; }
+        const m = grid[y * cols + x], inMask = y >= y0 && y < y0 + h && x >= x0 && x < x0 + w && F.mask[y - y0][x - x0] !== '.';
+        const nearRing = y >= y0 - 1 && y <= y0 + h && x >= x0 - 1 && x <= x0 + w;
+        if (inMask ? (m !== 1 && m !== 3) : (m === 0 || m === 8 || isGem(m) || m === 9 || (m === 2 && nearRing))) ok = false;
+      }
+      if (!ok) continue;
+      const f = { F, x: x0, y: y0, cells: [], ring: [], seen: false, done: false, hurt: 0, cond: 1, loose: 0 };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (F.mask[y][x] !== '.') { const i = (y0 + y) * cols + x0 + x; grid[i] = 8; f.cells.push(i); boneOf[i] = fossils.length + 1; }
+      const ring = new Set();
+      for (const i of f.cells) { const cx = i % cols, cy = (i / cols) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (cy + dy) * cols + cx + dx; if (!boneOf[j]) ring.add(j); } }
+      f.ring = [...ring]; f.ring0 = f.ring.length;
+      fossils.push(f); placed = true;
+    }
+    if (!placed) { tried.add(F); k--; } // no room for that one here: try another kind
+  }
+}
+const fossilOf = i => boneOf && boneOf[i] ? fossils[boneOf[i] - 1] : null;
+function boneCol(i, m) { // the colour of a bone block: pale, with darker detail; buried, it only tints the rock
+  const f = fossilOf(i); const x = i % cols, y = (i / cols) | 0, v = (hash(x * 3 + 1, y * 7 + 2) - 0.5) * 12;
+  const ch = f ? f.F.mask[y - f.y][x - f.x] : '#';
+  const bone = ch === 'o' ? [168 + v, 150 + v, 118 + v] : [226 + v, 212 + v, 180 + v];
+  if (f && f.seen) return bone;
+  const s = MAT[1].c, t = 0.3;
+  return [s[0] + v + (bone[0] - s[0]) * t, s[1] + v + (bone[1] - s[1]) * t, s[2] + v + (bone[2] - s[2]) * t];
+}
+function revealFossil(f) {
+  if (f.seen) return; f.seen = true;
+  for (const i of f.cells) markDirty(i % cols, (i / cols) | 0);
+  const cx = (f.x + f.F.mask[0].length / 2) * CS, cy = (f.y + f.F.mask.length / 2) * CS;
+  popups.push({ x: cx, y: Math.max(40, f.y * CS - 36), text: `${f.F.name}! Chisel it out`, t: 0 });
+  sfx('fossilFind', 1, 0.3); buzz(30);
+}
+function fossilCentre(f) { return { x: (f.x + f.F.mask[0].length / 2) * CS, y: (f.y + f.F.mask.length / 2) * CS }; }
+// a bone block took a hit from something that isn't the chisel
+function boneHit(i, broke) {
+  const f = fossilOf(i); if (!f || f.done) return;
+  revealFossil(f); f.hurt = 0.5;
+  const x = i % cols, y = (i / cols) | 0;
+  spawnDust(x * CS + CS / 2, y * CS + CS / 2, 0, -60, broke ? 7 : 3, 'rgb(226,212,180)');
+  sfx('boneCrack', broke ? 1 : 0.5, 0.05);
+}
+// loose, a fossil is about the size of a big rock (so the pouch handles it like one), drawn at three pixels a block
+const fossilR = F => clamp(Math.max(F.mask[0].length, F.mask.length) * 1.25, 6.5, 8.5);
+function popFossil(f) {
+  if (f.done) return; f.done = true;
+  for (const i of f.cells) if (grid[i] === 8) { grid[i] = 0; markDirty(i % cols, (i / cols) | 0); }
+  for (const i of f.cells) boneOf[i] = 0;
+  const c = fossilCentre(f), r = fossilR(f.F);
+  const rk = spawnRock(c.x, c.y, 0, -120, 1); if (!rk) return;
+  Object.assign(rk, { r, m: r * r * 0.025, fossil: { id: f.F.id, cond: f.cond }, col: 'rgb(226,212,180)', shade: '#6b5a3e', ore: false, gem: false, mat: 8 });
+  rk.shape = []; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; rk.shape.push(Math.cos(a) * r, Math.sin(a) * r); }
+  spawnSparks(c.x, c.y, 0, -260, 14, true); spawnDust(c.x, c.y, 0, -80, 16, 'rgb(226,212,180)'); flashes.push({ x: c.x, y: c.y, t: 0, R: r * 3 });
+  popups.push({ x: c.x, y: c.y - r - 14, text: `${f.F.name} freed: ${Math.round(f.cond * 100)}%`, t: 0, big: true });
+  sfx('fossilFree', f.cond, 0.2); buzz(60);
+}
+function ruinFossil(f) {
+  if (f.done) return; f.done = true;
+  for (const i of f.cells) { boneOf[i] = 0; if (grid[i] === 8) { const x = i % cols, y = (i / cols) | 0; grid[i] = 0; broken++; markDirty(x, y); spawnDust(x * CS + CS / 2, y * CS + CS / 2, 0, -40, 3, 'rgb(226,212,180)'); } }
+  const c = fossilCentre(f);
+  popups.push({ x: c.x, y: c.y - 20, text: `${f.F.name} crumbled`, t: 0 });
+  sfx('boneRuin', 1, 0.3); buzz(50);
+}
+let fossilT = 0;
+function updateFossils(dt) {
+  if (!fossils.length) return;
+  fossilT += dt; const check = fossilT > 0.1; if (check) fossilT = 0;
+  for (const f of fossils) {
+    if (f.done) continue;
+    f.hurt = Math.max(0, f.hurt - dt);
+    if (!check) continue;
+    let sum = 0, open = false;
+    for (const i of f.cells) {
+      if (grid[i] !== 8) continue;
+      sum += clamp(hp[i] / maxhp[i], 0, 1);
+      if (!f.seen) { const x = i % cols, y = (i / cols) | 0; if (!solidCell(x + 1, y) || !solidCell(x - 1, y) || !solidCell(x, y + 1) || !solidCell(x, y - 1)) open = true; }
+    }
+    if (open) revealFossil(f);
+    f.cond = sum / f.cells.length;
+    if (f.cond < RUIN_AT) { ruinFossil(f); continue; }
+    let held = 0; for (const j of f.ring) if (grid[j]) held++;
+    f.loose = clamp((1 - held / f.ring0) / (1 - FREE_AT), 0, 1);
+    if (f.seen && held <= Math.max(1, Math.floor(f.ring0 * FREE_AT))) popFossil(f);
+  }
+}
+// uncovered fossils get an outline (red for a moment when they're hurt) and a tag with their condition and how loose they are
+function drawFossilMarks() {
+  ctx.save();
+  for (const f of fossils) {
+    if (f.done || !f.seen) continue;
+    const red = f.hurt > 0, a = red ? 0.9 : 0.35 + 0.25 * Math.sin(tNow * 4);
+    ctx.fillStyle = red ? `rgba(255,80,60,${a})` : `rgba(255,236,190,${a})`;
+    for (const i of f.cells) {
+      if (grid[i] !== 8) continue;
+      const x = i % cols, y = (i / cols) | 0, X = x * CS, Y = y * CS, b = j => grid[j] === 8 && boneOf[j] === boneOf[i];
+      if (!b(i - cols)) ctx.fillRect(X, Y, CS, 1); if (!b(i + cols)) ctx.fillRect(X, Y + CS - 1, CS, 1);
+      if (x === 0 || !b(i - 1)) ctx.fillRect(X, Y, 1, CS); if (x === cols - 1 || !b(i + 1)) ctx.fillRect(X + CS - 1, Y, 1, CS);
+    }
+    const c = fossilCentre(f), top = Math.max(14, f.y * CS - 16), pct = Math.round(f.cond * 100);
+    ctx.font = '700 10px "Space Grotesk", system-ui, sans-serif'; ctx.textAlign = 'center';
+    const label = `${f.F.name} ${pct}%`, tw = ctx.measureText(label).width + 10;
+    ctx.fillStyle = 'rgba(20,14,10,.75)'; rr(c.x - tw / 2, top - 9, tw, 20, 4); ctx.fill();
+    ctx.fillStyle = pct >= 90 ? '#b6f5a0' : pct >= 65 ? '#ffe08a' : '#ff9a7a'; ctx.fillText(label, c.x, top - 1);
+    ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(c.x - tw / 2 + 5, top + 6, tw - 10, 2);
+    ctx.fillStyle = '#f3c25a'; ctx.fillRect(c.x - tw / 2 + 5, top + 6, (tw - 10) * f.loose, 2);
+  }
+  ctx.restore();
+}
+// a loose fossil, drawn as its bone blocks at half size
+function drawFossilRock(r) {
+  const F = FOSSIL_BY[r.fossil.id], S = 3, w = F.mask[0].length, h = F.mask.length, x0 = r.x - w * S / 2, y0 = r.y - h * S / 2;
+  if (!r.inside) { // a pale glow so you can spot it among the rubble
+    const a = 0.22 + 0.12 * Math.sin(tNow * 3 + r.ph), g = ctx.createRadialGradient(r.x, r.y, 2, r.x, r.y, r.r * 2.6);
+    g.addColorStop(0, `rgba(255,240,205,${a})`); g.addColorStop(1, 'rgba(255,240,205,0)'); ctx.fillStyle = g; ctx.fillRect(r.x - r.r * 2.6, r.y - r.r * 2.6, r.r * 5.2, r.r * 5.2);
+  }
+  ctx.fillStyle = 'rgba(30,20,12,.55)';
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (F.mask[y][x] !== '.') ctx.fillRect(x0 + x * S - 1, y0 + y * S - 1, S + 2, S + 2);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = F.mask[y][x]; if (ch === '.') continue; const v = (hash(x + 40, y + 40) - 0.5) * 14;
+    ctx.fillStyle = ch === 'o' ? `rgb(${168 + v | 0},${150 + v | 0},${118 + v | 0})` : `rgb(${226 + v | 0},${212 + v | 0},${180 + v | 0})`; ctx.fillRect(x0 + x * S, y0 + y * S, S, S); }
+  if (r.fossil.cond < 0.9) { ctx.strokeStyle = 'rgba(60,40,24,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0 + w * S * 0.3, y0); ctx.lineTo(x0 + w * S * 0.45, y0 + h * S * 0.5); ctx.lineTo(x0 + w * S * 0.35, y0 + h * S); ctx.stroke(); }
+}
+// the shelf in the shop: every fossil kind has a place; the ones you've found sit there, the rest are dark outlines
+function drawFossilShelf() {
+  const x0 = -SW * 0.45, x1 = -SW * 0.1, y0 = H * 0.2, rowH = Math.min(H * 0.17, 64), have = save.fossils || {};
+  const n = FOSSILS.length, per = 4, slotW = (x1 - x0) / per, S = clamp(Math.floor(slotW / 12), 3, 6);
+  ctx.font = '700 10px "Space Grotesk", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const found = FOSSILS.filter(F => have[F.id]).length;
+  ctx.fillStyle = 'rgba(243,194,90,.75)'; ctx.fillText(`FOSSILS ${found}/${n}`, (x0 + x1) / 2, y0 - 12);
+  shop.shelf = [];
+  for (let k = 0; k < n; k++) {
+    const F = FOSSILS[k], row = (k / per) | 0, col = k % per, cx = x0 + slotW * (col + 0.5), by = y0 + rowH * (row + 1);
+    if (col === 0) { // the board
+      ctx.fillStyle = '#4a3019'; ctx.fillRect(x0 - 6, by, x1 - x0 + 12, 5); ctx.fillStyle = 'rgba(255,220,160,.15)'; ctx.fillRect(x0 - 6, by, x1 - x0 + 12, 1);
+      ctx.fillStyle = '#2b1a0d'; ctx.fillRect(x0 + 4, by + 5, 3, 6); ctx.fillRect(x1 - 7, by + 5, 3, 6);
+    }
+    const w = F.mask[0].length, h = F.mask.length, fx = cx - w * S / 2, fy = by - h * S - 2, cond = have[F.id] || 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = F.mask[y][x]; if (ch === '.') continue;
+      if (!cond) ctx.fillStyle = 'rgba(10,6,4,.55)';
+      else { const v = (hash(x + k * 9, y + 40) - 0.5) * 14; ctx.fillStyle = ch === 'o' ? `rgb(${168 + v | 0},${150 + v | 0},${118 + v | 0})` : `rgb(${226 + v | 0},${212 + v | 0},${180 + v | 0})`; }
+      ctx.fillRect(fx + x * S, fy + y * S, S, S); }
+    const fl = (shop.shelfFlash && shop.shelfFlash[F.id]) || 0;
+    if (fl > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(cx, fy + h * S / 2, 2, cx, fy + h * S / 2, 40); g.addColorStop(0, `rgba(255,230,160,${fl * 0.7})`); g.addColorStop(1, 'rgba(255,230,160,0)'); ctx.fillStyle = g; ctx.fillRect(cx - 40, fy + h * S / 2 - 40, 80, 80); ctx.restore(); }
+    if (cond) { ctx.fillStyle = 'rgba(234,223,206,.55)'; ctx.fillText(`${Math.round(cond * 100)}%`, cx, by + 14); }
+    shop.shelf.push({ F, x0: cx - slotW / 2, x1: cx + slotW / 2, y0: by - rowH, y1: by + 18 });
+  }
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+}
+// what the golem pays for a fossil: a full finder's fee for one that goes on the shelf (a new kind, or a better one),
+// half for the rest; the field journal adds half again
+function fossilPay(id, cond, best) { const F = FOSSIL_BY[id], j = (save.lv.fossil || 0) >= 2 ? 1.5 : 1; return Math.round(F.fee * cond * j * (cond > (best || 0) ? 1 : 0.5)); }
 // ---------- fractures: the pickaxe's critical hits ----------
 // A strike can crit (often when charged) and crack the rock. A crack is a long, one-block-wide pixel line that zips deep
 // into the rock away from the open face, with side branches; the darker a block on it, the weaker it is. It lives in the rock, so later strikes anywhere near
@@ -926,6 +1146,7 @@ function lootBreak(f, i) {
   const m = grid[i]; if (!m || m === 9) return; // a shatter breaks through anything but bedrock, dark rock too
   const x = i % cols, y = (i / cols) | 0;
   grid[i] = 0; broken++; markDirty(x, y);
+  if (m === 8) { boneHit(i, true); return; }
   // plain rock just crumbles away; gold and gems drop out right where they were in the wall
   if (isGem(m) || (m === 3 && Math.random() < 0.5)) { chiselling = true; spawnRock(x * CS + CS / 2, y * CS + CS / 2, 0, 0, m); chiselling = false; }
   else if (Math.random() < 0.25) spawnSmoke(x * CS + CS / 2, y * CS + CS / 2, 1);
@@ -1037,7 +1258,7 @@ function crumbleCrumbs(cx, cy, cr, vx, vy) {
   for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
     if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
     const i0 = gy * cols + gx, m0 = grid[i0];
-    if (!m0 || m0 === 9 || seen.has(i0)) continue;
+    if (!m0 || m0 === 9 || m0 === 8 || seen.has(i0)) continue;
     // flood the connected piece of the same kind (hard) or of any rock (for specks), stopping once it's clearly big
     const same = m0 === 2, stack = [i0], piece = [], LIMIT = same ? 5 : 3;
     seen.add(i0);
@@ -1052,7 +1273,7 @@ function crumbleCrumbs(cx, cy, cr, vx, vy) {
         else if (mj === 9) piece.length = LIMIT + 1;
       }
     }
-    if (piece.length > (same ? 4 : 2)) continue;
+    if (piece.length > (same ? 4 : 2) || piece.some(i => grid[i] === 8)) continue;
     for (const i of piece) {
       const x = i % cols, y = (i / cols) | 0, m = grid[i];
       grid[i] = 0; broken++; markDirty(x, y);
@@ -1252,6 +1473,7 @@ function stepBag() {
   updateBagInfo();
 }
 function rockVsBag(r) {
+  const R = r.r;
   const b = bag.bbox;
   if (r.x < b.x0 - 4 || r.x > b.x1 + 4 || r.y < b.y0 - 4 || r.y > b.y1 + 4) return;
   const P = bag.pts, N = bag.N, sgn = bag.sgn, th = 1.5;
@@ -1260,21 +1482,21 @@ function rockVsBag(r) {
   // Only a full pouch closes it to rocks coming in.
   const segs = !r.inside && bag.count >= bagMax() ? N : N - 1;
   // a rock you've brought to the opening gets eased in: it stretches the drawstring round itself and slips past the neck
-  const coax = !r.inside && r.feed > 0 && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap + 10;
+  const coax = !r.inside && r.feed > 0 && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < R + bag.gap + 10;
   if (coax) {
-    const a = P[0], c = P[N - 1], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1, want = r.r * 2 + 2;
+    const a = P[0], c = P[N - 1], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1, want = R * 2 + 2;
     if (d < want) { const k = (want - d) / d * 0.25; a.x -= dx * k; a.y -= dy * k; c.x += dx * k; c.y += dy * k; }
   }
   for (let i = 0; i < segs; i++) {
     const a = P[i], c = P[(i + 1) % N], ex = c.x - a.x, ey = c.y - a.y, l2 = ex * ex + ey * ey || 1;
     let t = ((r.x - a.x) * ex + (r.y - a.y) * ey) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const qx = a.x + ex * t, qy = a.y + ey * t, dx = r.x - qx, dy = r.y - qy, rr = r.r + th, d2 = dx * dx + dy * dy;
+    const qx = a.x + ex * t, qy = a.y + ey * t, dx = r.x - qx, dy = r.y - qy, rr = R + th, d2 = dx * dx + dy * dy;
     if (d2 >= rr * rr) continue;
     if (coax && (i <= 2 || i >= N - 4)) continue;
     const l = Math.sqrt(l2), nx = ey * sgn / l, ny = -ex * sgn / l, d = Math.sqrt(d2);
     // the lip of the opening is a rope edge: a rock just slides off it on whichever side it is
     // (only right at the opening, so a rock thrown against the neck can't pop through it)
-    const lip = (i === 0 || i === N - 2) && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap * 0.5 + 3;
+    const lip = (i === 0 || i === N - 2) && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < R + bag.gap * 0.5 + 3;
     let mx, my, amt;
     if (lip) {
       const want = r.inside ? -1 : 1;
@@ -1293,12 +1515,12 @@ function rockVsBag(r) {
     r.touch = true;
   }
   const inside = inPoly(P, r.x, r.y);
-  if (inside && !r.inside) { r.inside = true; r.held = false; r.feed = 0; buzz(6); sfx('pouchIn', r.ore || r.gem ? 1 : 0, 0.05); }
+  if (inside && !r.inside) { r.inside = true; r.held = false; r.feed = 0; buzz(6); sfx('pouchIn', valuable(r) ? 1 : 0, 0.05); }
   else if (!inside && r.inside) {
     // went out through the opening: it's simply a loose rock now, moving as it was
     const h0 = P[0], h1 = P[N - 1];
     const sm = (h1.x - h0.x) * (r.y - h0.y) - (h1.y - h0.y) * (r.x - h0.x), sc = (h1.x - h0.x) * (bag.cen.y - h0.y) - (h1.y - h0.y) * (bag.cen.x - h0.x);
-    const byMouth = Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < bag.gap * 0.5 + r.r * 2 + 6;
+    const byMouth = Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < bag.gap * 0.5 + R * 2 + 6;
     if (sm * sc <= 0 && byMouth) { r.inside = false; r.feed = 0; r.noFeed = 1.2; }
     else { // slipped through the mesh itself: put it back in without giving it speed (a speed kick here made rocks rattle and the pouch spin)
       const dx = (bag.cen.x - r.x) * 0.15, dy = (bag.cen.y - r.y) * 0.15;
@@ -1347,7 +1569,12 @@ cvs.addEventListener('pointerdown', e => {
   const p = toWorld(e);
   // tapping the shopkeeper (or what he's saying) sells what's in the pouch on the table
   if (camX < -SW * 0.5) { const k = shop.keeperBox, bb = shop.bubble, inK = p.x > k.x0 && p.x < k.x1 && p.y > k.y0 && p.y < k.y1, inB = bb && p.x > bb.x0 && p.x < bb.x1 && p.y > bb.y0 && p.y < bb.y1;
-    if ((inK || inB) && sell()) { e.preventDefault(); return; } }
+    if ((inK || inB) && sell()) { e.preventDefault(); return; }
+    for (const sl of shop.shelf || []) if (p.x > sl.x0 && p.x < sl.x1 && p.y > sl.y0 && p.y < sl.y1) {
+      const c = (save.fossils || {})[sl.F.id];
+      popups.push({ x: (sl.x0 + sl.x1) / 2, y: sl.y0 + 6, text: c ? `${sl.F.name}, ${Math.round(c * 100)}%` : `Not found yet (depth ${sl.F.d}+)`, t: 0 });
+      sfx('click', 1, 0.05); e.preventDefault(); return;
+    } }
   pointers.set(e.pointerId, p);
   try { cvs.setPointerCapture(e.pointerId); } catch (err) { }
   if (bag.carry === null && Math.hypot(p.x - bag.mouth.x, p.y - bag.mouth.y) < 18 + bag.gap) {
@@ -1497,18 +1724,22 @@ function updateHud() {
 // light runs down the branch into the new node and it bursts open.
 const TREE_BRANCHES = [
   { k: 'pick', ang: 0, icon: 'pick' },
-  { k: 'shovel', ang: -1.0, icon: 'shovel' },
-  { k: 'chisel', ang: -2.15, icon: 'chisel' },
+  { k: 'shovel', ang: -0.9, icon: 'shovel' },
+  { k: 'chisel', ang: -2.1, icon: 'chisel' },
   { k: 'pouch', ang: 1.0, icon: 'pouch' },
-  { k: 'belt', ang: 2.15, icon: 'dyn' }
+  { k: 'belt', ang: 2.15, icon: 'dyn' },
+  { k: 'magnet', ang: Math.PI, icon: 'magnet' },
+  { k: 'gold', ang: -1.2, icon: 'gold', from: 'chisel:1' },
+  { k: 'fossil', ang: -3.1, icon: 'bone', from: 'chisel:1' }
 ];
 function treeBuild() {
   const N = [{ id: 'root', k: null, lv: 0, x: 0, y: 0, icon: 'fist', parent: null }];
   for (const b of TREE_BRANCHES) {
     const lad = LADDERS[b.k], ux = Math.cos(b.ang), uy = Math.sin(b.ang), nx = -uy, ny = ux;
+    const o = b.from ? N.find(n => n.id === b.from) : { x: 0, y: 0 }, d0 = b.from ? 130 : 110, step = b.from ? 105 : 100;
     lad.forEach((L, i) => {
-      const d = 110 + i * 100, wob = Math.sin((i + 1) * 1.3 + b.ang * 2) * 16;
-      N.push({ id: `${b.k}:${i + 1}`, k: b.k, lv: i + 1, x: ux * d + nx * wob, y: uy * d + ny * wob, icon: b.icon, parent: i ? `${b.k}:${i}` : 'root' });
+      const d = d0 + i * step, wob = Math.sin((i + 1) * 1.3 + b.ang * 2) * (b.from ? 8 : 16);
+      N.push({ id: `${b.k}:${i + 1}`, k: b.k, lv: i + 1, x: o.x + ux * d + nx * wob, y: o.y + uy * d + ny * wob, icon: b.icon, parent: i ? `${b.k}:${i}` : (b.from || 'root') });
     });
   }
   // dynamite sticks hang off the first belt node: buy them again and again
@@ -1522,6 +1753,7 @@ function nodeState(n) { // owned | next | locked
   if (n.id === 'root') return 'owned';
   if (n.k === 'stick') return (save.dynamite || 0) >= dynMax() ? 'owned' : 'next';
   const lv = save.lv[n.k] || 0;
+  if (lv < n.lv && n.lv === 1 && n.parent !== 'root' && nodeState(treeNode(n.parent)) !== 'owned') return 'locked'; // a side branch opens once its tool is yours
   return lv >= n.lv ? 'owned' : lv === n.lv - 1 ? 'next' : 'locked';
 }
 function canAfford(d) { return save.coins >= (d.price || 0) && (save.emeralds || 0) >= (d.em || 0) && (save.rubies || 0) >= (d.ru || 0); }
@@ -1669,6 +1901,9 @@ function treeIcon(c, icon, r, col) {
   else if (icon === 'chisel') { c.beginPath(); c.moveTo(-10, 10); c.lineTo(4, -4); c.lineWidth = 5; c.stroke(); c.beginPath(); c.moveTo(4, -4); c.lineTo(11, -11); c.lineWidth = 2; c.stroke(); }
   else if (icon === 'pouch') { c.beginPath(); c.arc(0, 3, 9, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(-4, -6); c.lineTo(0, -11); c.lineTo(4, -6); c.stroke(); }
   else if (icon === 'dyn' || icon === 'stick') { c.save(); c.rotate(-0.6); c.fillRect(-10, -4, 20, 8); c.restore(); c.beginPath(); c.moveTo(-8, 5); c.quadraticCurveTo(-13, 9, -12, 13); c.lineWidth = 1.6; c.stroke(); if (icon === 'stick') { c.beginPath(); c.arc(-12, 13, 2.5, 0, Math.PI * 2); c.fill(); } }
+  else if (icon === 'gold') { c.beginPath(); c.moveTo(-9, 4); c.lineTo(-4, -6); c.lineTo(5, -7); c.lineTo(10, 2); c.lineTo(4, 9); c.lineTo(-6, 8); c.closePath(); c.fill(); c.save(); c.globalAlpha = 0.5; c.fillStyle = '#fff'; c.fillRect(-3, -4, 4, 3); c.restore(); }
+  else if (icon === 'bone') { c.lineWidth = 4; c.beginPath(); c.moveTo(-7, 7); c.lineTo(7, -7); c.stroke(); for (const [x, y] of [[-9, 5], [-5, 9], [9, -5], [5, -9]]) { c.beginPath(); c.arc(x, y, 3.2, 0, Math.PI * 2); c.fill(); } }
+  else if (icon === 'magnet') { c.lineWidth = 5; c.beginPath(); c.arc(0, -1, 8, Math.PI, 0); c.lineTo(8, 9); c.moveTo(-8, -1); c.lineTo(-8, 9); c.stroke(); c.save(); c.globalAlpha = 0.6; c.fillStyle = '#fff'; c.fillRect(-11, 6, 6, 4); c.fillRect(5, 6, 6, 4); c.restore(); }
   else if (icon === 'fist') { c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.stroke(); for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 5 - 2, -6); c.lineTo(i * 5 - 2, -1); c.stroke(); } }
   c.restore();
 }
@@ -1819,7 +2054,7 @@ function stepPick() {
     if (load < 18) {
       const g = wpt(0, 0), dir = right ? 1 : -1; let best = null, bd = 1e9;
       for (const r of rocks) {
-        if (r.inside || r.held || r.sh || r.feed > 0 || (pick.tool === 'sieve' && !(r.ore || r.gem))) continue;
+        if (r.inside || r.held || r.sh || r.feed > 0 || (pick.tool === 'sieve' && !valuable(r))) continue;
         const dx = (r.x - g.x) * dir, dy = r.y - g.y;
         if (dx < pick.blade0 * 0.6 || dx > pick.blade1 + 40 || dy < -6 || dy > pick.blade1) continue;
         const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = Math.atan2(dy, dx); }
@@ -1964,8 +2199,11 @@ function chiselHit(x, y, vx, vy, along, mat) {
   }
   for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
     const d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y); if (d > rad) continue;
+    // the chisel works round bone; only a hard ram chips it, and never with the fine point
+    if (gx >= 0 && gy >= 0 && gx < cols && gy < rows && grid[gy * cols + gx] === 8) { if (k > 0.55 && !(save.lv.fossil >= 1)) damageCell(gx, gy, 0.3 * k, vx, vy); continue; }
     chiselling = true; damageCell(gx, gy, (0.45 + k * 3) * (1 - d * 0.6 / rad), vx, vy); chiselling = false;
   }
+  if (mat === 8) { sfx('boneTick', k, 0.05); spawnDust(x, y, -vx, -vy, 2, 'rgb(226,212,180)'); }
   if (mat === 3) spawnSparks(x, y, vx, vy, 4 + (k * 10 | 0), true); else spawnSmoke(x, y, 1 + (k * 3 | 0));
   spawnDust(x, y, -vx, -vy, 3 + (k * 10 | 0), 'rgb(160,148,136)');
   shake = Math.min(6, shake + 0.3 + k * 2.5); buzz(6 + k * 24); sfx('chisel', k, 0.04); if (mat === 3) sfx('gold', k * 0.5, 0.08);
@@ -1988,7 +2226,7 @@ function shovelRocks() {
       r.x = p.x; r.y = p.y; r.px = p.x - v.x * DT; r.py = p.y - v.y * DT;
       continue;
     }
-    if (r.inside || r.held || r.feed > 0 || n >= (save.lv.shovel >= 2 ? 28 : 18) || (pick.tool === 'sieve' && !(r.ore || r.gem))) continue;
+    if (r.inside || r.held || r.feed > 0 || n >= (save.lv.shovel >= 2 ? 28 : 18) || (pick.tool === 'sieve' && !valuable(r))) continue;
     const dx = r.x - pick.cx, dy = r.y - pick.cy;
     const g = rel(0, 0); const la = (dx - g.x) * ux + (dy - g.y) * uy, lb = (dx - g.x) * nx + (dy - g.y) * ny;
     if (la < pick.Ls * 0.1 || la > pick.blade1 + r.r + 8 || Math.abs(lb) > r.r + 10) continue; // anything resting on the upper side rides along
@@ -2038,6 +2276,7 @@ function stepRocks() {
   if (grabAt && grabPtr !== null && Math.hypot(grabAt.x - bag.mouth.x, grabAt.y - bag.mouth.y) < 26 + bag.gap) {
     for (const r of rocks) if (r.held) { r.held = false; r.feed = 3; r.px = r.x - (r.x - r.px) * 0.3; r.py = r.y - (r.y - r.py) * 0.3; }
   }
+  const magR = save.lv.magnet && bag.cen.x >= 0 && !bag.spill && bag.count < bagMax() && bag.carry === null ? lvOf('magnet').R : 0;
   for (let k = 0; k < n; k++) {
     const r = rocks[k];
     let vx = (r.x - r.px) * 0.9985, vy = (r.y - r.py) * 0.9985;
@@ -2047,6 +2286,10 @@ function stepRocks() {
     if (r.held && grabAt) {
       r.x += (grabAt.x + r.ox - r.x) * 0.2; r.y += (grabAt.y + r.oy - r.y) * 0.2;
       r.px += (r.x - r.px) * 0.12; r.py += (r.y - r.py) * 0.12;
+    }
+    if (magR > 0 && !r.inside && !r.held && (r.ore || r.gem) && !r.sh) {
+      const dx = bag.mouth.x - r.x, dy = bag.mouth.y - r.y, d = Math.hypot(dx, dy);
+      if (d < magR && d > 1) { const a = (2700 + 2400 * (1 - d / magR)) * DT * DT; r.x += dx / d * a; r.y += dy / d * a; r.px += (r.x - r.px) * 0.015; r.py += (r.y - r.py) * 0.015; if (Math.random() < 0.01) spawnSparks(r.x, r.y, dx / d * 80, dy / d * 80, 1, true); }
     }
     if (!r.inside && !r.held) {
       if (r.noFeed > 0) r.noFeed -= DT;
@@ -2084,7 +2327,7 @@ function stepRocks() {
   }
   // the pickaxe's handle passes through loose rocks; only the head shoves them, so swings don't snag on rubble
   const caps = pick.tool === 'pick' ? pickCapsules().slice(1) : pickCapsules();
-  let count = 0, gold = 0, gems = 0, rubies = 0, area = 0;
+  let count = 0, gold = 0, gems = 0, rubies = 0, fos = 0, area = 0;
   for (let k = 0; k < n; k++) {
     const r = rocks[k];
     const bx0 = r.x, by0 = r.y;
@@ -2094,7 +2337,7 @@ function stepRocks() {
       if (c > BC) { r.px += cx - cx * BC / c; r.py += cy - cy * BC / c; } }
     collideRockGrid(r);
     // plain rock rattles straight through the sieve's mesh; only gold and gems stay on it
-    const sifted = pick.tool === 'sieve' && !(r.ore || r.gem);
+    const sifted = pick.tool === 'sieve' && !valuable(r);
     if (sifted && !r.inside && !r.held && Math.hypot(r.x - pick.cx, r.y - pick.cy) < pick.Ls && Math.hypot(pick.vx, pick.vy) > 150) sfx('sift', 1, 0.07);
     if (!r.inside && !r.sh && !sifted && !(r.feed > 0 && isScoop())) rockVsPick(r, caps); // rocks tipped off the shovel into the pouch pass the blade
     if (!r.held && (r.floor || r.touch)) {
@@ -2105,7 +2348,7 @@ function stepRocks() {
       r.px = r.x - vx; r.py = r.y - vy;
     }
     if (r.inside) {
-      count++; area += r.r * r.r * 3.4; if (r.ore) gold++; if (r.gem && !r.ruby) gems++; if (r.ruby) rubies++;
+      count++; area += r.r * r.r * 3.4; if (r.ore) gold++; if (r.gem && !r.ruby) gems++; if (r.ruby) rubies++; if (r.fossil) fos++;
       // inside a soft pouch a rock can't rattle around fast; cap its speed relative to the pouch
       if (bag.vmx !== undefined) {
         const rx = r.x - r.px - bag.vmx, ry = r.y - r.py - bag.vmy, rv = Math.hypot(rx, ry), RC = 260 * DT;
@@ -2122,7 +2365,7 @@ function stepRocks() {
       spawnSmoke(r.x, r.y - 2, 3); spawnSparks(r.x, r.y, 0, -300, 6, true); buzz(6); sfx('lava', 1, 0.12);
     }
   }
-  bag.count = count; bag.gold = gold; bag.gems = gems; bag.rubies = rubies;
+  bag.count = count; bag.gold = gold; bag.gems = gems; bag.rubies = rubies; bag.fossils = fos;
   bag.insideArea = area;
   const target = clamp(Math.sqrt(1 + area * 1.15 / bag.baseArea), 1, 4.5);
   bag.growth += (target - bag.growth) * 0.01;
@@ -2301,6 +2544,10 @@ function explode(x, y, a) {
   }
   { const g = wpt(0, 0), dx = g.x - x, dy = g.y - y, d = Math.hypot(dx, dy); if (d < R * 1.8 && d > 1 && !pick.stuck) { const kick = (1 - d / (R * 1.8)) * 700; pick.vx += dx / d * kick; pick.vy += dy / d * kick - 200; } }
   for (const f of fractures) if (f.boom < 0) for (const [i] of f.cells) { if (Math.hypot((i % cols) * CS - x, ((i / cols) | 0) * CS - y) < R * 1.6) { addStack(f, x, y, 2); break; } }
+  for (const f of fossils) if (!f.done) for (const i of f.cells) { // the shock cracks bone well beyond the hole it blows
+    if (grid[i] !== 8) continue; const d = Math.hypot((i % cols) * CS + CS / 2 - x, ((i / cols) | 0) * CS + CS / 2 - y); if (d > R * 1.8) continue;
+    damageCell(i % cols, (i / cols) | 0, 0.55 * (1 - d / (R * 1.8)) * MAT[8].hp, 0, 0);
+  }
   chargedBurst(x, y, 0, -400); chargedBurst(x, y, 0, 400);
   for (let k = 0; k < 14; k++) spawnSmoke(x + (Math.random() - 0.5) * R, y + (Math.random() - 0.5) * R, 2);
   flashes.push({ x, y, t: 0, R: R * 2.4 });
@@ -2553,14 +2800,17 @@ function drawBagFront() {
   ctx.font = '600 12px "Space Grotesk", system-ui, sans-serif';
   ctx.textBaseline = 'bottom';
   ctx.fillStyle = 'rgba(234,223,206,.85)';
+  if (shop.quote && shop.quoteT > 0.5) return; // on the bench, the golem's already reading it out
   const label = bag.count >= bagMax() ? `FULL (${bag.count})` : `${bag.count} rock${bag.count === 1 ? '' : 's'}`, lx = Math.max(camX + 6, b.x0), ly = b.y0 - 4;
   ctx.fillText(label, lx, ly);
   let w = ctx.measureText(label + '  ').width;
   if (bag.gold) { ctx.fillStyle = '#f3c25a'; ctx.fillText(`${bag.gold} gold`, lx + w, ly); w += ctx.measureText(`${bag.gold} gold  `).width; }
   if (bag.gems) { ctx.fillStyle = '#7dffb8'; ctx.fillText(`${bag.gems} emerald${bag.gems > 1 ? 's' : ''}`, lx + w, ly); w += ctx.measureText(`${bag.gems} emeralds  `).width; }
-  if (bag.rubies) { ctx.fillStyle = '#ff8aa0'; ctx.fillText(`${bag.rubies} rub${bag.rubies > 1 ? 'ies' : 'y'}`, lx + w, ly); }
+  if (bag.rubies) { ctx.fillStyle = '#ff8aa0'; ctx.fillText(`${bag.rubies} rub${bag.rubies > 1 ? 'ies' : 'y'}`, lx + w, ly); w += ctx.measureText(`${bag.rubies} rubies  `).width; }
+  if (bag.fossils) { ctx.fillStyle = '#f1e2bf'; ctx.fillText(`${bag.fossils} fossil${bag.fossils > 1 ? 's' : ''}`, lx + w, ly); }
 }
 function drawRock(r) {
+  if (r.fossil) { drawFossilRock(r); return; }
   const s = r.shape;
   ctx.beginPath(); ctx.moveTo(r.x + s[0], r.y + s[1]);
   for (let k = 2; k < s.length; k += 2) ctx.lineTo(r.x + s[k], r.y + s[k + 1]);
@@ -2634,11 +2884,13 @@ function drawPower() {
 // ---------- shop drawing ----------
 const PRICE = { stone: 1, hard: 3, gold: 10, gem: 40 };
 function sell() {
-  const q = shop.quote; if (!q || !(q.total || q.gem || q.ruby)) return false;
-  save.coins += q.total; save.emeralds = (save.emeralds || 0) + q.gem; save.rubies = (save.rubies || 0) + q.ruby; persist(); sfx('sell', bag.count, 0.3);
+  const q = shop.quote; if (!q || !(q.total || q.gem || q.ruby || q.fos)) return false;
+  save.coins += q.total; save.emeralds = (save.emeralds || 0) + q.gem; save.rubies = (save.rubies || 0) + q.ruby;
+  if (q.shelfNew.length) { save.fossils = q.best; shop.shelfFlash = shop.shelfFlash || {}; for (const id of q.shelfNew) shop.shelfFlash[id] = 2.5; setTimeout(() => sfx('fossilFree', 1, 0.2), 450); }
+  persist(); sfx('sell', bag.count, 0.3);
   const k = shop.keeperBox;
   for (let i = rocks.length - 1; i >= 0; i--) { const r = rocks[i]; if (!r.inside) continue; if (Math.random() < 0.5) spawnSparks(r.x, r.y, (k.x0 - r.x) * 2, -200, 1, true); rocks.splice(i, 1); }
-  bag.count = 0; bag.gold = 0; bag.gems = 0; bag.rubies = 0; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
+  bag.count = 0; bag.gold = 0; bag.gems = 0; bag.rubies = 0; bag.fossils = 0; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
   buzz(40); updateHud();
   return true;
 }
@@ -2646,14 +2898,18 @@ let coinPop = 0;
 function updateQuote(dt) {
   if (shop.thanksT > 0) shop.thanksT -= dt;
   coinPop = Math.max(0, coinPop - dt * 2);
+  if (shop.shelfFlash) for (const id in shop.shelfFlash) shop.shelfFlash[id] = Math.max(0, shop.shelfFlash[id] - dt);
   const bx0 = shop.benchX0 * CS, bx1 = shop.benchX1 * CS, top = shop.benchRow * CS, b = bag.bbox;
   const onBench = bag.carry === null && b && bag.cen.x > bx0 && bag.cen.x < bx1 && b.y1 - 12 < top + 4 && b.y1 - 12 > top - 30 && Math.hypot(bag.vmx || 0, bag.vmy || 0) < 0.5;
   if (onBench) {
-    let stone = 0, hard = 0, gold = 0, gem = 0, ruby = 0;
-    for (const r of rocks) if (r.inside) { if (r.ruby) ruby++; else if (r.gem) gem++; else if (r.ore) gold++; else if (r.mat === 2) hard++; else stone++; }
+    let stone = 0, hard = 0, gold = 0, gem = 0, ruby = 0; const fos = [];
+    for (const r of rocks) if (r.inside) { if (r.fossil) fos.push(r.fossil); else if (r.ruby) ruby++; else if (r.gem) gem++; else if (r.ore) gold++; else if (r.mat === 2) hard++; else stone++; }
     shop.quoteT = Math.min(1, shop.quoteT + dt * 3);
+    // fossils: the best of each kind goes on your shelf with a full finder's fee; the rest he buys at half
+    fos.sort((a, b) => b.cond - a.cond); const best = Object.assign({}, save.fossils || {}); let fee = 0; const shelfNew = [];
+    for (const f of fos) { fee += fossilPay(f.id, f.cond, best[f.id]); if (f.cond > (best[f.id] || 0)) { shelfNew.push(f.id); best[f.id] = f.cond; } }
     // gems aren't sold: you keep them to pay for the big upgrades
-    shop.quote = { stone, hard, gold, gem, ruby, total: stone * PRICE.stone + hard * PRICE.hard + gold * PRICE.gold };
+    shop.quote = { stone, hard, gold, gem, ruby, fos: fos.length, fee, shelfNew, best, total: stone * PRICE.stone + hard * PRICE.hard + gold * PRICE.gold + fee };
   } else { shop.quoteT = Math.max(0, shop.quoteT - dt * 3); if (shop.quoteT === 0) shop.quote = null; }
 }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -2715,6 +2971,7 @@ function drawShopBack() {
     ctx.fillStyle = 'rgba(40,24,12,.4)'; ctx.fillRect(lx * CS + CS - 2, gy * CS, 2, CS);
   }
   ctx.fillStyle = 'rgba(255,220,160,.18)'; ctx.fillRect(bx0, by, bx1 - bx0, 2);
+  drawFossilShelf();
 }
 function drawShopFront() {
   // the shopkeeper: a golem of stone blocks with gems set in him, in the same block size as the rock
@@ -2759,12 +3016,13 @@ function drawShopFront() {
   const q = shop.quote, a = shop.quoteT;
   let lines;
   if (q && a > 0) {
-    if (!q.stone && !q.hard && !q.gold && !q.gem && !q.ruby) lines = ['Empty pouch.', 'Nothing to pay for.'];
+    if (!q.stone && !q.hard && !q.gold && !q.gem && !q.ruby && !q.fos) lines = ['Empty pouch.', 'Nothing to pay for.'];
     else {
-      const parts = []; if (q.stone) parts.push(`${q.stone} stone`); if (q.hard) parts.push(`${q.hard} hard`); if (q.gold) parts.push(`${q.gold} gold`);
+      const parts = []; if (q.stone) parts.push(`${q.stone} stone`); if (q.hard) parts.push(`${q.hard} hard`); if (q.gold) parts.push(`${q.gold} gold`); if (q.fos) parts.push(`${q.fos} fossil${q.fos > 1 ? 's' : ''}`);
       const keep = []; if (q.gem) keep.push(`${q.gem} emerald${q.gem > 1 ? 's' : ''}`); if (q.ruby) keep.push(`${q.ruby} rub${q.ruby > 1 ? 'ies' : 'y'}`);
       lines = [];
       if (parts.length) lines.push(parts.join(', '), `I'll give you ${q.total} coin${q.total === 1 ? '' : 's'}.`);
+      if (q.shelfNew.length) lines.push(`For your shelf: ${[...new Set(q.shelfNew)].map(id => FOSSIL_BY[id].name).join(', ')}!`);
       if (keep.length) lines.push(`You keep ${keep.join(' and ')}.`);
       lines.push(parts.length ? 'Tap me to sell.' : 'Tap me to bank them.');
     }
@@ -2809,6 +3067,7 @@ function render() {
   ctx.globalAlpha = 1;
   if (camX < -0.5) drawShopFront();
   drawFractures();
+  if (camX > -SW + 0.5 && !depthSlide) drawFossilMarks();
   drawFx();
   if (!dyn.mode) drawTool();
   drawItems();
@@ -2970,7 +3229,7 @@ function tick(now) {
   const bb = bag.bbox;
   if (bb) for (const p of pointers.values()) if (p.x > bb.x0 && p.x < bb.x1 && p.y > bb.y0 - 20 && p.y < bb.y1) over = true;
   bag.alpha += ((over ? 0.25 : 1) - bag.alpha) * Math.min(1, dt * 10);
-  updateDust(dt); updateFx(dt); updateFractures(dt);
+  updateDust(dt); updateFx(dt); updateFractures(dt); updateFossils(dt);
   if ((settleT -= dt) <= 0 && broken !== settleBroken) { settleT = 0.12; settleBroken = broken; settleGrid(); }
   if (depthSlide) { depthSlide.t += dt / 0.9; if (depthSlide.t >= 1) depthSlide = null; }
   if (depthBanner > 0) depthBanner -= dt;
@@ -3043,6 +3302,14 @@ window.__pit = {
   fillGems: (e, r) => { for (let k = 0; k < e + r; k++) setTimeout(() => spawnRock(bag.cen.x + (Math.random() - 0.5) * 6, bag.cen.y, 0, 0, k < e ? 6 : 7), k * 150); },
   wallGems: () => ({ em: goldCells.filter(g => g.gem && !g.ruby && grid[g.i]).length, ru: goldCells.filter(g => g.ruby && grid[g.i]).length }),
   quote: () => shop.quote,
+  fossils: () => fossils.map(f => ({ id: f.F.id, x: f.x, y: f.y, w: f.F.mask[0].length, h: f.F.mask.length, seen: f.seen, done: f.done, cond: +f.cond.toFixed(2), loose: +f.loose.toFixed(2), cells: f.cells.filter(i => grid[i] === 8).length, n0: f.cells.length })),
+  fossilRocks: () => rocks.filter(r => r.fossil).map(r => ({ id: r.fossil.id, cond: +r.fossil.cond.toFixed(2), inside: r.inside, x: r.x | 0, y: r.y | 0 })),
+  shelf: () => save.fossils || {},
+  setLv: (k, n) => { save.lv[k] = n; persist(); updateHud(); },
+  chiselCell: (gx, gy, k) => { chiselHit(gx * CS + CS / 2, gy * CS + CS / 2, 300, 0, 130 + k * 1000, matAt(gx * CS + CS / 2, gy * CS + CS / 2)); },
+  cellMat: (gx, gy) => grid[gy * cols + gx],
+  spawnOre: (x, y) => { chiselling = true; spawnRock(x, y, 0, 0, 3); chiselling = false; },
+  fillFossil: (id, cond) => { const r = spawnRock(bag.cen.x, bag.cen.y - 4, 0, 0, 1); const F = FOSSIL_BY[id]; const rr0 = fossilR(F); Object.assign(r, { r: rr0, m: rr0 * rr0 * 0.025, fossil: { id, cond }, ore: false, gem: false, mat: 8 }); },
   gems: (e, r) => { save.emeralds = e; save.rubies = r; persist(); updateHud(); },
   lv: () => Object.assign({}, save.lv),
   treeState: () => tree.open ? { sel: tree.sel, cx: tree.cx | 0, cy: tree.cy | 0, nodes: tree.nodes.map(n => n.id + ':' + nodeState(n)).join(' ') } : null,
