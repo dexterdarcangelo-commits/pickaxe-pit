@@ -31,12 +31,13 @@ body{position:relative}
 .depth{font:600 12px var(--display);color:var(--ink);opacity:.8;margin-left:6px;padding-left:9px;border-left:1px solid rgba(234,223,206,.2)}
 .coin{display:inline-block;width:12px;height:12px;background:#f3c25a;box-shadow:inset -3px -3px 0 #b8862a,inset 2px 2px 0 #ffe39a}
 #tools{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;pointer-events:auto}
-#tools button,#storeBtn{font:600 12px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(234,223,206,.18);padding:8px 10px;border-radius:8px;letter-spacing:.03em;min-height:36px}
+#tools button,#storeBtn,#museumBtn{font:600 12px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(234,223,206,.18);padding:8px 10px;border-radius:8px;letter-spacing:.03em;min-height:36px}
 #tools button[aria-pressed="true"]{border-color:var(--lamp);color:var(--lamp)}
 #tools button.dyn{border-color:rgba(224,74,58,.6);color:#ff9a8a}
 #tools button.dyn[aria-pressed="true"]{background:rgba(184,35,28,.35);color:#ffd2c8}
 #storeBtn{pointer-events:auto;position:absolute;right:calc(62px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));border-color:rgba(243,181,74,.45);display:none}
-#tools button:focus-visible,#storeBtn:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+#museumBtn{pointer-events:auto;position:absolute;right:calc(160px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));border-color:rgba(234,223,206,.35);display:none}
+#tools button:focus-visible,#storeBtn:focus-visible,#museumBtn:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #tree{position:absolute;inset:0;pointer-events:auto;background:#0c0806;font-family:var(--display)}
 #tree[hidden]{display:none}
 #treeCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -71,6 +72,17 @@ body{position:relative}
 #treeEquip{background:none}
 #treeBuy[hidden],#treeEquip[hidden]{display:none}
 #tree button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+#museum{position:absolute;inset:0;pointer-events:auto;background:#0c0806;font-family:var(--display)}
+#museum[hidden]{display:none}
+#museumCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#muTop{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:2px;pointer-events:none}
+#muTop b{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--lamp)}
+#muCount{font-size:11px;color:var(--muted)}
+#museumX{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));background:var(--panel);border:1px solid rgba(234,223,206,.2);color:var(--ink);font-size:16px;width:40px;height:40px;border-radius:8px}
+.muArrow{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:56px;border-radius:8px;background:var(--panel);border:1px solid rgba(234,223,206,.18);color:var(--ink);font-size:15px}
+.muArrow[hidden]{display:none}
+#muPrev{left:calc(8px + env(safe-area-inset-left,0px))}#muNext{right:calc(8px + env(safe-area-inset-right,0px))}
+#museum button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #forge{position:absolute;inset:0;pointer-events:auto;background:#140d09;font-family:var(--display)}
 #forge[hidden]{display:none}
 #forgeCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -114,11 +126,12 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v35</div>
+  <div id="ver">v36</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools"></div>
   <button id="storeBtn" type="button">Upgrades</button>
+  <button id="museumBtn" type="button">Museum</button>
   <div id="tree" role="dialog" aria-modal="true" aria-label="Upgrades" hidden>
     <canvas id="treeCv" aria-label="Upgrade tree: drag to look around, tap a node to see it"></canvas>
     <div id="treeTop"><b>Upgrades</b><div id="treeCoins"></div></div>
@@ -131,6 +144,13 @@ body{position:relative}
     <div id="forgeHint"></div>
     <button id="forgeSkip" type="button">Skip (plain quality)</button>
     <div id="forgeDone" hidden><div class="card"><div class="stars"></div><div class="name"></div><div class="bonus"></div><button id="forgeOk" type="button">Done</button></div></div>
+  </div>
+  <div id="museum" role="dialog" aria-modal="true" aria-label="Museum" hidden>
+    <canvas id="museumCv" aria-label="The museum: drag sideways to walk between the skeletons, tap a piece to see it"></canvas>
+    <div id="muTop"><b>Museum</b><span id="muCount"></span></div>
+    <button id="museumX" type="button" aria-label="Close">&#10005;</button>
+    <button id="muPrev" class="muArrow" type="button" aria-label="Previous skeleton">&#9664;</button>
+    <button id="muNext" class="muArrow" type="button" aria-label="Next skeleton">&#9654;</button>
   </div>
   <div id="rotate"><div class="big">Turn your phone sideways</div><div class="small">The mine is built for landscape.</div></div>
 </div>
@@ -160,7 +180,7 @@ const MAT = {
 };
 const UNBREAKABLE = m => m === 2 || m === 9;
 const isGem = m => m === 6 || m === 7;
-const valuable = r => r.ore || r.gem || r.fossil;
+const valuable = r => r.ore || r.gem;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
@@ -442,7 +462,7 @@ const LADDERS = {
     { name: "Assayer's chisel", price: 520, ru: 2, info: 'Every chiselled gold block gives two pieces, and gems split into three.' }],
   fossil: [ // off the chisel: fossil work
     { name: 'Fine point', price: 90, info: 'A needle-fine chisel point: even a hard ram never chips bone.' },
-    { name: 'Field journal', price: 320, em: 1, info: 'The golem pays half again for every fossil you bring in.' }],
+    { name: 'Field journal', price: 320, em: 1, info: 'The museum pays half again for every skeleton piece you send it.' }],
   magnet: [ // a chore done for you: gold and gems near the pouch roll in
     { name: 'Lodestone', price: 200, em: 1, info: 'Hangs in the pouch mouth. Loose gold and gems close by roll in by themselves.', R: 60 },
     { name: 'Horseshoe magnet', price: 600, ru: 2, info: 'Pulls gold and gems in from twice as far.', R: 120 }],
@@ -671,6 +691,7 @@ function audioInit() {
 // one voice: a tone or a burst of noise, through an optional filter, with a fast attack and an exponential fade
 // o: { w: 'sine'|'triangle'|'square'|'sawtooth'|'noise', f, f2 (glide to), d (seconds), v (volume), a (attack), dl (delay), fl (filter type), ff, ff2, q }
 function voice(o) {
+  if (!AC) return; // no sound until the first touch has woken the audio up
   const t = AC.currentTime + (o.dl || 0), end = t + o.d;
   let src;
   if (o.w === 'noise') { src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true; src.playbackRate.value = o.rate || 1; }
@@ -904,62 +925,176 @@ function settleGrid() {
   if (fell > 6) { shake = Math.min(8, shake + 2); buzz(25); sfx('rumble', 1, 0.3); }
   prevGrid.set(grid);
 }
-// ---------- fossils: old bones set in the rock ----------
-// A wall can hold a fossil: a shape of bone blocks (mat 8), buried, with only a faint pale tint in the rock to give it away.
-// Uncover any of it and the whole bone shows. The pick, fists and dynamite chip and smash bone; the chisel works the
-// rock away from it safely (only a hard ram chips it, until you have the fine point). Clear most of the rock around it
-// and it comes loose whole, to carry home. The golem pays a finder's fee by its condition, and the best of each kind
-// goes on the shelf in the shop.
-const FOSSILS = [
-  { id: 'tooth', name: 'Shark tooth', d: 1, fee: 30, mask: ['.###.', '#####', '.###.', '.##o.', '..#..'] },
-  { id: 'shell', name: 'Ammonite', d: 1, fee: 40, mask: ['.###.', '#oo##', '#o#o#', '#oo##', '.###.'] },
-  { id: 'claw', name: 'Raptor claw', d: 2, fee: 60, mask: ['###..', '.###.', '..###', '...##', '...o.'] },
-  { id: 'vert', name: 'Vertebra', d: 2, fee: 60, mask: ['..#..', '#####', '.#o#.', '#####', '..#..'] },
-  { id: 'trilo', name: 'Trilobite', d: 3, fee: 90, mask: ['.###.', '#####', '#o#o#', '#####', '#o#o#', '.###.', '..#..'] },
-  { id: 'rib', name: 'Rib', d: 4, fee: 120, mask: ['###.....', '.####...', '...####.', '......##'] },
-  { id: 'femur', name: 'Femur', d: 5, fee: 160, mask: ['##......##', '##########', '##......##'] },
-  { id: 'skull', name: 'Skull', d: 6, fee: 300, mask: ['..#####..', '.#######.', '##oo#oo##', '#########', '#.#.#.#..'] }
+// ---------- skeletons: whole species, found one piece at a time ----------
+// Every species is drawn from a few bone shapes on a grid of blocks (one block = one cell of the wall). Each shape
+// belongs to a piece; a piece is what one wall holds. A piece id starting with '~' is the far side (drawn darker).
+// ops: line(width, x1,y1, x2,y2, ...), ell(cx,cy,rx,ry), poly(x1,y1, ...), vert(size, gap, x1,y1, ...) a chain of
+// vertebrae, hole(cx,cy,rx,ry) clears whatever is there.
+const SPECIES = [
+  { id: 'raptor', name: 'Velociraptor', era: 'Late Cretaceous, 75 million years ago', w: 48, h: 23, fee: 40, reward: { em: 3 },
+    pieces: [['skull', 'Skull'], ['neck', 'Neck'], ['back', 'Backbone'], ['ribs', 'Rib cage'], ['arms', 'Arms and claws'], ['hips', 'Hips'], ['legs', 'Legs'], ['tail', 'Tail']],
+    draw: [
+      ['line', '~legs', 1.8, 17, 10, 17.5, 15], ['line', '~legs', 1.5, 17.5, 15, 15.5, 19.5], ['line', '~legs', 1.2, 15.5, 19.5, 17, 21.6], ['line', '~legs', 1, 17, 21.8, 20, 22.1],
+      ['line', '~arms', 1, 28.5, 10.5, 30, 13.8, 33, 14.6], ['line', '~arms', 0.8, 33, 14.6, 34.6, 16.2],
+      ['ell', 'hips', 19, 8.6, 3.6, 1.8], ['line', 'hips', 1.4, 19.5, 9.8, 22.5, 14.8], ['line', 'hips', 1.2, 17.5, 10, 15.6, 13.2],
+      ['vert', 'tail', 1.6, 0.4, 15.8, 8.2, 8, 8, 0.6, 7.4], ['line', 'tail', 0.8, 15, 9.3, 1.5, 8.6],
+      ['vert', 'back', 1.8, 0.35, 31, 8.4, 25, 7.6, 20.5, 8.1], ['line', 'back', 0.9, 30, 7.6, 30, 6.1], ['line', 'back', 0.9, 27.5, 7.1, 27.5, 5.6], ['line', 'back', 0.9, 25, 6.8, 25, 5.3], ['line', 'back', 0.9, 22.5, 7, 22.5, 5.6],
+      ['line', 'ribs', 1, 29.5, 9.3, 29.3, 11.8, 28, 14.6], ['line', 'ribs', 1, 27.3, 8.8, 27.1, 11.8, 25.8, 14.8], ['line', 'ribs', 1, 25.1, 8.6, 24.9, 11.6, 23.8, 14.2], ['line', 'ribs', 1, 23, 8.8, 22.9, 11, 22.2, 13],
+      ['line', 'ribs', 0.8, 22.4, 14, 28.6, 14.8],
+      ['vert', 'neck', 1.6, 0.35, 36.2, 5.4, 34, 6.6, 31.6, 8.1],
+      ['ell', 'skull', 40.8, 4.4, 4.6, 2.2], ['line', 'skull', 2.4, 40.5, 4.8, 46.8, 5.6], ['hole', null, 39.4, 3.7, 0.9, 0.9], ['hole', null, 43.2, 4.7, 1.4, 0.7],
+      ['line', 'skull', 1.3, 37.2, 6.9, 46.4, 7.4], ['line', 'skull', 0.7, 41.5, 6.2, 41.5, 6.9], ['line', 'skull', 0.7, 43.5, 6.4, 43.5, 7.1], ['line', 'skull', 0.7, 45.5, 6.6, 45.5, 7.3],
+      ['line', 'arms', 1.1, 30, 10.3, 32, 13.4, 35, 14], ['line', 'arms', 0.8, 35, 14, 37, 15.7], ['line', 'arms', 0.8, 35, 14, 37.4, 14.2],
+      ['line', 'legs', 2, 20, 9.8, 21.4, 14.8], ['line', 'legs', 1.6, 21.4, 14.8, 19.4, 19.4], ['line', 'legs', 1.2, 19.4, 19.4, 21, 21.6], ['line', 'legs', 1, 21, 21.8, 24.5, 22.1], ['line', 'legs', 0.9, 21.2, 21.3, 22, 19.9, 23, 20.3]
+    ] },
+  { id: 'trike', name: 'Triceratops', era: 'Late Cretaceous, 68 million years ago', w: 60, h: 29, fee: 60, reward: { em: 3, ru: 1 },
+    pieces: [['frill', 'Frill'], ['skull', 'Horned skull'], ['back', 'Backbone'], ['ribs', 'Rib cage'], ['hips', 'Hips'], ['front', 'Front legs'], ['rear', 'Back legs'], ['tail', 'Tail']],
+    draw: [
+      ['line', '~front', 2.1, 35.5, 14, 34.5, 19.5], ['line', '~front', 1.8, 34.5, 19.5, 35.5, 25], ['line', '~front', 1.3, 35.5, 25, 36.8, 27.3], ['line', '~front', 1, 36, 27.6, 38.8, 27.8],
+      ['line', '~rear', 2.4, 19, 12.5, 19.5, 20], ['line', '~rear', 2, 19.5, 20, 18, 25.2], ['line', '~rear', 1.4, 18, 25.2, 19.5, 27.4], ['line', '~rear', 1.1, 19, 27.6, 22.2, 27.9],
+      ['ell', 'hips', 21, 10.6, 5.2, 2.3], ['line', 'hips', 1.6, 22.5, 12.2, 26.5, 15.8], ['line', 'hips', 1.4, 19.6, 12.4, 16.8, 17],
+      ['vert', 'tail', 2, 0.45, 15.8, 11, 9, 13.5, 1.2, 17.2], ['line', 'tail', 0.8, 14, 12.6, 13.2, 14.6], ['line', 'tail', 0.8, 11.5, 13.6, 10.7, 15.6], ['line', 'tail', 0.8, 9, 14.6, 8.2, 16.4],
+      ['vert', 'back', 2.2, 0.45, 40.2, 12, 31.5, 9.4, 25, 9.9], ['line', 'back', 1, 39, 10.8, 39, 8.6], ['line', 'back', 1, 36.2, 9.8, 36.2, 7.4], ['line', 'back', 1, 33.4, 9.2, 33.4, 6.8], ['line', 'back', 1, 30.6, 9.1, 30.6, 6.7], ['line', 'back', 1, 27.8, 9.3, 27.8, 7.1], ['line', 'back', 1, 25, 9.7, 25, 7.8],
+      ['line', 'ribs', 1.2, 39.5, 13.2, 39.3, 17.4, 38, 20.4], ['line', 'ribs', 1.2, 36.8, 12, 36.6, 17, 35.3, 21], ['line', 'ribs', 1.2, 34, 11.2, 33.8, 16.6, 32.6, 21.2], ['line', 'ribs', 1.2, 31.2, 10.9, 31, 16.4, 29.8, 20.8],
+      ['line', 'ribs', 1.2, 28.4, 11, 28.2, 15.8, 27.2, 19.6], ['line', 'ribs', 1.2, 25.8, 11.6, 25.6, 15, 24.9, 17.6],
+      ['line', 'front', 2.3, 38.5, 13.6, 37.6, 19.5], ['line', 'front', 1.9, 37.6, 19.5, 38.8, 25], ['line', 'front', 1.4, 38.8, 25, 40.2, 27.3], ['line', 'front', 1.1, 39.6, 27.6, 42.6, 27.9],
+      ['line', 'rear', 2.7, 22.4, 12.2, 23.6, 19.8], ['line', 'rear', 2.2, 23.6, 19.8, 22, 25], ['line', 'rear', 1.5, 22, 25, 23.6, 27.3], ['line', 'rear', 1.1, 23, 27.6, 26.4, 27.9],
+      ['poly', 'frill', 49, 12.6, 45.4, 15, 41.4, 12.6, 39.6, 8, 40.6, 3.6, 43.6, 0.8, 47.4, 1, 49.6, 4.4, 50.4, 8.6], ['ell', 'frill', 40, 10.6, 0.9, 0.9], ['ell', 'frill', 39.6, 6.6, 0.9, 0.9], ['ell', 'frill', 41, 2.6, 0.9, 0.9], ['ell', 'frill', 44.6, 0.6, 0.9, 0.9], ['ell', 'frill', 48.4, 1.8, 0.9, 0.9], ['ell', '~frill', 44.8, 7, 2.8, 4.6],
+      ['line', 'skull', 4.6, 48.6, 11.6, 55.6, 15.8], ['ell', 'skull', 57, 16.6, 1.9, 1.6], ['line', 'skull', 1.5, 50.6, 9.6, 54.6, 5.6, 58.4, 3.6], ['line', 'skull', 1.2, 55.2, 13.6, 56.8, 11.4],
+      ['hole', null, 50.8, 11.2, 1, 1], ['line', 'skull', 2, 47.6, 15.6, 55, 18.4]
+    ] },
+  { id: 'stego', name: 'Stegosaurus', era: 'Late Jurassic, 150 million years ago', w: 60, h: 30, fee: 70, reward: { em: 2, ru: 2 },
+    pieces: [['skull', 'Skull'], ['neck', 'Neck'], ['plates1', 'Front plates'], ['plates2', 'Back plates'], ['ribs', 'Rib cage'], ['hips', 'Hips'], ['front', 'Front legs'], ['rear', 'Back legs'], ['tail', 'Tail'], ['spikes', 'Tail spikes']],
+    draw: [
+      ['line', '~front', 2, 38, 17, 38.4, 22.6], ['line', '~front', 1.7, 38.4, 22.6, 38.6, 27.4], ['line', '~front', 1.2, 38.6, 27.4, 40.4, 29.3],
+      ['line', '~rear', 2.4, 18, 13.6, 20, 21], ['line', '~rear', 2, 20, 21, 19.2, 27.2], ['line', '~rear', 1.3, 19.2, 27.2, 22, 29.3],
+      ['ell', 'hips', 21, 12.6, 4.6, 2.1], ['line', 'hips', 1.5, 22.4, 14, 25.6, 18.2], ['line', 'hips', 1.3, 19.8, 14.2, 17.4, 18],
+      ['vert', 'tail', 1.9, 0.45, 17.4, 12.8, 13, 14.2, 8.6, 15.6], ['line', 'tail', 0.8, 15.2, 14.6, 14.6, 16.6], ['line', 'tail', 0.8, 12.6, 15.4, 12, 17.2],
+      ['vert', 'spikes', 1.5, 0.4, 8, 15.8, 1.6, 17.6], ['line', 'spikes', 1.2, 5.6, 16.2, 3.6, 11.6], ['line', 'spikes', 1.2, 3.6, 16.8, 0.8, 12.8], ['line', 'spikes', 1.2, 5.6, 17.2, 4.2, 21.4], ['line', 'spikes', 1.2, 3.4, 17.8, 1.2, 21.4],
+      ['vert', 'plates2', 2, 0.4, 32.4, 9.4, 25, 10.6, 18.6, 12.6],
+      ['poly', 'plates2', 29.4, 9.4, 31.2, 2.2, 34.4, 1.2, 33.4, 9.2], ['poly', 'plates2', 23.8, 10.6, 24.6, 4.4, 27.6, 3.4, 28, 9.6], ['poly', 'plates2', 18.8, 12.2, 18.6, 7.8, 21.4, 6.6, 22.6, 11.2],
+      ['vert', 'plates1', 2, 0.4, 44.8, 15, 38.6, 11, 33.4, 9.4],
+      ['poly', 'plates1', 35, 9.4, 37, 3.6, 40.2, 3.2, 38.8, 10.4], ['poly', 'plates1', 40.2, 11.4, 42.4, 6.4, 45, 6.6, 43.6, 13.4], ['poly', 'plates1', 44.6, 14.6, 46.6, 10.8, 48.6, 11.8, 46.8, 16.4],
+      ['line', 'ribs', 1.1, 37.6, 12.4, 37.6, 16.6, 36.4, 19.6], ['line', 'ribs', 1.1, 35, 11.2, 35, 16.4, 33.8, 20.2], ['line', 'ribs', 1.1, 32.4, 10.6, 32.4, 16.2, 31.2, 20.2], ['line', 'ribs', 1.1, 29.8, 10.6, 29.8, 15.8, 28.8, 19.6], ['line', 'ribs', 1.1, 27.2, 11, 27.2, 15.2, 26.4, 18.4],
+      ['line', 'front', 2.2, 41, 16.8, 41.6, 22.6], ['line', 'front', 1.8, 41.6, 22.6, 41.8, 27.4], ['line', 'front', 1.3, 41.8, 27.4, 43.8, 29.3],
+      ['line', 'rear', 2.7, 21.6, 13.6, 24, 21], ['line', 'rear', 2.2, 24, 21, 23, 27.2], ['line', 'rear', 1.4, 23, 27.2, 26.2, 29.3],
+      ['vert', 'neck', 1.8, 0.4, 51.6, 19.4, 49.2, 17.6, 46.2, 15.8],
+      ['ell', 'skull', 55, 20, 3, 1.7], ['line', 'skull', 1.8, 55, 20.4, 59.2, 21.2], ['line', 'skull', 1.2, 52.6, 21.8, 58.6, 22.2], ['hole', null, 54, 19.6, 0.6, 0.6]
+    ] },
+  { id: 'rex', name: 'Tyrannosaurus', era: 'Late Cretaceous, 67 million years ago', w: 63, h: 30, fee: 100, reward: { ru: 5 },
+    pieces: [['skull', 'Skull'], ['neck', 'Neck'], ['back', 'Backbone'], ['ribs', 'Rib cage'], ['arms', 'Arms'], ['hips', 'Hips'], ['legL', 'Left leg'], ['legR', 'Right leg'], ['tail', 'Tail'], ['tip', 'Tail tip']],
+    draw: [
+      ['line', '~legL', 2.6, 22.6, 12.6, 21.6, 20], ['line', '~legL', 2.1, 21.6, 20, 18.8, 26.4], ['line', '~legL', 1.5, 18.8, 26.4, 20.4, 28.6], ['line', '~legL', 1.2, 20, 28.9, 24.4, 29.2], ['line', '~legL', 1, 19.6, 28.6, 18.2, 29.2],
+      ['line', '~arms', 1.1, 38, 13.4, 39.8, 16, 41.6, 16.4], ['line', '~arms', 0.8, 41.6, 16.4, 42.8, 17.4],
+      ['ell', 'hips', 25.4, 10.2, 5.6, 2.5], ['line', 'hips', 2, 27, 12, 30.4, 19.2], ['ell', 'hips', 30.6, 19.8, 2.2, 1.1], ['line', 'hips', 1.6, 23.8, 12, 21.2, 17.4],
+      ['vert', 'tail', 2.2, 0.45, 19.8, 9.6, 14, 11, 8.4, 13.4], ['line', 'tail', 0.9, 18.2, 11, 17.4, 13.4], ['line', 'tail', 0.9, 15.6, 11.8, 14.8, 14.2], ['line', 'tail', 0.9, 13, 12.6, 12.2, 15], ['line', 'tail', 0.9, 10.4, 13.6, 9.6, 15.8],
+      ['line', 'tail', 0.9, 17.6, 9, 17, 7.4], ['line', 'tail', 0.9, 15, 9.6, 14.4, 8], ['line', 'tail', 0.9, 12.4, 10.4, 11.8, 8.8],
+      ['vert', 'tip', 1.6, 0.45, 7.8, 13.8, 4, 15.4, 0.6, 17.2], ['line', 'tip', 0.8, 7.4, 15, 6.8, 16.6], ['line', 'tip', 0.8, 5, 15.8, 4.4, 17.4],
+      ['vert', 'back', 2.2, 0.45, 39.4, 9.8, 34.6, 9.2, 30.6, 9.2], ['line', 'back', 1, 37.8, 8.8, 37.8, 6.2], ['line', 'back', 1, 35.2, 8.2, 35.2, 5.6], ['line', 'back', 1, 32.6, 8.2, 32.6, 5.8], ['line', 'back', 1, 30.2, 8.4, 30.2, 6.2],
+      ['line', 'ribs', 1.2, 38.4, 11.2, 38.2, 14.8, 36.8, 18.4], ['line', 'ribs', 1.2, 35.8, 10.6, 35.6, 15, 34.2, 19.2], ['line', 'ribs', 1.2, 33.2, 10.4, 33, 15, 31.8, 19.2], ['line', 'ribs', 1.2, 30.6, 10.6, 30.4, 14.6, 29.6, 17.6],
+      ['line', 'ribs', 0.9, 30.6, 18.6, 37.4, 19.2],
+      ['vert', 'neck', 2.2, 0.4, 45.4, 9, 42.8, 8.2, 40.2, 9.6],
+      ['ell', 'skull', 52.6, 5.6, 7, 4], ['line', 'skull', 4.6, 52, 6, 60.6, 7.2], ['hole', null, 50.2, 4.2, 1.3, 1.3], ['hole', null, 55.2, 5.8, 2.2, 1.3], ['hole', null, 47.4, 6.2, 1, 1.7], ['hole', null, 60, 6.4, 0.7, 0.6],
+      ['line', 'skull', 2.2, 46.8, 10.4, 60.2, 11.8], ['line', 'skull', 0.8, 52, 8.8, 52, 9.8], ['line', 'skull', 0.8, 54.4, 9, 54.4, 10], ['line', 'skull', 0.8, 56.8, 9.2, 56.8, 10.2], ['line', 'skull', 0.8, 59.2, 9.4, 59.2, 10.4],
+      ['line', 'arms', 1.3, 39.4, 13, 41.8, 15.8, 43.8, 16.2], ['line', 'arms', 0.9, 43.8, 16.2, 45.2, 17.4], ['line', 'arms', 0.9, 43.8, 16.2, 45.4, 15.6],
+      ['line', 'legR', 2.9, 26.2, 13.6, 28, 20], ['line', 'legR', 2.3, 28, 20, 25.4, 26.4], ['line', 'legR', 1.6, 25.4, 26.4, 27.4, 28.6], ['line', 'legR', 1.2, 27, 28.9, 31.6, 29.2], ['line', 'legR', 1, 26.4, 28.6, 25, 29.2]
+    ] }
 ];
-const FOSSIL_BY = Object.fromEntries(FOSSILS.map(F => [F.id, F]));
+function rasterSpecies(sp) {
+  const w = sp.w, h = sp.h, g = new Int8Array(w * h), far = new Uint8Array(w * h);
+  const ids = sp.pieces.map(p => p[0]);
+  const segD = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy; let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; const qx = ax + dx * t - px, qy = ay + dy * t - py; return Math.sqrt(qx * qx + qy * qy); };
+  const inPoly = (px, py, P) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) { const xi = P[i], yi = P[i + 1], xj = P[j], yj = P[j + 1]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; } return c; };
+  for (const [op, pc, ...a] of sp.draw) {
+    const isFar = pc && pc[0] === '~', v = pc ? ids.indexOf(isFar ? pc.slice(1) : pc) + 1 : 0;
+    if (pc && v <= 0) throw new Error('no piece ' + pc);
+    let test;
+    if (op === 'line') test = (px, py) => { for (let k = 1; k + 3 < a.length; k += 2) if (segD(px, py, a[k], a[k + 1], a[k + 2], a[k + 3]) <= a[0] / 2) return true; return false; };
+    else if (op === 'ell' || op === 'hole') test = (px, py) => ((px - a[0]) / a[2]) ** 2 + ((py - a[1]) / a[3]) ** 2 <= 1;
+    else if (op === 'poly') test = (px, py) => inPoly(px, py, a);
+    else if (op === 'vert') { // blocks of `size` every size+gap along the line
+      const pts = []; const step = a[0] + a[1];
+      for (let k = 2; k + 3 < a.length; k += 2) { const dx = a[k + 2] - a[k], dy = a[k + 3] - a[k + 1], L = Math.hypot(dx, dy); for (let s = 0; s < L; s += step) pts.push(a[k] + dx * s / L, a[k + 1] + dy * s / L); }
+      pts.push(a[a.length - 2], a[a.length - 1]);
+      test = (px, py) => { for (let k = 0; k < pts.length; k += 2) if (Math.abs(px - pts[k]) <= a[0] / 2 && Math.abs(py - pts[k + 1]) <= a[0] / 2) return true; return false; };
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (test(x + 0.5, y + 0.5)) { g[y * w + x] = v; far[y * w + x] = isFar ? 1 : 0; }
+  }
+  // each piece: its box in the drawing and its mask ('#' bone, 'o' shaded bone: an underside or the far side)
+  sp.g = g; sp.far = far;
+  sp.P = sp.pieces.map(([pid, name], k) => {
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (g[y * w + x] === k + 1) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const mask = [];
+    for (let y = y0; y <= y1; y++) { let row = ''; for (let x = x0; x <= x1; x++) { const i = y * w + x; row += g[i] !== k + 1 ? '.' : (far[i] || (y + 1 < h && !g[i + w])) ? 'o' : '#'; } mask.push(row); }
+    return { id: sp.id + ':' + pid, pid, k, sp, short: name, name: (sp.id === 'rex' ? 'T. rex' : sp.id === 'raptor' ? 'Raptor' : sp.name) + ' ' + name.toLowerCase(), x0, y0, mask };
+  });
+  // each block's place in its piece, in reading order (the same order the wall lists a piece's cells in)
+  sp.ord = new Int16Array(w * h); const cnt = sp.P.map(() => 0);
+  for (let i = 0; i < w * h; i++) if (g[i]) sp.ord[i] = cnt[g[i] - 1]++;
+  sp.P.forEach((P, k) => { P.n = cnt[k]; });
+}
+SPECIES.forEach(rasterSpecies);
+const PIECES = SPECIES.flatMap(sp => sp.P), PIECE_BY = Object.fromEntries(PIECES.map(P => [P.id, P]));
+
+// ---------- skeleton pieces in the wall ----------
+// Every wall holds one piece of a skeleton (for now: later it becomes one a day), buried, with only a faint pale tint
+// in the rock to give it away. Uncover any of it and the whole piece shows. The pick, fists and dynamite chip and
+// smash bone; the chisel works the rock away from it safely (only a hard ram chips it, until you have the fine point).
+// Clear most of the rock around it and it comes away and goes off to the museum, which pays a finder's fee.
+save.bones = save.bones || {}; save.boneNew = save.boneNew || []; save.boneDone = save.boneDone || {};
 let fossils = [], boneOf = null; // boneOf[cell] = index into fossils + 1
 const RUIN_AT = 0.35, FREE_AT = 0.5; // crumbles below 35% condition; comes loose once half the rock around it is gone
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// the skeleton you're working on: the first one that isn't whole yet (the last one once they all are)
+const curSpecies = () => SPECIES.find(sp => sp.P.some(P => !save.bones[P.id])) || SPECIES[SPECIES.length - 1];
+// which piece the next wall holds: one you're missing from the skeleton you're working on; if none of those fit in
+// this wall, one missing from another; once every skeleton is whole, the worst-kept pieces come round again
+function pieceOrder() {
+  const cur = curSpecies(), miss = P => !save.bones[P.id];
+  const a = shuffle(cur.P.filter(miss)), b = shuffle(PIECES.filter(P => miss(P) && P.sp !== cur));
+  const c = PIECES.filter(P => !miss(P)).sort((p, q) => save.bones[p.id].c - save.bones[q.id].c + (Math.random() - 0.5) * 0.3);
+  return [...a, ...b, ...c];
+}
 function placeFossils(d, face0, bandX, floorTop) {
   fossils = []; boneOf = new Int16Array(cols * rows);
-  const n = d === 1 ? (Math.random() < 0.6 ? 1 : 0) : d < 5 ? 1 : (Math.random() < 0.5 ? 2 : 1);
-  const have = save.fossils || {};
-  const tried = new Set();
-  for (let k = 0; k < n; k++) {
-    // kinds you haven't found yet turn up more often
-    const pool = FOSSILS.filter(F => F.d <= d && !fossils.some(f => f.F === F) && !tried.has(F)); if (!pool.length) break;
-    let tot = 0; const wts = pool.map(F => { const w = have[F.id] ? 1 : 2.5; tot += w; return w; });
-    let pickR = Math.random() * tot, F = pool[0]; for (let j = 0; j < pool.length; j++) { pickR -= wts[j]; if (pickR <= 0) { F = pool[j]; break; } }
-    const h = F.mask.length, w = F.mask[0].length;
-    let placed = false;
-    for (let tries = 0; tries < 500 && !placed; tries++) {
-      const x0 = Math.floor(face0 + 2 + Math.random() * Math.max(1, bandX - face0 - w - 4)), y0 = 2 + Math.floor(Math.random() * Math.max(1, floorTop - h - 4));
-      let ok = true; // buried in plain rock (two blocks deep), with no dark rock right against it (so the chisel can reach it)
-      for (let y = y0 - 2; y < y0 + h + 2 && ok; y++) for (let x = x0 - 2; x < x0 + w + 2 && ok; x++) {
-        if (x < 0 || y < 0 || x >= cols || y >= rows) { ok = false; break; }
-        const m = grid[y * cols + x], inMask = y >= y0 && y < y0 + h && x >= x0 && x < x0 + w && F.mask[y - y0][x - x0] !== '.';
-        const nearRing = y >= y0 - 1 && y <= y0 + h && x >= x0 - 1 && x <= x0 + w;
-        if (inMask ? (m !== 1 && m !== 3) : (m === 0 || m === 8 || isGem(m) || m === 9 || (m === 2 && nearRing))) ok = false;
-      }
-      if (!ok) continue;
-      const f = { F, x: x0, y: y0, cells: [], ring: [], seen: false, done: false, hurt: 0, cond: 1, loose: 0 };
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (F.mask[y][x] !== '.') { const i = (y0 + y) * cols + x0 + x; grid[i] = 8; f.cells.push(i); boneOf[i] = fossils.length + 1; }
-      const ring = new Set();
-      for (const i of f.cells) { const cx = i % cols, cy = (i / cols) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (cy + dy) * cols + cx + dx; if (!boneOf[j]) ring.add(j); } }
-      f.ring = [...ring]; f.ring0 = f.ring.length;
-      fossils.push(f); placed = true;
+  const order = pieceOrder(), cur = order.filter(P => !save.bones[P.id] && P.sp === order[0].sp);
+  // the skeleton you're working on comes first, even if a big piece has to squeeze in next to dark rock or the face
+  for (const P of cur) if (placePiece(P, face0, bandX, floorTop, false)) return;
+  for (const P of cur) if (placePiece(P, face0, bandX, floorTop, true)) return;
+  for (const P of order) if (placePiece(P, face0, bandX, floorTop, false)) return;
+}
+// strict: buried in plain rock two blocks deep, with no dark rock right against it (so the chisel can reach all
+// round it). Relaxed: only the block next to it has to be rock; dark rock there and under it is turned to stone.
+function placePiece(P, face0, bandX, floorTop, relaxed) {
+  const h = P.mask.length, w = P.mask[0].length, spots = [];
+  const fits = (x0, y0) => {
+    for (let y = y0 - 2; y < y0 + h + 2; y++) for (let x = x0 - 2; x < x0 + w + 2; x++) {
+      if (x < 0 || y < 0 || x >= cols || y >= rows) return false;
+      const m = grid[y * cols + x], inMask = y >= y0 && y < y0 + h && x >= x0 && x < x0 + w && P.mask[y - y0][x - x0] !== '.';
+      const nearRing = y >= y0 - 1 && y <= y0 + h && x >= x0 - 1 && x <= x0 + w;
+      if (!relaxed) { if (inMask ? (m !== 1 && m !== 3) : (m === 0 || m === 8 || isGem(m) || m === 9 || m === 5 || (m === 2 && nearRing))) return false; }
+      else if (inMask ? (m !== 1 && m !== 2 && m !== 3) : nearRing && (m === 0 || m === 8 || m === 9 || m === 5)) return false;
     }
-    if (!placed) { tried.add(F); k--; } // no room for that one here: try another kind
-  }
+    return true;
+  };
+  if (!relaxed) { for (let tries = 0; tries < 500 && !spots.length; tries++) { const x0 = Math.floor(face0 + 2 + Math.random() * Math.max(1, bandX - face0 - w - 4)), y0 = 2 + Math.floor(Math.random() * Math.max(1, floorTop - h - 4)); if (fits(x0, y0)) spots.push([x0, y0]); } }
+  else for (let y0 = 2; y0 + h + 2 <= rows - 2; y0++) for (let x0 = Math.max(2, Math.floor(face0) - 2); x0 + w + 2 <= bandX; x0++) if (fits(x0, y0)) spots.push([x0, y0]);
+  if (!spots.length) return false;
+  const [x0, y0] = spots[Math.floor(Math.random() * spots.length)];
+  const f = { F: P, x: x0, y: y0, cells: [], ring: [], seen: false, done: false, hurt: 0, cond: 1, loose: 0 };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (P.mask[y][x] !== '.') { const i = (y0 + y) * cols + x0 + x; grid[i] = 8; f.cells.push(i); boneOf[i] = fossils.length + 1; }
+  const ring = new Set();
+  for (const i of f.cells) { const cx = i % cols, cy = (i / cols) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = (cy + dy) * cols + cx + dx; if (!boneOf[j]) { ring.add(j); if (grid[j] === 2) grid[j] = 1; } } }
+  f.ring = [...ring]; f.ring0 = f.ring.length;
+  fossils.push(f); return true;
 }
 const fossilOf = i => boneOf && boneOf[i] ? fossils[boneOf[i] - 1] : null;
+const BONE = [226, 212, 180], BONE_D = [168, 150, 118];
 function boneCol(i, m) { // the colour of a bone block: pale, with darker detail; buried, it only tints the rock
   const f = fossilOf(i); const x = i % cols, y = (i / cols) | 0, v = (hash(x * 3 + 1, y * 7 + 2) - 0.5) * 12;
   const ch = f ? f.F.mask[y - f.y][x - f.x] : '#';
-  const bone = ch === 'o' ? [168 + v, 150 + v, 118 + v] : [226 + v, 212 + v, 180 + v];
+  const bone = (ch === 'o' ? BONE_D : BONE).map(c => c + v);
   if (f && f.seen) return bone;
   const s = MAT[1].c, t = 0.3;
   return [s[0] + v + (bone[0] - s[0]) * t, s[1] + v + (bone[1] - s[1]) * t, s[2] + v + (bone[2] - s[2]) * t];
@@ -967,8 +1102,8 @@ function boneCol(i, m) { // the colour of a bone block: pale, with darker detail
 function revealFossil(f) {
   if (f.seen) return; f.seen = true;
   for (const i of f.cells) markDirty(i % cols, (i / cols) | 0);
-  const cx = (f.x + f.F.mask[0].length / 2) * CS, cy = (f.y + f.F.mask.length / 2) * CS;
-  popups.push({ x: cx, y: Math.max(40, f.y * CS - 36), text: `${f.F.name}! Chisel it out`, t: 0 });
+  const c = fossilCentre(f);
+  popups.push({ x: c.x, y: Math.max(40, f.y * CS - 36), text: `${f.F.name}! Chisel it out`, t: 0 });
   sfx('fossilFind', 1, 0.3); buzz(30);
 }
 function fossilCentre(f) { return { x: (f.x + f.F.mask[0].length / 2) * CS, y: (f.y + f.F.mask.length / 2) * CS }; }
@@ -980,18 +1115,38 @@ function boneHit(i, broke) {
   spawnDust(x * CS + CS / 2, y * CS + CS / 2, 0, -60, broke ? 7 : 3, 'rgb(226,212,180)');
   sfx('boneCrack', broke ? 1 : 0.5, 0.05);
 }
-// loose, a fossil is about the size of a big rock (so the pouch handles it like one), drawn at three pixels a block
-const fossilR = F => clamp(Math.max(F.mask[0].length, F.mask.length) * 1.25, 6.5, 8.5);
+// the museum takes the piece: the best one of each is kept on display. A new piece earns the full finder's fee, a
+// spare half; the field journal adds half again. Finishing a skeleton earns its reward in gems.
+function bankPiece(P, cond, keep, d) {
+  const old = save.bones[P.id], isNew = !old, better = !old || cond > old.c + 0.005;
+  const fee = Math.round(P.sp.fee * cond * ((save.lv.fossil || 0) >= 2 ? 1.5 : 1) * (isNew ? 1 : 0.5));
+  if (better) { save.bones[P.id] = { c: +cond.toFixed(3), m: keep, d }; if (!save.boneNew.includes(P.id)) save.boneNew.push(P.id); }
+  save.coins += fee;
+  let complete = false;
+  if (isNew && !save.boneDone[P.sp.id] && P.sp.P.every(Q => save.bones[Q.id])) {
+    complete = true; save.boneDone[P.sp.id] = 1; const R = P.sp.reward;
+    save.emeralds = (save.emeralds || 0) + (R.em || 0); save.rubies = (save.rubies || 0) + (R.ru || 0);
+  }
+  persist(); if (typeof updateHud === 'function') updateHud();
+  return { isNew, better, fee, complete };
+}
+const rewardText = R => [R.em ? `${R.em} emerald${R.em > 1 ? 's' : ''}` : '', R.ru ? `${R.ru} rub${R.ru > 1 ? 'ies' : 'y'}` : ''].filter(Boolean).join(' and ');
+const boneFly = []; // freed pieces on their way to the museum (out through the shop)
 function popFossil(f) {
   if (f.done) return; f.done = true;
+  const keep = f.cells.map(i => grid[i] === 8 ? '1' : '0').join('');
   for (const i of f.cells) if (grid[i] === 8) { grid[i] = 0; markDirty(i % cols, (i / cols) | 0); }
   for (const i of f.cells) boneOf[i] = 0;
-  const c = fossilCentre(f), r = fossilR(f.F);
-  const rk = spawnRock(c.x, c.y, 0, -120, 1); if (!rk) return;
-  Object.assign(rk, { r, m: r * r * 0.025, fossil: { id: f.F.id, cond: f.cond }, col: 'rgb(226,212,180)', shade: '#6b5a3e', ore: false, gem: false, mat: 8 });
-  rk.shape = []; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; rk.shape.push(Math.cos(a) * r, Math.sin(a) * r); }
-  spawnSparks(c.x, c.y, 0, -260, 14, true); spawnDust(c.x, c.y, 0, -80, 16, 'rgb(226,212,180)'); flashes.push({ x: c.x, y: c.y, t: 0, R: r * 3 });
-  popups.push({ x: c.x, y: c.y - r - 14, text: `${f.F.name} freed: ${Math.round(f.cond * 100)}%`, t: 0, big: true });
+  const c = fossilCentre(f), res = bankPiece(f.F, f.cond, keep, depth), pct = Math.round(f.cond * 100);
+  boneFly.push({ P: f.F, x: f.x * CS, y: f.y * CS, keep, t: 0 });
+  spawnSparks(c.x, c.y, 0, -260, 14, true); spawnDust(c.x, c.y, 0, -80, 16, 'rgb(226,212,180)'); flashes.push({ x: c.x, y: c.y, t: 0, R: 30 });
+  const what = res.isNew ? `${f.F.name}! ${pct}%` : res.better ? `Better ${f.F.short.toLowerCase()}: ${pct}%` : `Spare ${f.F.short.toLowerCase()}`;
+  popups.push({ x: c.x, y: c.y - f.F.mask.length * CS / 2 - 14, text: `${what}  +${res.fee}`, t: 0, big: true });
+  coinPop = 1;
+  if (res.complete) setTimeout(() => {
+    popups.push({ x: W * 0.5, y: H * 0.3, text: `${f.F.sp.name} complete! +${rewardText(f.F.sp.reward)}`, t: 0, big: true });
+    [0, 2, 4, 7].forEach((n, k) => setTimeout(() => ping(NOTES[n], 0.08, 0.7, 0), k * 120)); buzz(80);
+  }, 1100);
   sfx('fossilFree', f.cond, 0.2); buzz(60);
 }
 function ruinFossil(f) {
@@ -1003,6 +1158,7 @@ function ruinFossil(f) {
 }
 let fossilT = 0;
 function updateFossils(dt) {
+  for (let k = boneFly.length - 1; k >= 0; k--) { boneFly[k].t += dt; if (boneFly[k].t > 1.6) boneFly.splice(k, 1); }
   if (!fossils.length) return;
   fossilT += dt; const check = fossilT > 0.1; if (check) fossilT = 0;
   for (const f of fossils) {
@@ -1023,7 +1179,7 @@ function updateFossils(dt) {
     if (f.seen && held <= Math.max(1, Math.floor(f.ring0 * FREE_AT))) popFossil(f);
   }
 }
-// uncovered fossils get an outline (red for a moment when they're hurt) and a tag with their condition and how loose they are
+// uncovered pieces get an outline (red for a moment when they're hurt) and a tag with their condition and how loose they are
 function drawFossilMarks() {
   ctx.save();
   for (const f of fossils) {
@@ -1044,50 +1200,63 @@ function drawFossilMarks() {
     ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(c.x - tw / 2 + 5, top + 6, tw - 10, 2);
     ctx.fillStyle = '#f3c25a'; ctx.fillRect(c.x - tw / 2 + 5, top + 6, (tw - 10) * f.loose, 2);
   }
+  // a freed piece lifts out of the wall, then shrinks away out through the shop door to the museum
+  if (boneFly.length) {
+    const nav = document.getElementById('nav').getBoundingClientRect(), tx = camX + (nav.left + nav.width / 2 - vox) / vs, ty = (nav.top + nav.height / 2 - voy) / vs;
+    for (const b of boneFly) {
+      const P = b.P, w = P.mask[0].length, h = P.mask.length, t = b.t;
+      const lift = Math.min(1, t / 0.45), go = clamp((t - 0.55) / 0.9, 0, 1), e = go * go * (3 - 2 * go);
+      const S = CS * (1 + 0.15 * lift) * (1 - e) + 1.5 * e, cx0 = b.x + w * CS / 2, cy0 = b.y + h * CS / 2 - 18 * Math.sin(lift * Math.PI / 2);
+      const cx = cx0 + (tx - cx0) * e, cy = cy0 + (ty - cy0) * e - Math.sin(e * Math.PI) * 60, x0 = cx - w * S / 2, y0 = cy - h * S / 2;
+      ctx.globalAlpha = 1 - clamp((t - 1.35) / 0.25, 0, 1);
+      if (go < 1) { const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(w, h) * S); g.addColorStop(0, `rgba(255,240,200,${0.35 * (1 - e)})`); g.addColorStop(1, 'rgba(255,240,200,0)'); ctx.fillStyle = g; ctx.fillRect(cx - Math.max(w, h) * S, cy - Math.max(w, h) * S, Math.max(w, h) * S * 2, Math.max(w, h) * S * 2); }
+      let n = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; if (b.keep[n++] === '0') continue;
+        const v = (hash(x + 40, y + 40) - 0.5) * 14, B = ch === 'o' ? BONE_D : BONE; ctx.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; ctx.fillRect(x0 + x * S, y0 + y * S, S + 0.4, S + 0.4); }
+      ctx.globalAlpha = 1;
+    }
+  }
   ctx.restore();
 }
-// a loose fossil, drawn as its bone blocks at half size
-function drawFossilRock(r) {
-  const F = FOSSIL_BY[r.fossil.id], S = 3, w = F.mask[0].length, h = F.mask.length, x0 = r.x - w * S / 2, y0 = r.y - h * S / 2;
-  if (!r.inside) { // a pale glow so you can spot it among the rubble
-    const a = 0.22 + 0.12 * Math.sin(tNow * 3 + r.ph), g = ctx.createRadialGradient(r.x, r.y, 2, r.x, r.y, r.r * 2.6);
-    g.addColorStop(0, `rgba(255,240,205,${a})`); g.addColorStop(1, 'rgba(255,240,205,0)'); ctx.fillStyle = g; ctx.fillRect(r.x - r.r * 2.6, r.y - r.r * 2.6, r.r * 5.2, r.r * 5.2);
+// a skeleton, block by block: found pieces in bone (blocks lost to damage are filled in with grey plaster, as museums
+// do), missing pieces as a faint ghost. Used by the museum and by the case in the shop.
+function drawSkel(c, sp, ox, oy, S, o = {}) {
+  const w = sp.w, h = sp.h, g = sp.g, R = v => Math.round(v), hide = o.hide, ghost = o.ghost == null ? 0.07 : o.ghost;
+  const state = sp.P.map(P => (hide && hide.has(P.id)) ? null : save.bones[P.id] || null);
+  const X = x => R(ox + x * S), Y = y => R(oy + y * S);
+  // shadow, ghosts
+  const sh = Math.max(1, S * 0.3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, k = g[i]; if (!k) continue; const st = state[k - 1];
+    if (st) { c.fillStyle = 'rgba(0,0,0,.32)'; c.fillRect(X(x) + sh, Y(y) + sh, X(x + 1) - X(x), Y(y + 1) - Y(y)); }
+    else if (ghost) { c.fillStyle = `rgba(234,223,206,${ghost})`; c.fillRect(X(x), Y(y), X(x + 1) - X(x), Y(y + 1) - Y(y)); } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, k = g[i]; if (!k) continue; const st = state[k - 1]; if (!st) continue;
+    const kept = st.m[sp.ord[i]] !== '0', v = (hash(x * 3 + sp.w, y * 7 + 2) - 0.5) * 12;
+    const under = y + 1 >= h || !g[i + w], top = y === 0 || !g[i - w];
+    let B = kept ? (sp.far[i] ? [150, 136, 110] : under ? BONE_D : BONE) : (sp.far[i] ? [110, 110, 108] : [158, 156, 150]);
+    if (o.glow) B = B.map(c2 => Math.min(255, c2 + o.glow * 40));
+    c.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; c.fillRect(X(x), Y(y), X(x + 1) - X(x), Y(y + 1) - Y(y));
+    if (top && S >= 4 && kept && !sp.far[i]) { c.fillStyle = 'rgba(255,250,235,.35)'; c.fillRect(X(x), Y(y), X(x + 1) - X(x), Math.max(1, S * 0.18)); }
   }
-  ctx.fillStyle = 'rgba(30,20,12,.55)';
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (F.mask[y][x] !== '.') ctx.fillRect(x0 + x * S - 1, y0 + y * S - 1, S + 2, S + 2);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = F.mask[y][x]; if (ch === '.') continue; const v = (hash(x + 40, y + 40) - 0.5) * 14;
-    ctx.fillStyle = ch === 'o' ? `rgb(${168 + v | 0},${150 + v | 0},${118 + v | 0})` : `rgb(${226 + v | 0},${212 + v | 0},${180 + v | 0})`; ctx.fillRect(x0 + x * S, y0 + y * S, S, S); }
-  if (r.fossil.cond < 0.9) { ctx.strokeStyle = 'rgba(60,40,24,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0 + w * S * 0.3, y0); ctx.lineTo(x0 + w * S * 0.45, y0 + h * S * 0.5); ctx.lineTo(x0 + w * S * 0.35, y0 + h * S); ctx.stroke(); }
 }
-// the shelf in the shop: every fossil kind has a place; the ones you've found sit there, the rest are dark outlines
-function drawFossilShelf() {
-  const x0 = -SW * 0.45, x1 = -SW * 0.1, y0 = H * 0.2, rowH = Math.min(H * 0.17, 64), have = save.fossils || {};
-  const n = FOSSILS.length, per = 4, slotW = (x1 - x0) / per, S = clamp(Math.floor(slotW / 12), 3, 6);
-  ctx.font = '700 10px "Space Grotesk", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const found = FOSSILS.filter(F => have[F.id]).length;
-  ctx.fillStyle = 'rgba(243,194,90,.75)'; ctx.fillText(`FOSSILS ${found}/${n}`, (x0 + x1) / 2, y0 - 12);
-  shop.shelf = [];
-  for (let k = 0; k < n; k++) {
-    const F = FOSSILS[k], row = (k / per) | 0, col = k % per, cx = x0 + slotW * (col + 0.5), by = y0 + rowH * (row + 1);
-    if (col === 0) { // the board
-      ctx.fillStyle = '#4a3019'; ctx.fillRect(x0 - 6, by, x1 - x0 + 12, 5); ctx.fillStyle = 'rgba(255,220,160,.15)'; ctx.fillRect(x0 - 6, by, x1 - x0 + 12, 1);
-      ctx.fillStyle = '#2b1a0d'; ctx.fillRect(x0 + 4, by + 5, 3, 6); ctx.fillRect(x1 - 7, by + 5, 3, 6);
-    }
-    const w = F.mask[0].length, h = F.mask.length, fx = cx - w * S / 2, fy = by - h * S - 2, cond = have[F.id] || 0;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = F.mask[y][x]; if (ch === '.') continue;
-      if (!cond) ctx.fillStyle = 'rgba(10,6,4,.55)';
-      else { const v = (hash(x + k * 9, y + 40) - 0.5) * 14; ctx.fillStyle = ch === 'o' ? `rgb(${168 + v | 0},${150 + v | 0},${118 + v | 0})` : `rgb(${226 + v | 0},${212 + v | 0},${180 + v | 0})`; }
-      ctx.fillRect(fx + x * S, fy + y * S, S, S); }
-    const fl = (shop.shelfFlash && shop.shelfFlash[F.id]) || 0;
-    if (fl > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(cx, fy + h * S / 2, 2, cx, fy + h * S / 2, 40); g.addColorStop(0, `rgba(255,230,160,${fl * 0.7})`); g.addColorStop(1, 'rgba(255,230,160,0)'); ctx.fillStyle = g; ctx.fillRect(cx - 40, fy + h * S / 2 - 40, 80, 80); ctx.restore(); }
-    if (cond) { ctx.fillStyle = 'rgba(234,223,206,.55)'; ctx.fillText(`${Math.round(cond * 100)}%`, cx, by + 14); }
-    shop.shelf.push({ F, x0: cx - slotW / 2, x1: cx + slotW / 2, y0: by - rowH, y1: by + 18 });
-  }
+// the museum's case in the shop: the skeleton you're working on, with a tap to go and see the whole collection
+function drawMuseumCase() {
+  const sp = curSpecies(), x0 = -SW * 0.45, x1 = -SW * 0.08, y0 = H * 0.17, y1 = Math.min(H * 0.55, shop.benchRow * CS - 30);
+  const found = PIECES.filter(P => save.bones[P.id]).length, isNew = save.boneNew.length > 0;
+  // the case: a dark wooden frame around glass
+  ctx.fillStyle = '#2b1a0d'; rr(x0 - 6, y0 - 6, x1 - x0 + 12, y1 - y0 + 12, 6); ctx.fill();
+  const gg = ctx.createLinearGradient(0, y0, 0, y1); gg.addColorStop(0, '#1c1712'); gg.addColorStop(1, '#100c09'); ctx.fillStyle = gg; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  const S = Math.min((x1 - x0 - 20) / sp.w, (y1 - y0 - 34) / sp.h), sx = (x0 + x1) / 2 - sp.w * S / 2, sy = y1 - 8 - sp.h * S;
+  const lg = ctx.createRadialGradient((x0 + x1) / 2, y0, 4, (x0 + x1) / 2, y0 + 20, (x1 - x0) * 0.7); lg.addColorStop(0, 'rgba(255,220,160,.16)'); lg.addColorStop(1, 'rgba(255,220,160,0)'); ctx.fillStyle = lg; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  drawSkel(ctx, sp, sx, sy, S, { ghost: 0.08 });
+  ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.beginPath(); ctx.moveTo(x0 + (x1 - x0) * 0.62, y0); ctx.lineTo(x0 + (x1 - x0) * 0.72, y0); ctx.lineTo(x0 + (x1 - x0) * 0.5, y1); ctx.lineTo(x0 + (x1 - x0) * 0.4, y1); ctx.fill();
+  ctx.font = '700 11px "Space Grotesk", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(243,194,90,.85)'; ctx.fillText(`MUSEUM  ${found}/${PIECES.length}`, (x0 + x1) / 2, y0 + 12);
+  if (isNew) { const a = 0.6 + 0.4 * Math.sin(tNow * 5); ctx.fillStyle = `rgba(255,220,130,${a})`; rr(x1 - 44, y0 + 4, 38, 16, 8); ctx.fill(); ctx.fillStyle = '#2b1a0d'; ctx.font = '700 10px "Space Grotesk", system-ui, sans-serif'; ctx.fillText('NEW', x1 - 25, y0 + 12.5); }
+  ctx.fillStyle = 'rgba(234,223,206,.5)'; ctx.font = '600 10px "Space Grotesk", system-ui, sans-serif'; ctx.fillText('Tap to visit', (x0 + x1) / 2, y1 + 14);
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  shop.caseBox = { x0: x0 - 6, x1: x1 + 6, y0: y0 - 6, y1: y1 + 22 };
 }
-// what the golem pays for a fossil: a full finder's fee for one that goes on the shelf (a new kind, or a better one),
-// half for the rest; the field journal adds half again
-function fossilPay(id, cond, best) { const F = FOSSIL_BY[id], j = (save.lv.fossil || 0) >= 2 ? 1.5 : 1; return Math.round(F.fee * cond * j * (cond > (best || 0) ? 1 : 0.5)); }
+
 // ---------- fractures: the pickaxe's critical hits ----------
 // A strike can crit (often when charged) and crack the rock. A crack is a long, one-block-wide pixel line that zips deep
 // into the rock away from the open face, with side branches; the darker a block on it, the weaker it is. It lives in the rock, so later strikes anywhere near
@@ -1604,11 +1773,7 @@ cvs.addEventListener('pointerdown', e => {
   // tapping the shopkeeper (or what he's saying) sells what's in the pouch on the table
   if (camX < -SW * 0.5) { const k = shop.keeperBox, bb = shop.bubble, inK = p.x > k.x0 && p.x < k.x1 && p.y > k.y0 && p.y < k.y1, inB = bb && p.x > bb.x0 && p.x < bb.x1 && p.y > bb.y0 && p.y < bb.y1;
     if ((inK || inB) && sell()) { e.preventDefault(); return; }
-    for (const sl of shop.shelf || []) if (p.x > sl.x0 && p.x < sl.x1 && p.y > sl.y0 && p.y < sl.y1) {
-      const c = (save.fossils || {})[sl.F.id];
-      popups.push({ x: (sl.x0 + sl.x1) / 2, y: sl.y0 + 6, text: c ? `${sl.F.name}, ${Math.round(c * 100)}%` : `Not found yet (depth ${sl.F.d}+)`, t: 0 });
-      sfx('click', 1, 0.05); e.preventDefault(); return;
-    } }
+    const cb = shop.caseBox; if (cb && p.x > cb.x0 && p.x < cb.x1 && p.y > cb.y0 && p.y < cb.y1) { museumOpen(); e.preventDefault(); return; } }
   pointers.set(e.pointerId, p);
   try { cvs.setPointerCapture(e.pointerId); } catch (err) { }
   if (bag.carry === null && Math.hypot(p.x - bag.mouth.x, p.y - bag.mouth.y) < 18 + bag.gap) {
@@ -2275,10 +2440,200 @@ function forgeDraw() {
   for (const p of fg.fx) { const a = 1 - p.t / p.life; c.fillStyle = `rgba(${p.c},${p.steam ? a * 0.35 : a})`; c.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
   if (fg.msgT > 0) { c.font = `700 ${18 * u}px "Space Grotesk", system-ui, sans-serif`; c.textAlign = 'center'; c.fillStyle = `rgba(255,226,140,${Math.min(1, fg.msgT * 2)})`; c.fillText(fg.msg, w * 0.5, h * 0.3); }
 }
+// ---------- the museum: one hall per species, flick between them ----------
+// Each skeleton stands on its plinth as big as the screen allows; the pieces you haven't found are a faint ghost.
+// Pieces you've found since your last visit are carried in and set in place one by one; a finished skeleton gets a
+// moment of its own. Tap a piece to see what it is and how well it was kept.
+const mu = { open: false, page: 0, x: 0, drag: null, sel: null, selT: 0, fly: [], dust: [], tags: [], hide: new Set(), cheer: null, t: 0 };
+function museumOpen(page) {
+  if (!mu.cv) {
+    mu.cv = document.getElementById('museumCv'); mu.ctx = mu.cv.getContext('2d');
+    mu.cv.addEventListener('pointerdown', muDown); mu.cv.addEventListener('pointermove', muMove);
+    mu.cv.addEventListener('pointerup', muUp); mu.cv.addEventListener('pointercancel', muUp);
+    document.getElementById('museumX').addEventListener('click', museumClose);
+    document.getElementById('muPrev').addEventListener('click', () => muGo(mu.page - 1));
+    document.getElementById('muNext').addEventListener('click', () => muGo(mu.page + 1));
+  }
+  const first = save.boneNew.length ? PIECE_BY[save.boneNew[0]] : null;
+  const p = page != null ? page : first ? SPECIES.indexOf(first.sp) : SPECIES.indexOf(curSpecies());
+  Object.assign(mu, { open: true, page: p, x: p, target: p, drag: null, sel: null, fly: [], dust: [], tags: [], hide: new Set(), cheer: null });
+  document.getElementById('museum').hidden = false; museumResize(); muQueue(); muUi();
+  cancelAnimationFrame(mu.raf); let last = performance.now();
+  const loop = now => { if (!mu.open) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; muStep(dt); muDraw(); mu.raf = requestAnimationFrame(loop); };
+  mu.raf = requestAnimationFrame(loop);
+  sfx('click', 1, 0.05);
+}
+function museumClose() {
+  for (const f of mu.fly) mu.hide.delete(f.P.id); // anything still on its way in lands at once
+  mu.open = false; cancelAnimationFrame(mu.raf); document.getElementById('museum').hidden = true; persist();
+}
+function museumResize() { const r = mu.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); mu.cv.width = Math.max(1, r.width * dpr | 0); mu.cv.height = Math.max(1, r.height * dpr | 0); mu.dpr = dpr; mu.w = r.width; mu.h = r.height; }
+// where a page's skeleton stands: as big as fits between the title and the plinth
+function muLayout(sp) {
+  const top = 72, bot = mu.h - 46, S = Math.max(3, Math.min((mu.w - 110) / sp.w, (bot - top) / sp.h));
+  return { S, ox: (mu.w - sp.w * S) / 2, oy: bot - sp.h * S, bot };
+}
+function muGo(p) {
+  p = clamp(p, 0, SPECIES.length - 1); if (p === mu.page && Math.abs(mu.x - p) < 0.01) return;
+  if (p !== mu.page) { mu.sel = null; sfx('tick', p / SPECIES.length, 0.03); }
+  mu.target = p; mu.page = p; muUi();
+}
+function muUi() {
+  document.getElementById('muPrev').hidden = mu.page <= 0; document.getElementById('muNext').hidden = mu.page >= SPECIES.length - 1;
+  const found = PIECES.filter(P => save.bones[P.id]).length;
+  document.getElementById('muCount').textContent = `${found} / ${PIECES.length} pieces`;
+}
+// the new pieces for this page are carried in one after another
+function muQueue() {
+  const sp = SPECIES[mu.page], ids = save.boneNew.filter(id => PIECE_BY[id] && PIECE_BY[id].sp === sp);
+  if (!ids.length) return;
+  save.boneNew = save.boneNew.filter(id => !ids.includes(id)); persist();
+  const gap = Math.max(0.28, 0.7 - 0.07 * ids.length); // a big haul comes in quicker
+  ids.forEach((id, n) => { mu.hide.add(id); mu.fly.push({ P: PIECE_BY[id], t: -0.45 - n * gap }); });
+}
+function muStep(dt) {
+  mu.t += dt; mu.selT += dt;
+  if (!mu.drag) {
+    mu.x += (mu.target - mu.x) * Math.min(1, dt * 9);
+    if (Math.abs(mu.target - mu.x) < 0.002) { mu.x = mu.target; if (!mu.fly.length) muQueue(); }
+  }
+  const sp = SPECIES[mu.page];
+  for (let k = mu.fly.length - 1; k >= 0; k--) {
+    const f = mu.fly[k]; if (f.P.sp !== sp && Math.abs(mu.x - mu.page) < 0.5) { mu.hide.delete(f.P.id); mu.fly.splice(k, 1); continue; }
+    if (Math.abs(mu.x - SPECIES.indexOf(f.P.sp)) > 0.05) continue; // waits until its page is in view
+    const was = f.t; f.t += dt;
+    if (was < 0.85 && f.t >= 0.85) { // it lands
+      mu.hide.delete(f.P.id); const L = muLayout(sp), st = save.bones[f.P.id];
+      for (let n = 0; n < 18; n++) { const x = L.ox + (f.P.x0 + Math.random() * f.P.mask[0].length) * L.S, y = L.oy + (f.P.y0 + f.P.mask.length) * L.S; mu.dust.push({ x, y, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 80, t: 0, life: 0.6 + Math.random() * 0.4 }); }
+      for (const tg of mu.tags) tg.t = Math.max(tg.t, 1.8); // one label at a time
+      mu.tags.push({ P: f.P, t: 0, text: `${f.P.short}  ${Math.round(st.c * 100)}%` });
+      sfx('fossilFree', st.c, 0.15); buzz(30);
+    }
+    if (f.t > 1.2) mu.fly.splice(k, 1);
+  }
+  if (save.boneDone[sp.id] === 1 && !mu.drag && Math.abs(mu.x - mu.page) < 0.01 && !mu.fly.some(q => q.P.sp === sp)) { // the last piece is in: the skeleton is whole
+    save.boneDone[sp.id] = 2; persist(); mu.cheer = { sp, t: 0 };
+    [0, 2, 4, 7, 9].forEach((n, j) => setTimeout(() => ping(NOTES[n], 0.08, 0.8, 0), j * 130)); buzz(80);
+  }
+  for (let k = mu.dust.length - 1; k >= 0; k--) { const d = mu.dust[k]; d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 300 * dt; if (d.t > d.life) mu.dust.splice(k, 1); }
+  for (let k = mu.tags.length - 1; k >= 0; k--) { mu.tags[k].t += dt; if (mu.tags[k].t > 2.2) mu.tags.splice(k, 1); }
+  if (mu.cheer) { mu.cheer.t += dt; if (mu.cheer.t > 5) mu.cheer = null; }
+}
+// ---- input: drag to flick between halls, tap a piece to see it ----
+function muPt(e) { const r = mu.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function muDown(e) { const p = muPt(e); mu.drag = { x0: p.x, y0: p.y, sx: mu.x, t0: performance.now(), moved: 0, hist: [{ x: p.x, t: performance.now() }] }; try { mu.cv.setPointerCapture(e.pointerId); } catch (err) { } e.preventDefault(); }
+function muMove(e) {
+  const d = mu.drag; if (!d) return; const p = muPt(e);
+  d.moved = Math.max(d.moved, Math.abs(p.x - d.x0) + Math.abs(p.y - d.y0));
+  let x = d.sx - (p.x - d.x0) / mu.w; const n = SPECIES.length - 1;
+  if (x < 0) x *= 0.35; else if (x > n) x = n + (x - n) * 0.35; // a soft edge past the first and last hall
+  mu.x = x; d.hist.push({ x: p.x, t: performance.now() }); if (d.hist.length > 6) d.hist.shift();
+}
+function muUp(e) {
+  const d = mu.drag; if (!d) return; mu.drag = null; const p = muPt(e);
+  if (d.moved < 10) { muTap(p); mu.target = mu.page; return; }
+  const h0 = d.hist[0], h1 = d.hist[d.hist.length - 1], v = (h1.t - h0.t) > 0 ? -(h1.x - h0.x) / mu.w / ((h1.t - h0.t) / 1000) : 0; // pages a second
+  // a fifth of the screen, or a quick flick, is enough to turn to the next hall
+  const from = Math.round(d.sx), dx = mu.x - d.sx, dir = Math.abs(v) > 0.6 && Math.sign(v) === Math.sign(dx) ? Math.sign(v) : Math.abs(dx) > 0.2 ? Math.sign(dx) : 0;
+  muGo(from + dir);
+}
+function muTap(p) {
+  const sp = SPECIES[mu.page], L = muLayout(sp), x = Math.floor((p.x - L.ox) / L.S), y = Math.floor((p.y - L.oy) / L.S);
+  let k = 0;
+  if (x >= 0 && y >= 0 && x < sp.w && y < sp.h) { k = sp.g[y * sp.w + x];
+    if (!k) for (let r = 1; r <= 2 && !k; r++) for (let dy = -r; dy <= r && !k; dy++) for (let dx = -r; dx <= r && !k; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < sp.w && yy < sp.h) k = sp.g[yy * sp.w + xx]; } }
+  const P = k ? sp.P[k - 1] : null;
+  mu.sel = P && mu.sel !== P ? P : null; mu.selT = 0; if (P) { sfx('tick', 0.6, 0.03); mu.tags.length = 0; }
+}
+// ---- drawing ----
+function muDraw() {
+  const c = mu.ctx, w = mu.w, h = mu.h; c.setTransform(mu.dpr, 0, 0, mu.dpr, 0, 0);
+  // the hall: warm stone, panelled, with a spotlight on each skeleton
+  const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#1e1611'); bg.addColorStop(0.75, '#140e0a'); bg.addColorStop(1, '#0c0806'); c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  const par = -mu.x * w * 0.35;
+  c.fillStyle = 'rgba(255,220,170,.035)'; for (let x = ((par % 140) + 140) % 140 - 140; x < w + 140; x += 140) c.fillRect(x, 0, 3, h - 40);
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, h - 40, w, 40);
+  for (let k = 0; k < SPECIES.length; k++) {
+    const off = (k - mu.x) * w; if (Math.abs(off) > w * 1.05) continue;
+    c.save(); c.translate(off, 0); muPage(c, SPECIES[k], k); c.restore();
+  }
+  // which hall you're in
+  const n = SPECIES.length, dx = 16, cx = w / 2 - (n - 1) * dx / 2;
+  for (let k = 0; k < n; k++) { const on = 1 - Math.min(1, Math.abs(mu.x - k)); c.fillStyle = save.boneDone[SPECIES[k].id] ? `rgba(255,214,120,${0.5 + on * 0.5})` : `rgba(234,223,206,${0.25 + on * 0.6})`; c.beginPath(); c.arc(cx + k * dx, h - 14, 3 + on * 1.5, 0, Math.PI * 2); c.fill(); }
+  for (const d of mu.dust) { c.globalAlpha = Math.max(0, 1 - d.t / d.life); c.fillStyle = '#e8dcc0'; c.fillRect(d.x - (mu.x - mu.page) * w, d.y, 3, 3); } c.globalAlpha = 1;
+}
+function muPage(c, sp, k) {
+  const w = mu.w, h = mu.h, L = muLayout(sp), have = sp.P.filter(P => save.bones[P.id]).length, known = have > 0, done = save.boneDone[sp.id] === 2;
+  // spotlight
+  const sg = c.createRadialGradient(w / 2, L.oy + sp.h * L.S * 0.45, 10, w / 2, L.oy + sp.h * L.S * 0.45, Math.max(sp.w * L.S, 200) * 0.75);
+  sg.addColorStop(0, `rgba(255,214,150,${known ? 0.16 : 0.06})`); sg.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = sg; c.fillRect(0, 0, w, h);
+  // plinth
+  const px0 = L.ox - 26, px1 = L.ox + sp.w * L.S + 26, py = L.bot;
+  c.fillStyle = '#3b3028'; c.fillRect(px0, py, px1 - px0, 12); c.fillStyle = '#56473b'; c.fillRect(px0, py, px1 - px0, 3); c.fillStyle = '#2a211b'; c.fillRect(px0 + 10, py + 12, px1 - px0 - 20, 10);
+  // the skeleton, the selected piece outlined; a whole one glows for a moment when its last piece goes in
+  const ch = mu.cheer && mu.cheer.sp === sp ? mu.cheer.t : -1, glow = ch >= 0 ? Math.max(0, Math.sin(Math.min(1, ch / 1.2) * Math.PI)) : 0;
+  drawSkel(c, sp, L.ox, L.oy, L.S, { hide: mu.hide, ghost: known ? 0.07 : 0.045, glow });
+  for (const f of mu.fly) if (f.P.sp === sp && f.t > 0) muFlyPiece(c, sp, L, f);
+  if (mu.sel && mu.sel.sp === sp) muOutline(c, sp, L, mu.sel);
+  // the name and the count; an unknown species stays a mystery until its first piece
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.font = '700 20px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = known ? '#ffe2a0' : 'rgba(234,223,206,.45)';
+  c.fillText(known ? sp.name : 'Unknown species', w / 2, 34); const nameW = c.measureText(known ? sp.name : 'Unknown species').width;
+  c.font = '500 12px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = 'rgba(234,223,206,.6)';
+  c.fillText(`${known ? sp.era + '  ·  ' : ''}${have} of ${sp.P.length} pieces${done ? '' : '  ·  finish it for ' + rewardText(sp.reward)}`, w / 2, 54);
+  if (done) { c.font = '700 10px "Space Grotesk", system-ui, sans-serif'; const tw = c.measureText('COMPLETE').width + 16, bx = w / 2 + nameW / 2 + 10; c.fillStyle = 'rgba(243,181,74,.18)'; c.strokeStyle = 'rgba(243,181,74,.7)'; c.lineWidth = 1; c.beginPath(); c.roundRect(bx, 18, tw, 18, 9); c.fill(); c.stroke(); c.fillStyle = '#ffd98a'; c.fillText('COMPLETE', bx + tw / 2, 31); }
+  if (ch >= 0) { // the whole skeleton: a banner with its reward
+    const a = Math.min(1, ch * 2) * (1 - clamp((ch - 4) / 1, 0, 1)), y = L.oy + sp.h * L.S * 0.2;
+    c.globalAlpha = a; c.fillStyle = 'rgba(20,14,10,.85)'; c.beginPath(); c.roundRect(w / 2 - 150, y - 26, 300, 52, 10); c.fill(); c.strokeStyle = 'rgba(243,181,74,.8)'; c.lineWidth = 1.5; c.stroke();
+    c.font = '700 17px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = '#ffe2a0'; c.fillText(`${sp.name} complete!`, w / 2, y - 3);
+    c.font = '600 12px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = '#eadfce'; c.fillText(`The museum gave you ${rewardText(sp.reward)}`, w / 2, y + 16); c.globalAlpha = 1;
+  }
+  // the label on a piece: what it is and how it was kept
+  for (const tg of mu.tags) if (tg.P.sp === sp) muLabel(c, L, tg.P, tg.text, Math.min(1, tg.t * 4) * (1 - clamp((tg.t - 1.8) / 0.4, 0, 1)), '#ffe2a0');
+  if (mu.sel && mu.sel.sp === sp) { const P = mu.sel, st = save.bones[P.id];
+    muLabel(c, L, P, st ? `${P.short}  ·  ${Math.round(st.c * 100)}% kept  ·  depth ${st.d}` : `${known ? P.short : 'A piece'}  ·  not found yet`, Math.min(1, mu.selT * 5), st ? '#ffe2a0' : 'rgba(234,223,206,.75)'); }
+  c.textAlign = 'left';
+}
+function muLabel(c, L, P, text, a, col) {
+  if (a <= 0) return;
+  c.font = '700 12px "Space Grotesk", system-ui, sans-serif'; c.textAlign = 'center';
+  const tw = c.measureText(text).width + 16, cx = clamp(L.ox + (P.x0 + P.mask[0].length / 2) * L.S, tw / 2 + 8, mu.w - tw / 2 - 8);
+  let y = L.oy + P.y0 * L.S - 16; if (y < 74) y = L.oy + (P.y0 + P.mask.length) * L.S + 22;
+  c.globalAlpha = a; c.fillStyle = 'rgba(16,11,8,.88)'; c.beginPath(); c.roundRect(cx - tw / 2, y - 14, tw, 22, 6); c.fill();
+  c.fillStyle = col; c.fillText(text, cx, y + 1); c.globalAlpha = 1;
+}
+function muOutline(c, sp, L, P) {
+  const a = 0.55 + 0.35 * Math.sin(mu.selT * 6), k = P.k + 1, R = v => Math.round(v), lw = Math.max(1.5, L.S * 0.2);
+  c.fillStyle = save.bones[P.id] ? `rgba(255,214,120,${a})` : `rgba(234,223,206,${a * 0.7})`;
+  for (let y = P.y0; y < P.y0 + P.mask.length; y++) for (let x = P.x0; x < P.x0 + P.mask[0].length; x++) {
+    const i = y * sp.w + x; if (sp.g[i] !== k) continue;
+    const X0 = R(L.ox + x * L.S), X1 = R(L.ox + (x + 1) * L.S), Y0 = R(L.oy + y * L.S), Y1 = R(L.oy + (y + 1) * L.S), same = (xx, yy) => xx >= 0 && yy >= 0 && xx < sp.w && yy < sp.h && sp.g[yy * sp.w + xx] === k;
+    if (!same(x, y - 1)) c.fillRect(X0, Y0 - lw, X1 - X0, lw); if (!same(x, y + 1)) c.fillRect(X0, Y1, X1 - X0, lw);
+    if (!same(x - 1, y)) c.fillRect(X0 - lw, Y0, lw, Y1 - Y0); if (!same(x + 1, y)) c.fillRect(X1, Y0, lw, Y1 - Y0);
+  }
+}
+// a piece on its way in: it rises from below, a little big and tilted, and settles into its place
+function muFlyPiece(c, sp, L, f) {
+  if (f.t >= 0.85) return;
+  const u = clamp(f.t / 0.85, 0, 1), e = 1 - Math.pow(1 - u, 3), P = f.P, st = save.bones[P.id]; if (!st) return;
+  const w = P.mask[0].length, h = P.mask.length, tx = L.ox + (P.x0 + w / 2) * L.S, ty = L.oy + (P.y0 + h / 2) * L.S;
+  const cx = tx, cy = ty + (mu.h - ty + h * L.S) * (1 - e), sc = 1 + 0.35 * (1 - e), rot = 0.35 * (1 - e) * (P.k % 2 ? 1 : -1);
+  c.save(); c.translate(cx, cy); c.rotate(rot); c.scale(sc, sc);
+  const g = c.createRadialGradient(0, 0, 4, 0, 0, Math.max(w, h) * L.S * 0.8); g.addColorStop(0, `rgba(255,236,190,${0.35 * (1 - u * 0.6)})`); g.addColorStop(1, 'rgba(255,236,190,0)'); c.fillStyle = g; c.fillRect(-w * L.S, -h * L.S, w * L.S * 2, h * L.S * 2);
+  let n = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; const X = P.x0 + x, Y = P.y0 + y, i = Y * sp.w + X;
+    const kept = st.m[n++] !== '0', v = (hash(X * 3 + sp.w, Y * 7 + 2) - 0.5) * 12, under = Y + 1 >= sp.h || !sp.g[i + sp.w];
+    const B = kept ? (sp.far[i] ? [150, 136, 110] : under ? BONE_D : BONE) : (sp.far[i] ? [110, 110, 108] : [158, 156, 150]); c.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`;
+    c.fillRect((x - w / 2) * L.S, (y - h / 2) * L.S, L.S + 0.5, L.S + 0.5); }
+  c.restore();
+}
+
 const storeBtn = document.getElementById('storeBtn');
 storeBtn.addEventListener('click', () => { sfx('click', 1, 0.05); treeOpen(); document.getElementById('treeX').focus(); });
-window.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (fg.open) { if (fg.result) forgeClose(); else forgeFinish(true); } else if (tree.open) treeClose(); });
-window.addEventListener('resize', () => { if (tree.open) treeResize(); if (fg.open) forgeResize(); });
+const museumBtn = document.getElementById('museumBtn');
+museumBtn.addEventListener('click', () => { museumOpen(); document.getElementById('museumX').focus(); });
+window.addEventListener('keydown', e => { if (mu.open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { muGo(mu.page + (e.key === 'ArrowLeft' ? -1 : 1)); return; } if (e.key !== 'Escape') return; if (mu.open) museumClose(); else if (fg.open) { if (fg.result) forgeClose(); else forgeFinish(true); } else if (tree.open) treeClose(); });
+window.addEventListener('resize', () => { if (tree.open) treeResize(); if (fg.open) forgeResize(); if (mu.open) museumResize(); });
 updateHud();
 navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
 
@@ -2631,7 +2986,7 @@ function stepRocks() {
       r.px = r.x - vx; r.py = r.y - vy;
     }
     if (r.inside) {
-      count++; area += r.r * r.r * 3.4; if (r.ore) gold++; if (r.gem && !r.ruby) gems++; if (r.ruby) rubies++; if (r.fossil) fos++;
+      count++; area += r.r * r.r * 3.4; if (r.ore) gold++; if (r.gem && !r.ruby) gems++; if (r.ruby) rubies++;
       // inside a soft pouch a rock can't rattle around fast; cap its speed relative to the pouch
       if (bag.vmx !== undefined) {
         const rx = r.x - r.px - bag.vmx, ry = r.y - r.py - bag.vmy, rv = Math.hypot(rx, ry), RC = 260 * DT;
@@ -2648,7 +3003,7 @@ function stepRocks() {
       spawnSmoke(r.x, r.y - 2, 3); spawnSparks(r.x, r.y, 0, -300, 6, true); buzz(6); sfx('lava', 1, 0.12);
     }
   }
-  bag.count = count; bag.gold = gold; bag.gems = gems; bag.rubies = rubies; bag.fossils = fos;
+  bag.count = count; bag.gold = gold; bag.gems = gems; bag.rubies = rubies;
   bag.insideArea = area;
   const target = clamp(Math.sqrt(1 + area * 1.15 / bag.baseArea), 1, 4.5);
   bag.growth += (target - bag.growth) * 0.01;
@@ -3090,10 +3445,8 @@ function drawBagFront() {
   if (bag.gold) { ctx.fillStyle = '#f3c25a'; ctx.fillText(`${bag.gold} gold`, lx + w, ly); w += ctx.measureText(`${bag.gold} gold  `).width; }
   if (bag.gems) { ctx.fillStyle = '#7dffb8'; ctx.fillText(`${bag.gems} emerald${bag.gems > 1 ? 's' : ''}`, lx + w, ly); w += ctx.measureText(`${bag.gems} emeralds  `).width; }
   if (bag.rubies) { ctx.fillStyle = '#ff8aa0'; ctx.fillText(`${bag.rubies} rub${bag.rubies > 1 ? 'ies' : 'y'}`, lx + w, ly); w += ctx.measureText(`${bag.rubies} rubies  `).width; }
-  if (bag.fossils) { ctx.fillStyle = '#f1e2bf'; ctx.fillText(`${bag.fossils} fossil${bag.fossils > 1 ? 's' : ''}`, lx + w, ly); }
 }
 function drawRock(r) {
-  if (r.fossil) { drawFossilRock(r); return; }
   const s = r.shape;
   ctx.beginPath(); ctx.moveTo(r.x + s[0], r.y + s[1]);
   for (let k = 2; k < s.length; k += 2) ctx.lineTo(r.x + s[k], r.y + s[k + 1]);
@@ -3167,13 +3520,12 @@ function drawPower() {
 // ---------- shop drawing ----------
 const PRICE = { stone: 1, hard: 3, gold: 10, gem: 40 };
 function sell() {
-  const q = shop.quote; if (!q || !(q.total || q.gem || q.ruby || q.fos)) return false;
+  const q = shop.quote; if (!q || !(q.total || q.gem || q.ruby)) return false;
   save.coins += q.total; save.emeralds = (save.emeralds || 0) + q.gem; save.rubies = (save.rubies || 0) + q.ruby;
-  if (q.shelfNew.length) { save.fossils = q.best; shop.shelfFlash = shop.shelfFlash || {}; for (const id of q.shelfNew) shop.shelfFlash[id] = 2.5; setTimeout(() => sfx('fossilFree', 1, 0.2), 450); }
   persist(); sfx('sell', bag.count, 0.3);
   const k = shop.keeperBox;
   for (let i = rocks.length - 1; i >= 0; i--) { const r = rocks[i]; if (!r.inside) continue; if (Math.random() < 0.5) spawnSparks(r.x, r.y, (k.x0 - r.x) * 2, -200, 1, true); rocks.splice(i, 1); }
-  bag.count = 0; bag.gold = 0; bag.gems = 0; bag.rubies = 0; bag.fossils = 0; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
+  bag.count = 0; bag.gold = 0; bag.gems = 0; bag.rubies = 0; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
   buzz(40); updateHud();
   return true;
 }
@@ -3181,18 +3533,14 @@ let coinPop = 0;
 function updateQuote(dt) {
   if (shop.thanksT > 0) shop.thanksT -= dt;
   coinPop = Math.max(0, coinPop - dt * 2);
-  if (shop.shelfFlash) for (const id in shop.shelfFlash) shop.shelfFlash[id] = Math.max(0, shop.shelfFlash[id] - dt);
   const bx0 = shop.benchX0 * CS, bx1 = shop.benchX1 * CS, top = shop.benchRow * CS, b = bag.bbox;
   const onBench = bag.carry === null && b && bag.cen.x > bx0 && bag.cen.x < bx1 && b.y1 - 12 < top + 4 && b.y1 - 12 > top - 30 && Math.hypot(bag.vmx || 0, bag.vmy || 0) < 0.5;
   if (onBench) {
-    let stone = 0, hard = 0, gold = 0, gem = 0, ruby = 0; const fos = [];
-    for (const r of rocks) if (r.inside) { if (r.fossil) fos.push(r.fossil); else if (r.ruby) ruby++; else if (r.gem) gem++; else if (r.ore) gold++; else if (r.mat === 2) hard++; else stone++; }
+    let stone = 0, hard = 0, gold = 0, gem = 0, ruby = 0;
+    for (const r of rocks) if (r.inside) { if (r.ruby) ruby++; else if (r.gem) gem++; else if (r.ore) gold++; else if (r.mat === 2) hard++; else stone++; }
     shop.quoteT = Math.min(1, shop.quoteT + dt * 3);
-    // fossils: the best of each kind goes on your shelf with a full finder's fee; the rest he buys at half
-    fos.sort((a, b) => b.cond - a.cond); const best = Object.assign({}, save.fossils || {}); let fee = 0; const shelfNew = [];
-    for (const f of fos) { fee += fossilPay(f.id, f.cond, best[f.id]); if (f.cond > (best[f.id] || 0)) { shelfNew.push(f.id); best[f.id] = f.cond; } }
     // gems aren't sold: you keep them to pay for the big upgrades
-    shop.quote = { stone, hard, gold, gem, ruby, fos: fos.length, fee, shelfNew, best, total: stone * PRICE.stone + hard * PRICE.hard + gold * PRICE.gold + fee };
+    shop.quote = { stone, hard, gold, gem, ruby, total: stone * PRICE.stone + hard * PRICE.hard + gold * PRICE.gold };
   } else { shop.quoteT = Math.max(0, shop.quoteT - dt * 3); if (shop.quoteT === 0) shop.quote = null; }
 }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -3254,7 +3602,7 @@ function drawShopBack() {
     ctx.fillStyle = 'rgba(40,24,12,.4)'; ctx.fillRect(lx * CS + CS - 2, gy * CS, 2, CS);
   }
   ctx.fillStyle = 'rgba(255,220,160,.18)'; ctx.fillRect(bx0, by, bx1 - bx0, 2);
-  drawFossilShelf();
+  drawMuseumCase();
 }
 function drawShopFront() {
   // the shopkeeper: a golem of stone blocks with gems set in him, in the same block size as the rock
@@ -3299,13 +3647,12 @@ function drawShopFront() {
   const q = shop.quote, a = shop.quoteT;
   let lines;
   if (q && a > 0) {
-    if (!q.stone && !q.hard && !q.gold && !q.gem && !q.ruby && !q.fos) lines = ['Empty pouch.', 'Nothing to pay for.'];
+    if (!q.stone && !q.hard && !q.gold && !q.gem && !q.ruby) lines = ['Empty pouch.', 'Nothing to pay for.'];
     else {
-      const parts = []; if (q.stone) parts.push(`${q.stone} stone`); if (q.hard) parts.push(`${q.hard} hard`); if (q.gold) parts.push(`${q.gold} gold`); if (q.fos) parts.push(`${q.fos} fossil${q.fos > 1 ? 's' : ''}`);
+      const parts = []; if (q.stone) parts.push(`${q.stone} stone`); if (q.hard) parts.push(`${q.hard} hard`); if (q.gold) parts.push(`${q.gold} gold`);
       const keep = []; if (q.gem) keep.push(`${q.gem} emerald${q.gem > 1 ? 's' : ''}`); if (q.ruby) keep.push(`${q.ruby} rub${q.ruby > 1 ? 'ies' : 'y'}`);
       lines = [];
       if (parts.length) lines.push(parts.join(', '), `I'll give you ${q.total} coin${q.total === 1 ? '' : 's'}.`);
-      if (q.shelfNew.length) lines.push(`For your shelf: ${[...new Set(q.shelfNew)].map(id => FOSSIL_BY[id].name).join(', ')}!`);
       if (keep.length) lines.push(`You keep ${keep.join(' and ')}.`);
       lines.push(parts.length ? 'Tap me to sell.' : 'Tap me to bank them.');
     }
@@ -3497,7 +3844,7 @@ function tick(now) {
   navEl.innerHTML = camTarget < 0 ? 'Mine &#9654;' : '&#9664; Shop';
   navEl.style.left = camTarget < 0 ? 'auto' : ''; navEl.style.right = camTarget < 0 ? 'calc(12px + env(safe-area-inset-right,0px))' : '';
   document.getElementById('reset').style.display = camTarget < 0 ? 'none' : '';
-  storeBtn.style.display = camTarget < 0 ? 'block' : 'none';
+  storeBtn.style.display = museumBtn.style.display = camTarget < 0 ? 'block' : 'none';
   document.getElementById('tools').style.display = camTarget < 0 ? 'none' : 'flex';
   { const ce = document.getElementById('coins'); ce.style.transform = `translateX(-50%) scale(${1 + coinPop * 0.25})`; }
   updateQuote(dt);
@@ -3586,13 +3933,11 @@ window.__pit = {
   wallGems: () => ({ em: goldCells.filter(g => g.gem && !g.ruby && grid[g.i]).length, ru: goldCells.filter(g => g.ruby && grid[g.i]).length }),
   quote: () => shop.quote,
   fossils: () => fossils.map(f => ({ id: f.F.id, x: f.x, y: f.y, w: f.F.mask[0].length, h: f.F.mask.length, seen: f.seen, done: f.done, cond: +f.cond.toFixed(2), loose: +f.loose.toFixed(2), cells: f.cells.filter(i => grid[i] === 8).length, n0: f.cells.length })),
-  fossilRocks: () => rocks.filter(r => r.fossil).map(r => ({ id: r.fossil.id, cond: +r.fossil.cond.toFixed(2), inside: r.inside, x: r.x | 0, y: r.y | 0 })),
-  shelf: () => save.fossils || {},
+  bones: () => ({ bones: save.bones, fresh: save.boneNew, done: save.boneDone }), pieceIds: () => PIECES.map(P => P.id), museum: () => ({ open: mu.open, page: mu.page, x: +mu.x.toFixed(3), sel: mu.sel && mu.sel.id, fly: mu.fly.length, hide: [...mu.hide], cheer: !!mu.cheer }), museumOpen: (p) => museumOpen(p), museumLayout: (k) => { const sp = SPECIES[k == null ? mu.page : k], L = muLayout(sp); return { S: L.S, ox: L.ox, oy: L.oy, P: sp.P.map(P => ({ id: P.id, x: L.ox + (P.x0 + P.mask[0].length / 2) * L.S, y: L.oy + (P.y0 + P.mask.length / 2) * L.S })) }; }, givePiece: (id, cond, keep) => { const P = PIECE_BY[id]; return bankPiece(P, cond, keep || '1'.repeat(P.n), depth); }, clearBones: () => { save.bones = {}; save.boneNew = []; save.boneDone = {}; persist(); },
   setLv: (k, n) => { save.lv[k] = n; persist(); updateHud(); },
   chiselCell: (gx, gy, k) => { chiselHit(gx * CS + CS / 2, gy * CS + CS / 2, 300, 0, 130 + k * 1000, matAt(gx * CS + CS / 2, gy * CS + CS / 2)); },
   cellMat: (gx, gy) => grid[gy * cols + gx],
   spawnOre: (x, y) => { chiselling = true; spawnRock(x, y, 0, 0, 3); chiselling = false; },
-  fillFossil: (id, cond) => { const r = spawnRock(bag.cen.x, bag.cen.y - 4, 0, 0, 1); const F = FOSSIL_BY[id]; const rr0 = fossilR(F); Object.assign(r, { r: rr0, m: rr0 * rr0 * 0.025, fossil: { id, cond }, ore: false, gem: false, mat: 8 }); },
   forgeState: () => fg.open ? { kind: fg.kind, stage: fg.stage, heat: +fg.heat.toFixed(2), prog: +fg.prog.toFixed(2), fill: +fg.fill.toFixed(2), flow: +fg.flow.toFixed(2), mi: fg.mi, mark: fg.marks[fg.mi] ? +fg.marks[fg.mi].t.toFixed(2) : null, temp: +fg.temp.toFixed(2), piece: fg.piece && { x: fg.piece.x | 0, y: fg.piece.y | 0 }, barrel: (() => { const b = forgeLayout().barrel; return { x: b.x + b.w / 2 | 0, y: b.y + 10 | 0 }; })(), scores: fg.scores.map(x => +x.toFixed(2)), result: fg.result && fg.result.Q.name } : null,
   quality: () => save.q || {},
   gems: (e, r) => { save.emeralds = e; save.rubies = r; persist(); updateHud(); },
