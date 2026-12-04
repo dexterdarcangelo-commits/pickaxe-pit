@@ -184,6 +184,18 @@ body{position:relative}
 </div>
 
 <script>
+// A home-screen shortcut can open a copy the phone cached a while ago (GitHub Pages lets browsers keep a page for
+// up to 10 minutes). Ask the server for the current page, uncached, and if it's a newer version, load that instead.
+(() => {
+  if (location.protocol === 'file:') return;
+  const el = document.getElementById('ver'), cur = el ? +el.textContent.replace(/\D/g, '') : 0;
+  fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
+    const m = t.match(/id="ver">v(\d+)/), v = m ? +m[1] : 0;
+    if (v > cur && !sessionStorage.getItem('pp-upd-' + v)) { sessionStorage.setItem('pp-upd-' + v, '1'); location.replace(location.pathname + '?v=' + v); }
+  }).catch(() => { });
+})();
+</script>
+<script>
 (() => {
 "use strict";
 const cvs = document.getElementById('c');
