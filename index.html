@@ -194,7 +194,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v44</div>
+  <div id="ver">v45</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -305,10 +305,13 @@ let broken = 0;
 let depth = 1, depthBanner = 0, depthSlide = null, gemSpots = [], mouthTop = null;
 const fractures = [], popups = [], flashes = [];
 let prevGrid = null, settleBroken = -1, settleT = 0;
+// v45 (Dexter: the deeper, the more the hard rock takes over): dark rock keeps spreading with depth instead of levelling
+// off at depth 9. About a quarter of the wall at depth 1, close to half by depth 10, about 60% from depth 14 on.
+const darkT = d => 0.68 - Math.min(0.32, 0.024 * (d - 1));
 // one depth's wall: the further in you are, the more gold, and from depth 2 on, emeralds
 function genGrid(d) {
   seed = (Math.random() * 1e4) | 0;
-  grid.fill(0); goldCells = []; gemSpots = []; fractures.length = 0; prevGrid = null; geoFindsLeft = 2;
+  grid.fill(0); drill.dark.clear(); goldCells = []; gemSpots = []; fractures.length = 0; prevGrid = null; geoFindsLeft = 2;
   const floorRows = Math.max(6, Math.round(rows * 0.17));
   const floorTop = rows - floorRows;
   const wallX = cols * 0.6;
@@ -323,7 +326,7 @@ function genGrid(d) {
       const ft = x < cols * 0.2 ? floorTop : floorTop + (vnoise(x * 0.08, 11.1) - 0.5) * 4;
       if (!(x >= face || y >= ft || x >= bandX)) continue;
       let m = 1;
-      if (vnoise(x * 0.09 + 40, y * 0.09) > 0.68 - Math.min(0.1, 0.012 * (d - 1))) m = 2; // more dark rock deeper
+      if (vnoise(x * 0.09 + 40, y * 0.09) > darkT(d)) m = 2; // more dark rock deeper
       if (m === 1 && vnoise(x * 0.2 + 90, y * 0.2 + 90) > oreT) m = 3;
       if (x >= bandX + (vnoise(y * 0.2, 5.5) - 0.5) * 2) m = 5;
       if (y >= rows - 2) m = 9;
@@ -670,7 +673,9 @@ const TOOLS = {
   fist:   { name: 'Fists',   price: 0 },
   chisel: { name: 'Chisel',  price: 15 },
   shovel: { name: 'Shovel',  price: 30 },
-  pick:   { name: 'Pickaxe', price: 80 }
+  pick:   { name: 'Pickaxe', price: 80 },
+  drill:  { name: 'Drill', price: 300 },
+  vacuum: { name: 'Vacuum', price: 350 }
 };
 // Upgrade ladders: tools and gear get better in levels, each level changing how it plays. Prices climb steeply;
 // deeper rock pays more, so going deeper is how you afford the next level (and the next level is how you go deeper).
@@ -712,6 +717,16 @@ const LADDERS = {
   luck: [ // off the pick: more cracks
     { name: 'Lucky strike', price: 200, info: 'Pick strikes start cracks twice as often.', m: 2 },
     { name: 'Fault finder', price: 750, em: 2, info: 'Cracks start three times as often: you can feel the faults in the rock.', m: 3 }],
+  // v45: off the iron pick. Bores through dark rock, but it overheats (heat = how fast it warms, cool = how fast it cools)
+  drill: [
+    { name: 'Hand drill', price: 300, em: 2, info: 'Push it into rock and it bores straight in, dark rock too. Twist a second finger to turn it, like the chisel. It heats up, fastest in dark rock: it slows near the red line, and at the top it seizes until it cools.', speed: 1, heat: 1, cool: 1 },
+    { name: 'Water-cooled drill', price: 750, em: 2, ru: 1, info: 'A water jacket round the motor: heats up 40% slower and cools twice as fast (it hisses steam when warm).', speed: 1, heat: 0.6, cool: 2 },
+    { name: 'Diamond-tipped drill', price: 1600, em: 3, ru: 3, info: 'A diamond bit: bores 60% faster and runs cooler still.', speed: 1.6, heat: 0.5, cool: 2.3 }],
+  // v45: off the wide shovel. A nozzle on a hose into the pouch
+  vacuum: [
+    { name: 'Rock vacuum', price: 350, em: 1, info: 'A nozzle on a hose that runs into the pouch. Hold it near loose rocks and they are sucked straight into the pouch.', R: 70, pow: 1 },
+    { name: 'Turbo vacuum', price: 900, ru: 1, info: 'Sucks much harder, from further away.', R: 105, pow: 1.8 },
+    { name: 'Gem filter', price: 1800, em: 3, ru: 2, info: 'A filter in the nozzle: only gold and gems get sucked up; plain rock stays where it is.', R: 125, pow: 2, filter: true }],
   belt: [
     { name: 'Dynamite belt', price: 0, info: 'Carries 3 sticks.', slots: 3, R: 88 },
     { name: 'Bigger belt', price: 160, em: 1, info: 'Carries 4 sticks, and blasts are wider.', slots: 4, R: 100 },
@@ -776,7 +791,7 @@ function drawSprite(c, S, gx, gy, th, ap = TAP, alpha = 1) {
 // a sprite as a plain canvas (for the belt icons)
 function sprCanvas(S) { if (S.cv) return S.cv; const cv = document.createElement('canvas'); cv.width = S.w; cv.height = S.h; const id = cv.getContext('2d').createImageData(S.w, S.h); id.data.set(S.d); cv.getContext('2d').putImageData(id, 0, 0); return S.cv = cv; }
 const sprCache = new Map();
-function sprGet(key, make) { let S = sprCache.get(key); if (!S) { if (sprCache.size > 80) sprCache.clear(); S = make(); sprCache.set(key, S); } return S; }
+function sprGet(key, make) { let S = sprCache.get(key); if (!S) { if (sprCache.size > 200) sprCache.clear(); S = make(); sprCache.set(key, S); } return S; }
 // the pickaxe: a wooden haft with a leather grip, the steel head with its curved point and flat poll
 function sprPick(head, hl) {
   const p = pick, Lg = p.Lg / TAP, thk = p.thk / TAP, hf = p.hf / TAP, tx = (p.Lg - p.back) / TAP, ty = p.hw / TAP, Lb = p.Lb / TAP;
@@ -809,6 +824,31 @@ function sprShovel(Ls, b0, b1, sieve) {
     tex: sieve ? (x, y, c) => (x % 2 === 0 && (y + 99) % 2 === 0) ? [24, 18, 14] : null : (x, y, c) => (x === B0 + 1 ? mixc(c, [0, 0, 0], 0.2) : null) });
   return S;
 }
+// v45: the drill: a yellow motor body over a black pistol grip, a steel chuck, and a fluted bit that turns (ph) and glows
+// as it heats (hq). flip draws it upside down, so the grip always hangs below when it points left.
+function sprDrill(L, hq, flip, ph = 0) {
+  const La = Math.round(L / TAP), f = flip ? -1 : 1, S = sprNew(-13, -12, La + 2, 12), Y = (y0, y1) => f > 0 ? [y0, y1] : [-y1, -y0];
+  const rub = [[30, 30, 34], [54, 54, 60], [88, 88, 96]], yel = [[176, 120, 20], [232, 172, 40], [255, 218, 110]];
+  sprPoly(S, [[-5, 1 * f], [1, 1 * f], [0, 11 * f], [-6, 11 * f]], rub, { ol: [12, 12, 14] }); // the grip
+  { const [a, b] = Y(2, 4); sprRect(S, 1, a, 2, b, [[120, 30, 20], [190, 50, 30], [240, 110, 80]], { ol: [50, 12, 8] }); } // the trigger
+  { const [a, b] = Y(-7, 1); sprRect(S, -10, a, Math.round(La * 0.42), b, yel, { ol: [70, 44, 8], tex: (x, y) => x > -7 && x < 4 && x % 2 === 0 && Math.abs(y + 3 * f) <= 2 ? [70, 48, 12] : null }); } // the motor
+  { const [a, b] = Y(-6, 0); sprRect(S, -13, a, -10, b, rub, { ol: [12, 12, 14] }); } // the back cap
+  sprRect(S, Math.round(La * 0.42), -2, Math.round(La * 0.55), 2, STEEL, { ol: STEEL_OL }); // the chuck
+  const hot = c => hq > 0.25 ? mixc(c, hq > 0.7 ? [255, 150, 60] : [220, 70, 30], Math.min(1, (hq - 0.25) * 1.5)) : c;
+  const bit = [[96, 104, 112], [160, 168, 176], [222, 228, 234]].map(hot);
+  sprPoly(S, [[Math.round(La * 0.55), -1.6], [La - 2, -1.6], [La + 1, 0], [La - 2, 1.6], [Math.round(La * 0.55), 1.6]], bit, { ol: hot(STEEL_OL), tex: (x, y, c) => (x + y * f + ph + 99) % 3 === 0 ? mixc(c, [20, 20, 24], 0.45) : null });
+  return S;
+}
+// v45: the vacuum: a rubber grip (where the hose goes in), a long tube, a flared brass nozzle
+function sprVacuum(L) {
+  const La = Math.round(L / TAP), S = sprNew(-8, -7, La + 2, 7);
+  sprRect(S, -7, -3, -4, 3, [[70, 76, 82], [112, 120, 126], [170, 178, 184]], { ol: STEEL_OL }); // the hose cuff
+  sprRect(S, -4, -3, 3, 3, [[30, 30, 34], [54, 54, 60], [88, 88, 96]], { ol: [12, 12, 14], tex: (x) => x % 2 === 0 ? [24, 24, 28] : null }); // the grip
+  sprRect(S, 3, -2, La - 7, 2, [[40, 90, 84], [74, 142, 132], [150, 212, 200]], { ol: [16, 36, 32] }); // the tube
+  sprPoly(S, [[La - 8, -2.5], [La, -6], [La + 1.5, -6], [La + 1.5, 6], [La, 6], [La - 8, 2.5]], [[150, 100, 30], [210, 160, 60], [250, 214, 120]], { ol: [60, 38, 10] }); // the nozzle
+  for (let y = -5; y <= 5; y++) sprSet(S, La + 1, y, [14, 10, 8]);
+  return S;
+}
 const FIST_MAP = ['....ooooooo...', '..oowvwlllloo.', '.owvwvwlmlmllo', '.owvwvwlllllmo', '.owvwvwlmlmllo', '.owvwvwlllllmo', '.owvwvwlmlmllo', '.owvwvwllllldo', '..oowvwddddoo.', '....ooooooo...'];
 function sprFist() {
   const S = sprNew(-7, -5, 6, 4), C = { o: [40, 26, 16], l: [217, 176, 126], m: [156, 111, 69], d: [109, 74, 44], w: [128, 90, 56], v: [80, 54, 32] };
@@ -824,7 +864,7 @@ function sprStick() {
 const dyn = { mode: null, stick: null, match: null, blasts: [] }; // mode: null | 'stick' | 'match'
 try { const d = JSON.parse(localStorage.getItem('pickaxe-pit-save') || 'null'); if (d && Array.isArray(d.owned)) Object.assign(save, d); } catch (e) { }
 // levels: 0 = don't have it yet. Older saves: owning a tool means level 1; the old separate sieve becomes the shovel's sieve level.
-save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0 }, save.lv || {});
+save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0, drill: 0, vacuum: 0 }, save.lv || {});
 if (save.owned.includes('sieve')) { save.lv.shovel = 3; if (!save.owned.includes('shovel')) save.owned.push('shovel'); save.owned = save.owned.filter(k => k !== 'sieve'); if (save.tool === 'sieve') save.tool = 'shovel'; }
 const lvOf = k => LADDERS[k][Math.max(0, (save.lv[k] || 1) - 1)];
 // Every hexagon has its own ranks: after unlocking a level you can top it up a few times, cheaper than the next level,
@@ -832,7 +872,8 @@ const lvOf = k => LADDERS[k][Math.max(0, (save.lv[k] || 1) - 1)];
 const RANK = { pick: { n: 3, txt: '+8% hitting power', tot: r => `+${8 * r}% hitting power` }, pouch: { n: 3, txt: '+4 rocks', tot: r => `+${4 * r} rocks of room` },
   belt: { n: 2, txt: 'blasts 6 px wider', tot: r => `blasts ${6 * r} px wider` }, magnet: { n: 3, txt: 'pulls 15 px further', tot: r => `pulls ${15 * r} px further` },
   trade: { n: 3, txt: '+2% on every sale', tot: r => `+${2 * r}% on every sale` }, luck: { n: 3, txt: 'cracks start 25% more often', tot: r => `cracks start ${25 * r}% more often` },
-  shovel: { n: 2, txt: '+4 rocks per scoop', tot: r => `+${4 * r} rocks per scoop` }, chisel: { n: 2, txt: '+10% chisel force', tot: r => `+${10 * r}% chisel force` } };
+  shovel: { n: 2, txt: '+4 rocks per scoop', tot: r => `+${4 * r} rocks per scoop` },
+  drill: { n: 3, txt: 'heats up 8% slower', tot: r => `heats up ${8 * r}% slower` }, vacuum: { n: 3, txt: 'reaches 12 px further', tot: r => `reaches ${12 * r} px further` }, chisel: { n: 2, txt: '+10% chisel force', tot: r => `+${10 * r}% chisel force` } };
 const rankMax = n => n && n.k && RANK[n.k] ? RANK[n.k].n : 1;
 const rankOf = n => (save.lv[n.k] || 0) >= n.lv ? 1 + ((save.rk || {})[n.id] || 0) : 0;
 const rankSum = k => { let a = 0; for (const id in (save.rk || {})) if (id.split(':')[0] === k) a += save.rk[id]; return a; };
@@ -869,6 +910,17 @@ function setupTool() {
     Object.assign(pick, inertiaOf([{ m: 1, a: L * 0.25, b: 0, k: L * L / 12 }, { m: 1.6, a: pick.blade0 + bl / 2, b: 0, k: bl * bl / 12 }]));
     pick.tipLoc = { a: pick.blade1, b: 0 };
     pick.samples = [{ a: -L * 0.2, b: 0, handle: true }, { a: L * 0.2, b: 0, handle: true }, { a: L * 0.5, b: 0, handle: true }, { a: pick.blade0, b: 0 }, { a: pick.blade0 + bl * 0.5, b: 0 }, { a: pick.blade1, b: 0 }, { a: pick.blade1, b: 4 }, { a: pick.blade1, b: -4 }];
+  } else if (t === 'drill') { // v45: a pistol-grip drill; grip at 0, the motor over it, the bit out in front
+    const L = clamp(H * 0.2, 56, 84); pick.Ld = L; pick.Lh = L;
+    Object.assign(pick, inertiaOf([{ m: 2.2, a: L * 0.08, b: -L * 0.06, k: L * L / 20 }, { m: 0.5, a: L * 0.72, b: 0, k: L * L / 40 }]));
+    pick.tipLoc = { a: L, b: 0 };
+    pick.samples = [{ a: -L * 0.2, b: 0, handle: true }, { a: L * 0.15, b: 0, handle: true }, { a: L * 0.45, b: 0, handle: true }, { a: L * 0.7, b: 0, handle: true }]; // held, only the bit's point meets the rock (it bores its own way)
+    pick.spike = [pick.tipLoc]; pick.aim = pick.aim || 0;
+  } else if (t === 'vacuum') { // v45: a hand grip at the top, a tube, a flared nozzle at the far end
+    const L = clamp(H * 0.24, 64, 100); pick.Lv = L; pick.Lh = L;
+    Object.assign(pick, inertiaOf([{ m: 0.5, a: 0, b: 0 }, { m: 0.8, a: L * 0.5, b: 0, k: L * L / 12 }, { m: 1.3, a: L * 0.92, b: 0, k: 30 }]));
+    pick.tipLoc = { a: L, b: 0 };
+    pick.samples = [{ a: -4, b: 0, handle: true }, { a: L * 0.4, b: 0, handle: true }, { a: L * 0.75, b: 0 }, { a: L, b: 0 }, { a: L, b: 6 }, { a: L, b: -6 }];
   } else return false;
   return true;
 }
@@ -876,7 +928,7 @@ function isScoop() { return pick.tool === 'shovel' || pick.tool === 'sieve'; }
 function resetPick() {
   pick.trail = []; pick.heat = pick.heat || 0;
   if (setupTool()) {
-    pick.th = save.tool === 'chisel' ? 0 : (save.tool === 'shovel' || save.tool === 'sieve') ? -0.3 : 0; pick.w = 0; pick.vx = pick.vy = 0;
+    pick.th = save.tool === 'chisel' ? 0 : (save.tool === 'shovel' || save.tool === 'sieve') ? -0.3 : save.tool === 'vacuum' ? Math.PI / 2 : save.tool === 'drill' ? pick.aim || 0 : 0; pick.w = 0; pick.vx = pick.vy = 0;
     const r = rel(0, 0); pick.cx = W * 0.32 - r.x; pick.cy = H * 0.62 - r.y;
     pick.held = false; pick.stuck = null; pick.spikePrev = [];
     for (const r2 of rocks) delete r2.sh;
@@ -1202,13 +1254,20 @@ const SFX = {
     if (t === 4) { voice({ w: 'sawtooth', fl: 'lowpass', ff: 1400, f: 261.6, d: 1.6, v: 0.05, a: 0.3, dl: 0.2 }); voice({ w: 'sawtooth', fl: 'lowpass', ff: 1400, f: 392, d: 1.6, v: 0.04, a: 0.3, dl: 0.2 }); }
     voice({ w: 'noise', fl: 'highpass', ff: 6500, d: 0.6 + t * 0.2, v: 0.04 + t * 0.015, a: 0.05, dl: 0.1 });
   },
-  perfect() { voice({ w: 'triangle', f: 2637, d: 0.18, v: 0.09 }); voice({ w: 'sine', f: 3951, d: 0.25, v: 0.05, dl: 0.03 }); voice({ w: 'noise', fl: 'highpass', ff: 6000, d: 0.12, v: 0.06 }); },
+  perfect(k) { const m = Math.pow(1.122, Math.max(0, (k || 1) - 1)); voice({ w: 'triangle', f: 2637 * m, d: 0.18, v: 0.09 }); voice({ w: 'sine', f: 3951 * m, d: 0.25, v: 0.05, dl: 0.03 }); voice({ w: 'noise', fl: 'highpass', ff: 6000, d: 0.12, v: 0.06 }); },
   tierUp(t) { // up a tier: a quick rising run that ends higher for each tier
     t = clamp(Math.round(t), 1, 4); for (let i = 0; i <= 2 + t; i++) { voice({ w: 'triangle', f: NOTES[Math.min(10, i + t * 1.5 | 0)], d: 0.22, v: 0.08, dl: i * 0.045 }); voice({ w: 'sine', f: NOTES[Math.min(10, i + t * 1.5 | 0)] * 2, d: 0.16, v: 0.035, dl: i * 0.045 }); }
     voice({ w: 'noise', fl: 'bandpass', ff: 1200, ff2: 6000, q: 2, d: 0.3, v: 0.07, a: 0.05 });
   },
   geoNew() { [7, 9, 10].forEach((n, i) => ping(NOTES[n], 0.07, 0.5, i * 0.09)); },
   tink(k) { ping(rnd(2600, 3300), 0.04 * k + 0.02, 0.12); },
+  drill(k) { voice({ w: 'sawtooth', f: 150 - k * 45 + rnd(-6, 6), d: 0.09, v: 0.035, fl: 'lowpass', ff: 1400 }); voice({ w: 'noise', fl: 'bandpass', ff: rnd(1800, 2600) - k * 600, q: 2, d: 0.08, v: 0.05 }); }, // v45
+  drillIdle(k) { voice({ w: 'sawtooth', f: 210 - k * 40, d: 0.12, v: 0.016, fl: 'lowpass', ff: 900 }); },
+  overheat() { voice({ w: 'sawtooth', f: 160, f2: 40, d: 0.6, v: 0.08, fl: 'lowpass', ff: 1200, ff2: 200 }); voice({ w: 'noise', fl: 'highpass', ff: 3000, d: 0.8, v: 0.06, dl: 0.1 }); },
+  heatBeep(k) { voice({ w: 'square', f: 1400 + k * 400, d: 0.06, v: 0.03, fl: 'lowpass', ff: 3000 }); },
+  vac(k) { voice({ w: 'noise', fl: 'bandpass', ff: rnd(800, 1000), q: 0.7, d: 0.2, v: 0.035 * k, a: 0.04 }); },
+  vacThunk() { voice({ w: 'sine', f: 240, f2: 110, d: 0.08, v: 0.08 }); voice({ w: 'noise', fl: 'bandpass', ff: 1200, d: 0.05, v: 0.05 }); },
+  vacPlop() { voice({ w: 'sine', f: 160, f2: 90, d: 0.07, v: 0.05 }); },
   rumble() { voice({ w: 'noise', fl: 'lowpass', ff: 350, d: 0.55, v: 0.28, a: 0.03 }); for (let i = 0; i < 6; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(800, 2500), q: 3, d: 0.03, v: 0.07, dl: rnd(0, 0.4) }); }
 };
 // play a sound, at most once per `gap` seconds for that sound, and never more than a few dozen voices at once
@@ -2588,6 +2647,7 @@ function reinAim() {
   fingerTo = padTarget(sp); if (!fingerFrom) fingerFrom = fingerTo;
 }
 let grabPtr = null, grabAt = null, turnPtr = null, turnA = 0, turnedOnce = false;
+const TURN_GAIN = 2.5; // v45 (Dexter: the chisel took too long to turn): a quarter twist of your fingers turns it more than half way round
 const pointers = new Map();
 let usedPick = false, usedGrab = false;
 const screenPts = new Map();
@@ -2637,7 +2697,7 @@ cvs.addEventListener('pointerdown', e => {
     }
   }
   // v43: with the chisel in hand, a second finger turns it: its angle around the first finger is added to the chisel's
-  if (pickPtr !== null && turnPtr === null && pick.tool === 'chisel' && !dyn.mode) {
+  if (pickPtr !== null && turnPtr === null && (pick.tool === 'chisel' || pick.tool === 'drill') && !dyn.mode) {
     turnPtr = e.pointerId; const s0 = screenPts.get(pickPtr), s1 = screenPts.get(e.pointerId);
     turnA = s0 && s1 ? Math.atan2(s1.y - s0.y, s1.x - s0.x) : 0; e.preventDefault(); return;
   }
@@ -2655,12 +2715,12 @@ cvs.addEventListener('pointerdown', e => {
     padFrom = { x: s.x, y: s.y }; padAim = { x: clamp(g.x - camX, 4, W - 4), y: clamp(g.y, 4, H - 4) };
     pick.held = true; pickPtr = e.pointerId;
     fingerFrom = fingerTo = fingerCur = padTarget(s);
-    if (pick.tool === 'chisel' && !dyn.mode && (save.turnHint || 0) < 3 && !turnedOnce) { save.turnHint = (save.turnHint || 0) + 1; persist(); popups.push({ x: clamp(g.x, 90, camX + W - 90), y: Math.max(40, g.y - 40), text: 'Twist a second finger to turn the chisel', t: 0, life: 2.6 }); }
+    if ((pick.tool === 'chisel' || pick.tool === 'drill') && !dyn.mode && ((pick.tool === 'drill' ? save.drillHint : save.turnHint) || 0) < 3 && !turnedOnce) { if (pick.tool === 'drill') save.drillHint = (save.drillHint || 0) + 1; else save.turnHint = (save.turnHint || 0) + 1; persist(); popups.push({ x: clamp(g.x, 90, camX + W - 90), y: Math.max(40, g.y - 40), text: `Twist a second finger to turn the ${pick.tool}`, t: 0, life: 2.6 }); }
     usedPick = true; hideHintMaybe();
     e.preventDefault();
   }
 });
-cvs.addEventListener('wheel', e => { if (pick.tool !== 'chisel' || dyn.mode) return; e.preventDefault(); pick.aim = wrapA(pick.aim + clamp(e.deltaY, -60, 60) * 0.006); turnedOnce = true; }, { passive: false }); // v43: mouse wheel turns the chisel
+cvs.addEventListener('wheel', e => { if ((pick.tool !== 'chisel' && pick.tool !== 'drill') || dyn.mode) return; e.preventDefault(); pick.aim = wrapA(pick.aim + clamp(e.deltaY, -60, 60) * 0.014); turnedOnce = true; }, { passive: false }); // v43: mouse wheel turns the chisel
 cvs.addEventListener('pointermove', e => {
   if (!pointers.has(e.pointerId)) return;
   const p = toWorld(e);
@@ -2669,7 +2729,7 @@ cvs.addEventListener('pointermove', e => {
   else if (e.pointerId === grabPtr) grabAt = p;
   else if (e.pointerId === turnPtr) {
     const s0 = screenPts.get(pickPtr), s1 = screenPts.get(e.pointerId);
-    if (s0 && s1 && Math.hypot(s1.x - s0.x, s1.y - s0.y) > 24) { const a = Math.atan2(s1.y - s0.y, s1.x - s0.x); pick.aim = wrapA(pick.aim + wrapA(a - turnA)); turnA = a; turnedOnce = true; if (Math.random() < 0.15) sfx('tick', 0.3, 0.05); }
+    if (s0 && s1 && Math.hypot(s1.x - s0.x, s1.y - s0.y) > 24) { const a = Math.atan2(s1.y - s0.y, s1.x - s0.x); pick.aim = wrapA(pick.aim + wrapA(a - turnA) * TURN_GAIN); /* v45: a small twist turns it a lot */ turnA = a; turnedOnce = true; if (Math.random() < 0.15) sfx('tick', 0.3, 0.05); }
   }
   else if (e.pointerId === bag.carry) {
     const c = bag.cv, dt = Math.max(1, e.timeStamp - c.t) / 1000;
@@ -2762,12 +2822,12 @@ function wheelIcon(cv, icon, col) {
   if (icon === 'match') { c.strokeStyle = '#d9b37a'; c.lineWidth = w * 0.07; c.lineCap = 'round'; c.beginPath(); c.moveTo(-w * 0.2, w * 0.2); c.lineTo(w * 0.14, -w * 0.14); c.stroke(); c.fillStyle = '#d23a2a'; c.beginPath(); c.arc(w * 0.17, -w * 0.17, w * 0.08, 0, Math.PI * 2); c.fill(); return; }
   // v43: the same pixel sprites as in the hand
   const sk = typeof pickSkin === 'function' ? pickSkin() : null, hc = sk ? sk.head : lvOf('pick').col;
-  const S = icon === 'pick' ? sprPick(hc, 0) : icon === 'chisel' ? sprChisel(24) : icon === 'shovel' ? sprShovel(100, 62, 88, save.lv.shovel >= 3) : icon === 'fist' ? sprFist() : icon === 'stick' ? sprStick() : null;
+  const S = icon === 'pick' ? sprPick(hc, 0) : icon === 'chisel' ? sprChisel(24) : icon === 'shovel' ? sprShovel(100, 62, 88, save.lv.shovel >= 3) : icon === 'fist' ? sprFist() : icon === 'stick' ? sprStick() : icon === 'drill' ? sprDrill(70, 0, false) : icon === 'vacuum' ? sprVacuum(84) : null;
   if (!S) { treeIcon(c, icon, w * 0.36, col); return; }
   const sc = Math.min(3.4, (w * 0.9) / S.w, (w * 0.9) / S.h), cv2 = sprCanvas(S);
   c.imageSmoothingEnabled = false; c.drawImage(cv2, -S.w * sc / 2, -S.h * sc / 2, S.w * sc, S.h * sc);
 }
-const WHEEL_ICON = { fist: 'fist', chisel: 'chisel', shovel: 'shovel', pick: 'pick' };
+const WHEEL_ICON = { fist: 'fist', chisel: 'chisel', shovel: 'shovel', pick: 'pick', drill: 'drill', vacuum: 'vacuum' };
 let beltBump = null;
 function wheelPick(it) {
   sfx('click', 1, 0.05); buzz(12);
@@ -2779,7 +2839,7 @@ function wheelSet() { }
 function buildWheel() {
   const belt = document.getElementById('belt'); if (!belt) return;
   const items = [];
-  for (const k of ['fist', 'chisel', 'shovel', 'pick']) if (save.owned.includes(k)) items.push({ k, label: toolName(k), icon: WHEEL_ICON[k], on: save.tool === k && !dyn.mode });
+  for (const k of ['fist', 'chisel', 'shovel', 'pick', 'drill', 'vacuum']) if (save.owned.includes(k)) items.push({ k, label: toolName(k), icon: WHEEL_ICON[k], on: save.tool === k && !dyn.mode });
   const n = save.dynamite || 0, st = dyn.stick, waiting = st && st.planted && st.fuse < 0;
   if (n > 0 || waiting) items.push({ k: 'dyn', label: waiting ? 'Match' : 'Dynamite', icon: waiting ? 'match' : 'stick', on: !!dyn.mode, badge: waiting ? undefined : n, match: waiting });
   const sig = JSON.stringify(items);
@@ -2810,7 +2870,9 @@ const TREE_BRANCHES = [
   { k: 'fossil', ang: -3.1, icon: 'bone', from: 'chisel:1' },
   { k: 'sorter', ang: 0.3, icon: 'sorter', from: 'pouch:2' },
   { k: 'trade', ang: 1.9, icon: 'coin', from: 'pouch:2' },
-  { k: 'luck', ang: -0.62, icon: 'clover', from: 'pick:1' }
+  { k: 'luck', ang: -0.62, icon: 'clover', from: 'pick:1' },
+  { k: 'drill', ang: 0.62, icon: 'drill', from: 'pick:2' },
+  { k: 'vacuum', ang: -0.3, icon: 'vacuum', from: 'shovel:2' }
 ];
 function treeBuild() {
   const N = [{ id: 'root', k: null, lv: 0, x: 0, y: 0, icon: 'fist', parent: null }];
@@ -3030,6 +3092,8 @@ function treeIcon(c, icon, r, col) {
   else if (icon === 'sorter') { c.beginPath(); c.moveTo(-11, -9); c.lineTo(11, -9); c.lineTo(3, 1); c.lineTo(3, 6); c.lineTo(-3, 6); c.lineTo(-3, 1); c.closePath(); c.stroke(); for (const [x, y] of [[-8, 12], [0, 12], [8, 12]]) { c.beginPath(); c.arc(x, y, 2.4, 0, Math.PI * 2); c.fill(); } }
   else if (icon === 'coin') { c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.stroke(); c.font = '700 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 0, 1); }
   else if (icon === 'clover') { for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2 + Math.PI / 4); c.beginPath(); c.arc(0, -6, 4.5, 0, Math.PI * 2); c.fill(); c.restore(); } c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(3, 9, 7, 12); c.stroke(); }
+  else if (icon === 'drill') { c.fillRect(-11, -8, 13, 8); c.fillRect(-7, 0, 5, 11); c.lineWidth = 3; c.beginPath(); c.moveTo(2, -4); c.lineTo(13, -4); c.stroke(); c.lineWidth = 1.4; for (let x = 4; x < 13; x += 3) { c.beginPath(); c.moveTo(x, -7); c.lineTo(x + 2, -1); c.stroke(); } }
+  else if (icon === 'vacuum') { c.lineWidth = 4; c.beginPath(); c.moveTo(-8, -11); c.lineTo(4, 5); c.stroke(); c.beginPath(); c.moveTo(1, 7); c.lineTo(12, 1); c.lineTo(13, 10); c.closePath(); c.fill(); c.lineWidth = 2; c.beginPath(); c.moveTo(-8, -11); c.quadraticCurveTo(-16, -2, -12, 10); c.stroke(); }
   else if (icon === 'fist') { c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.stroke(); for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 5 - 2, -6); c.lineTo(i * 5 - 2, -1); c.stroke(); } }
   c.restore();
 }
@@ -3429,7 +3493,7 @@ function muLayout(sp) {
 }
 function muGo(p) {
   p = clamp(p, 0, SPECIES.length - 1); if (p === mu.page && Math.abs(mu.x - p) < 0.01) return;
-  if (p !== mu.page) { mu.sel = null; mu.plaque = null; sfx('tick', p / SPECIES.length, 0.03); }
+  if (p !== mu.page) { mu.sel = null; mu.plaque = null; mu.tray = null; sfx('tick', p / SPECIES.length, 0.03); }
   mu.target = p; mu.page = p; muUi();
 }
 function muUi() {
@@ -3448,7 +3512,7 @@ function muQueue() {
 // is this skeleton up on its pedestal yet? (not while its last piece is still on the way in, or the crate is opening)
 const muShown = sp => save.boneDone[sp.id] === 2 && !(mu.cheer && mu.cheer.sp === sp && mu.cheer.t < 0.7);
 function muStep(dt) {
-  mu.t += dt; mu.selT += dt; if (mu.plaque) mu.plaque.t += dt;
+  mu.t += dt; mu.selT += dt; if (mu.plaque) mu.plaque.t += dt; if (mu.tray) mu.tray.t += dt;
   if (!mu.drag) {
     mu.x += (mu.target - mu.x) * Math.min(1, dt * 9);
     if (Math.abs(mu.target - mu.x) < 0.002) { mu.x = mu.target; if (!mu.fly.length) muQueue(); }
@@ -3483,7 +3547,7 @@ function muStep(dt) {
 function muPt(e) { const r = mu.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 function muDown(e) { const p = muPt(e); mu.drag = { x0: p.x, y0: p.y, sx: mu.x, t0: performance.now(), moved: 0, hist: [{ x: p.x, t: performance.now() }] }; try { mu.cv.setPointerCapture(e.pointerId); } catch (err) { } e.preventDefault(); }
 function muMove(e) {
-  const d = mu.drag; if (!d) return; const p = muPt(e);
+  const d = mu.drag; if (!d) return; if (mu.tray) return; const p = muPt(e);
   d.moved = Math.max(d.moved, Math.abs(p.x - d.x0) + Math.abs(p.y - d.y0));
   let x = d.sx - (p.x - d.x0) / mu.w; const n = SPECIES.length - 1;
   if (x < 0) x *= 0.35; else if (x > n) x = n + (x - n) * 0.35; // a soft edge past the first and last hall
@@ -3499,9 +3563,12 @@ function muUp(e) {
 }
 function muTap(p) {
   if (mu.plaque) { mu.plaque = null; sfx('tick', 0.4, 0.03); return; }
+  if (mu.tray) { muTrayTap(p); return; }
   const sp = SPECIES[mu.page], L = muLayout(sp), pl = L.plaque;
   if (p.x > pl.x0 - 6 && p.x < pl.x0 + pl.w + 6 && p.y > pl.y0 - 6 && p.y < pl.y0 + pl.h + 6) { mu.plaque = { sp, t: 0 }; mu.sel = null; sfx('tick', 0.7, 0.03); return; }
-  if (!muShown(sp)) { mu.sel = null; return; }
+  if (!muShown(sp)) { mu.sel = null; // v45: tap the crate to look inside at the pieces you've found
+    const cr = L.crate; if (sp.P.some(P => save.bones[P.id]) && p.x > cr.x0 - 10 && p.x < cr.x0 + cr.w + 10 && p.y > cr.y0 - 24 && p.y < cr.y0 + cr.h + 6) { mu.tray = { sp, t: 0, sel: null }; sfx('whirr', 0.5, 0.1); sfx('click', 1, 0.05); }
+    return; }
   const x = Math.floor((p.x - L.ox) / L.S), y = Math.floor((p.y - L.oy) / L.S);
   let k = 0;
   if (x >= 0 && y >= 0 && x < sp.w && y < sp.h) { k = sp.g[y * sp.w + x];
@@ -3561,6 +3628,55 @@ function muDraw() {
     if (d.plank) { c.fillStyle = '#8a5a30'; c.fillRect(x - 6, d.y - 2, 12, 4); c.fillStyle = '#5a3a1c'; c.fillRect(x - 6, d.y + 1, 12, 1); } else { c.fillStyle = '#e8dcc0'; c.fillRect(x, d.y, 3, 3); } }
   c.globalAlpha = 1;
   if (mu.plaque) muDrawPlaque(c, mu.plaque.sp, Math.min(1, mu.plaque.t * 6));
+  if (mu.tray) muDrawTray(c, mu.tray.sp, Math.min(1, mu.tray.t * 6));
+}
+// ---- v45 (Dexter: see the bones you've collected so far): the crate opened up, every piece in it laid out on velvet.
+// Until the skeleton is whole the pieces stay "mystery" bones, so the species is still a surprise.
+function muTrayLayout(sp) {
+  const n = sp.P.length, pw = Math.min(mu.w - 24, 680), ph = Math.min(mu.h - 24, 360), x0 = (mu.w - pw) / 2, y0 = (mu.h - ph) / 2, top = 46, pad = 14;
+  const cols2 = Math.min(n, pw > 560 ? 5 : 4), rows2 = Math.ceil(n / cols2), sw = (pw - pad * 2) / cols2, sh = (ph - top - pad) / rows2;
+  return { x0, y0, pw, ph, slots: sp.P.map((P, k) => ({ P, x: x0 + pad + (k % cols2) * sw, y: y0 + top + Math.floor(k / cols2) * sh, w: sw, h: sh })) };
+}
+function muTrayTap(p) {
+  const T = mu.tray, L = muTrayLayout(T.sp);
+  if (p.x < L.x0 || p.x > L.x0 + L.pw || p.y < L.y0 || p.y > L.y0 + L.ph) { mu.tray = null; sfx('tick', 0.4, 0.03); return; }
+  const s = L.slots.find(s => p.x > s.x && p.x < s.x + s.w && p.y > s.y && p.y < s.y + s.h && save.bones[s.P.id]);
+  T.sel = s && T.sel !== s.P ? s.P : null; T.selT = 0; if (s) sfx('tick', 0.6, 0.03);
+}
+// one piece on its own, centred on (cx, cy) at S px a block: lost blocks are grey plaster, like on the skeleton
+function muPieceArt(c, sp, P, cx, cy, S, st) {
+  const w = P.mask[0].length, h = P.mask.length; let n = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; const X = P.x0 + x, Y = P.y0 + y, i = Y * sp.w + X;
+    const kept = st.m[n++] !== '0', v = (hash(X * 3 + sp.w, Y * 7 + 2) - 0.5) * 12, under = Y + 1 >= sp.h || !sp.g[i + sp.w];
+    const B = kept ? (sp.far[i] ? [150, 136, 110] : under ? BONE_D : BONE) : (sp.far[i] ? [110, 110, 108] : [158, 156, 150]);
+    c.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; c.fillRect(Math.round(cx + (x - w / 2) * S), Math.round(cy + (y - h / 2) * S), Math.ceil(S), Math.ceil(S)); }
+}
+function muDrawTray(c, sp, a) {
+  const L = muTrayLayout(sp), T = mu.tray, have = sp.P.filter(P => save.bones[P.id]).length, R = Math.round;
+  c.globalAlpha = a * 0.75; c.fillStyle = '#0c0604'; c.fillRect(0, 0, mu.w, mu.h); c.globalAlpha = a;
+  const x0 = R(L.x0), y0 = R(L.y0 + (1 - a) * 30), pw = R(L.pw), ph = R(L.ph), dy = y0 - R(L.y0);
+  // the crate, opened: plank walls round a velvet bed
+  c.fillStyle = '#3a2412'; c.fillRect(x0 - 8, y0 - 8, pw + 16, ph + 16);
+  for (let yy = y0 - 6; yy < y0 + ph + 6; yy += 14) { c.fillStyle = ((yy - y0) / 14 | 0) % 2 ? '#8a5a30' : '#7c4f29'; c.fillRect(x0 - 6, yy, pw + 12, 12); }
+  c.fillStyle = '#4a0c16'; c.fillRect(x0, y0, pw, ph); c.fillStyle = '#5e121e'; for (let yy = y0; yy < y0 + ph; yy += 6) c.fillRect(x0, yy, pw, 2); // velvet ribs
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x0, y0, pw, 4); c.fillRect(x0, y0, 4, ph);
+  c.font = '700 15px "Space Grotesk", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe2a0';
+  c.fillText(`In the crate: ${have} of ${sp.P.length} pieces`, mu.w / 2, y0 + 20);
+  c.font = '600 10px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = 'rgba(234,223,206,.7)'; c.fillText('Find them all to see what it is · tap outside to close', mu.w / 2, y0 + 36);
+  for (const s of L.slots) {
+    const st = save.bones[s.P.id], cx = s.x + s.w / 2, cy = s.y + dy + (s.h - 26) / 2 + 2, on = T.sel === s.P;
+    c.fillStyle = on ? 'rgba(255,214,120,.16)' : 'rgba(0,0,0,.22)'; c.fillRect(R(s.x + 3), R(s.y + dy + 3), R(s.w - 6), R(s.h - 6));
+    if (!st) { c.strokeStyle = 'rgba(234,223,206,.25)'; c.setLineDash([4, 4]); c.lineWidth = 1.5; c.strokeRect(R(s.x + 8) + 0.5, R(s.y + dy + 8) + 0.5, R(s.w - 16), R(s.h - 16)); c.setLineDash([]);
+      c.font = '700 20px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = 'rgba(234,223,206,.3)'; c.fillText('?', cx, cy + 4); continue; }
+    const w = s.P.mask[0].length, h = s.P.mask.length, S = Math.max(1, Math.min(6, (s.w - 18) / w, (s.h - 40) / h));
+    c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(cx, cy + h * S / 2 + 3, w * S * 0.45, 3, 0, 0, Math.PI * 2); c.fill();
+    muPieceArt(c, sp, s.P, cx, cy, S, st);
+    if (on) { c.strokeStyle = `rgba(255,214,120,${0.6 + 0.3 * Math.sin(mu.t * 6)})`; c.lineWidth = 2; c.strokeRect(R(s.x + 4) + 0.5, R(s.y + dy + 4) + 0.5, R(s.w - 8), R(s.h - 8)); }
+    c.font = '700 11px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = '#f3e2c4'; c.fillText(pieceLabel(s.P), cx, s.y + dy + s.h - 22);
+    c.font = '600 10px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = st.c >= 0.85 ? '#9fe8a8' : st.c >= 0.6 ? '#eadfce' : '#ffb08a';
+    c.fillText(`${Math.round(st.c * 100)}% kept · depth ${st.d}`, cx, s.y + dy + s.h - 9);
+  }
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.globalAlpha = 1;
 }
 function muPage(c, sp, k) {
   const w = mu.w, h = mu.h, L = muLayout(sp), have = sp.P.filter(P => save.bones[P.id]).length, shown = muShown(sp);
@@ -3601,7 +3717,7 @@ function muPage(c, sp, k) {
   c.font = `700 ${Math.min(13, pl.h * 0.42)}px "Space Grotesk", system-ui, sans-serif`;
   c.fillText(shown ? sp.name : have ? 'Unknown specimen' : 'Empty pedestal', w / 2, pl.y0 + pl.h * 0.38);
   c.font = `600 ${Math.min(9, pl.h * 0.3)}px "Space Grotesk", system-ui, sans-serif`; c.fillStyle = 'rgba(58,34,8,.8)';
-  c.fillText(shown ? 'tap to read' : `${have} of ${sp.P.length} pieces`, w / 2, pl.y0 + pl.h * 0.74);
+  c.fillText(shown ? 'tap to read' : have ? `${have} of ${sp.P.length} · tap the crate` : `${have} of ${sp.P.length} pieces`, w / 2, pl.y0 + pl.h * 0.74);
   // the velvet rope on its gold posts
   const ry = h - 12, py0 = ry - Math.min(46, h * 0.11), pxL = Math.max(18, L.px0 - 30), pxR = Math.min(w - 18, L.px1 + 30);
   c.strokeStyle = '#6e0c18'; c.lineWidth = 5; c.beginPath(); c.moveTo(pxL, py0 + 4); c.quadraticCurveTo(w / 2, py0 + 30, pxR, py0 + 4); c.stroke();
@@ -4271,7 +4387,7 @@ function geoDown(e) {
 }
 // the weak spot: a glowing fleck on the shell that shrinks away, then shows up somewhere else
 function geoNewSpot(g, L) {
-  const R = L.R * g.T.size, a = Math.random() * Math.PI * 2, d = R * rnd(0.2, 0.72);
+  const R = L.R * g.T.size, a = Math.random() * Math.PI * 2, d = R * rnd(0.48, 0.78); // v45: out toward the rim, where the cracks start
   g.spot = { x: L.cx + Math.cos(a) * d, y: L.cy + Math.sin(a) * d * 0.94, t: 0, life: 1.9 - g.hits * 0.12 };
 }
 const geoSpotR = sp => Math.max(9, 24 * (1 - sp.t / sp.life) + 6);
@@ -4305,16 +4421,22 @@ function geoHit(x, y, L) {
     }
     if (pts.length > 1) { const lp = pts[pts.length - 1]; if (lp[0] !== cx || lp[1] !== cy) pts.push([cx, cy]); g.cracks.push({ pts, w, t: 0 }); }
     mark(sx, sy, id); return pts; };
-  const inA = Math.atan2(L.cy - hy, L.cx - hx) + (Math.random() - 0.5) * 0.6, main = crack(hx, hy, inA, R * (perfect ? 0.75 : 0.5), perfect ? 2 : 1.6);
+  // v45 (Dexter): a crack starts at the geode's edge, on the side you struck, and runs in past where the pick landed. The
+  // strike knocks a chunk out of the rim there, and the crystal inside shows through the hole in the tier's colour.
+  const ja = g.lump[Math.floor(((a + Math.PI) / (Math.PI * 2)) * 24) % 24], rimR = R * Math.min(0.88, ja * 0.93), ex = L.cx + Math.cos(a) * rimR, ey = L.cy + Math.sin(a) * rimR * 0.94;
+  const inA = Math.atan2(L.cy - ey, L.cx - ex) + (Math.random() - 0.5) * 0.5, main = crack(ex, ey, inA, R * (perfect ? 0.85 : 0.6), perfect ? 2 : 1.6);
+  geoChip(g, L, R, a, ja, perfect);
   for (let f = 0; f < (perfect ? 3 : 1); f++) { if (main.length < 3) break; const q = main[1 + (Math.random() * (main.length - 2) | 0)]; crack(q[0], q[1], inA + (Math.random() < 0.5 ? -1 : 1) * rnd(0.7, 1.4), R * rnd(0.2, 0.4), 1); }
   const sc = g.T.shell;
   for (let n = 0; n < 10 + g.hits * 3; n++) gd.fx.push({ x: hx, y: hy, vx: Math.cos(a) * rnd(60, 260) + (Math.random() - 0.5) * 200, vy: -rnd(120, 360), g: 900, t: 0, life: rnd(0.5, 1), col: rgb(mixc(sc, [200, 190, 170], Math.random() * 0.5)), s: Math.random() < 0.3 ? 6 : 3 });
   for (let n = 0; n < 5; n++) gd.fx.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 80, vy: -20 - Math.random() * 40, t: 0, life: 0.9, smoke: 1, r: 8 + Math.random() * 8 });
-  if (perfect) { for (let n = 0; n < 16; n++) { const aa = Math.random() * Math.PI * 2; gd.fx.push({ x: hx, y: hy, vx: Math.cos(aa) * 260, vy: Math.sin(aa) * 260, g: 200, t: 0, life: 0.5, col: '#fff6d0', s: 3, glow: 1 }); } gd.tag = { text: 'PERFECT!', x: hx, y: hy - 26, t: 0, col: '#fff2c0' }; sfx('perfect', 1, 0.03); }
+  if (perfect) { for (let n = 0; n < 16; n++) { const aa = Math.random() * Math.PI * 2; gd.fx.push({ x: hx, y: hy, vx: Math.cos(aa) * 260, vy: Math.sin(aa) * 260, g: 200, t: 0, life: 0.5, col: '#fff6d0', s: 3, glow: 1 }); } gd.streak = (gd.streak || 0) + 1; gd.tag = { text: gd.streak > 1 ? `PERFECT x${gd.streak}!` : 'PERFECT!', x: hx, y: hy - 26, t: 0, col: gd.streak > 2 ? '#ffd36a' : '#fff2c0', big: 1 + Math.min(4, gd.streak) * 0.12 }; sfx('perfect', gd.streak, 0.03); }
+  else gd.streak = 0;
+  gd.freeze = perfect ? 0.085 : 0.045; // a beat of hit-stop: the world holds still for a few frames as the pick lands
   gd.shake = Math.min(14, (perfect ? 7 : 4) + g.hits * 1.5); buzz((perfect ? 30 : 16) + g.hits * 6);
   sfx('geoHit', k, 0.02);
   if (up) { // up a tier: the light through the cracks turns the new colour with a burst
-    g.tier++; if (C) C.tier = g.tier; g.up = 1; const T2 = GEO_TIERS[g.tier];
+    g.tier++; if (C) C.tier = g.tier; g.up = 1; g.cache = {}; const T2 = GEO_TIERS[g.tier];
     gd.flash = 0.25 + g.tier * 0.08; gd.flashCol = T2.hi;
     for (let n = 0; n < 20 + g.tier * 8; n++) { const aa = Math.random() * Math.PI * 2, v = rnd(120, 380); gd.fx.push({ x: L.cx + Math.cos(aa) * R * 0.5, y: L.cy + Math.sin(aa) * R * 0.5, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v - 60, g: 200, t: 0, life: 0.8, col: rgb(Math.random() < 0.5 ? T2.hi : T2.col), s: 3, glow: 1 }); }
     gd.tier = { text: `${T2.name.toUpperCase()}!`, t: 0, col: `rgb(${T2.hi})` };
@@ -4323,6 +4445,15 @@ function geoHit(x, y, L) {
   g.glow = 0.25 + 0.75 * k; g.pop = 1; persist();
   if (g.hits >= need) { g.phase = 'tense'; g.pt = 0; g.spot = null; g.reward = withRand(C ? C.rs : 1, () => geoReward(g.T, g.tier)); if (g.tier >= 2) sfx('geoTense', g.tier, 0.1); }
   else geoNewSpot(g, L);
+}
+// v45: the strike knocks a chunk out of the rim. The hole is painted into the shell (so it lasts), and the chunk itself
+// tumbles off and clatters on the bench.
+function geoChip(g, L, R, a, ja, perfect) {
+  g.holes = g.holes || [];
+  const rr = (perfect ? 0.2 : 0.145) + g.hits * 0.012, ux = Math.cos(a) * ja * 0.93, uy = Math.sin(a) * ja * 0.93 * 0.94;
+  g.holes.push({ ux, uy, rr, s: Math.random() * 100 | 0, t: 0 }); g.cache = {};
+  const ex = L.cx + ux * R, ey = L.cy + uy * R, sc = g.T.shell;
+  for (let n = 0; n < (perfect ? 7 : 4); n++) gd.fx.push({ x: ex, y: ey, vx: Math.cos(a) * rnd(60, 240) + (Math.random() - 0.5) * 120, vy: -rnd(160, 400), g: 1100, t: 0, life: rnd(1.6, 2.4), col: rgb(mixc(sc, [235, 225, 210], Math.random() * 0.4)), dk: rgb(mixc(sc, [16, 12, 10], 0.55)), s: GSP * (2 + (Math.random() * 3 | 0)), floor: 1, chunk: 1, in: rgb(GEO_TIERS[g.tier].col) });
 }
 function geoCollect() {
   const g = gd.cur, L = geoLayout(); if (!g || g.phase !== 'reveal') return;
@@ -4334,6 +4465,7 @@ function geoCollect() {
 }
 // ---- simulation ----
 function geoStep(dt) {
+  if (gd.freeze > 0) { gd.freeze -= dt; gd.t += dt * 0.2; return; } // v45: hit-stop
   gd.t += dt; gd.flash = Math.max(0, gd.flash - dt * 2.5); gd.shake *= Math.pow(0.001, dt);
   if (gd.msg) { gd.msg.t += dt; if (gd.msg.t > 2.6) gd.msg = null; }
   if (gd.tag) { gd.tag.t += dt; gd.tag.y -= dt * 30; if (gd.tag.t > 0.8) gd.tag = null; }
@@ -4353,7 +4485,7 @@ function geoStep(dt) {
     } else if (g.phase === 'split') { if (g.pt > 0.42) { g.phase = 'reveal'; g.pt = 0; } }
   }
   for (let k = gd.fx.length - 1; k >= 0; k--) { const f = gd.fx[k]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.g || 0) * dt; if (f.smoke) { f.vx *= 0.96; f.vy -= 10 * dt; }
-    if (f.floor && f.y > L.benchY && f.vy > 0) { f.y = L.benchY; f.vy *= -0.35; f.vx *= 0.6; if (Math.abs(f.vy) > 60 && f.coin) sfx('tink', 0.5, 0.03); }
+    if (f.floor && f.y > L.benchY && f.vy > 0) { f.y = L.benchY; f.vy *= -0.35; f.vx *= 0.6; if (Math.abs(f.vy) > 60 && (f.coin || f.chunk)) sfx('tink', f.chunk ? 0.25 : 0.5, 0.03); }
     if (f.t > f.life) gd.fx.splice(k, 1); }
 }
 function geoSplit(g, L) {
@@ -4428,6 +4560,13 @@ function geoPaintShell(c, g, cx, cy, R, side) {
     const a = Math.atan2(y, x), j = g.lump[Math.floor(((a + Math.PI) / (Math.PI * 2)) * 24) % 24], r = Math.hypot(x, y / 0.94) / (n * j);
     if (r > 1) continue;
     if (side) { const cut = g.cut[clamp(Math.floor((y + n) / (2 * n) * 40), 0, 39)] * n; if (side < 0 ? x > cut : x <= cut) continue; }
+    // v45: a chipped-out hole shows the crystal lining in the tier's colour: a pale broken edge, then facets
+    let hole = null; if (g.holes) for (const h of g.holes) { const d = Math.hypot(x / n - h.ux, y / n - h.uy) / (h.rr * (0.82 + 0.36 * hash((x >> 1) + h.s, y >> 1))); if (d < 1) { hole = { d, h }; break; } }
+    if (hole) { const d = hole.d, h = hole.h; let col;
+      if (d > 0.8) col = mixc(sc, [250, 242, 228], 0.45);
+      else if (d > 0.62) col = mixc(T2.hi, [255, 255, 255], 0.25);
+      else { const fa = Math.atan2(y / n - h.uy, x / n - h.ux), f = ((fa / (Math.PI * 2) + 0.5) * 9 + h.s * 0.13) % 1; col = mixc(T2.hi, T2.col, 0.35 + 0.5 * (d / 0.62)); col = f < 0.5 ? mixc(col, [255, 255, 255], 0.18) : mixc(col, [0, 0, 0], 0.22); if (d < 0.22) col = mixc(T2.col, [10, 6, 14], 0.55); if (hash(x * 5 + h.s, y * 3) > 0.94) col = [255, 255, 255]; }
+      c.fillStyle = rgb(col); c.fillRect((ox + x) * GSP, (oy + y) * GSP, GSP, GSP); continue; }
     // a lumpy ball lit from the top left, in five flat steps like pixel art
     const nx = x / (n * j), ny = y / (n * j), nz = Math.sqrt(Math.max(0, 1 - r * r)), bump = (vnoise(x * 0.18 + g.seed, y * 0.18) - 0.5) * 0.5;
     let sh = clamp(-0.5 * nx - 0.6 * ny + 0.62 * nz + bump, 0, 1); sh = Math.round(sh * 4) / 4;
@@ -4463,6 +4602,13 @@ function geoDraw() {
         c.beginPath(); for (let i = 0; i < n; i++) { const [x, y] = cr.pts[i]; i ? c.lineTo(x, y) : c.moveTo(x, y); }
         c.strokeStyle = '#120c0a'; c.lineWidth = GSP * (cr.w + 0.6); c.stroke();
         if (g.glow > 0.05) { c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(${T2.col},${0.22 * g.glow})`; c.lineWidth = GSP * (cr.w + 2.5 + g.glow * 2); c.stroke(); c.strokeStyle = `rgba(${T2.col},${Math.min(1, g.glow * 1.3)})`; c.lineWidth = GSP * cr.w * 0.9; c.stroke(); c.strokeStyle = `rgba(${T2.hi},${Math.min(1, g.glow)})`; c.lineWidth = Math.max(1, GSP * cr.w * 0.35); c.stroke(); c.restore(); } }
+      if (g.holes) { // v45: light glinting in the chipped holes, and in the last moment, beams out of them
+        c.save(); c.globalCompositeOperation = 'lighter';
+        for (const h of g.holes) { const hx = L.cx + h.ux * R, hy = L.cy + h.uy * R, ha = Math.atan2(h.uy, h.ux);
+          for (let k = 0; k < 3; k++) { const on = Math.sin(gd.t * (3 + k) + h.s + k * 2); if (on < 0.55) continue; const q = hash(h.s + k, (gd.t * 0.5 | 0)) - 0.5, q2 = hash(k, h.s) - 0.5; c.fillStyle = `rgba(255,255,255,${(on - 0.55) * 2})`; c.fillRect(Math.round((hx + q * h.rr * R) / GSP) * GSP, Math.round((hy + q2 * h.rr * R) / GSP) * GSP, GSP, GSP); }
+          if (g.phase === 'tense') { const len = R * (0.35 + (g.phase === 'tense' ? g.wob * (0.8 + g.tier * 0.25) : 0.1 * g.glow)), w2 = h.rr * R * 0.7, al = g.phase === 'tense' ? 0.25 + g.tier * 0.06 : 0.08;
+            c.fillStyle = `rgba(${T2.hi},${al})`; c.beginPath(); c.moveTo(hx + Math.cos(ha + 1.57) * w2, hy + Math.sin(ha + 1.57) * w2); c.lineTo(hx + Math.cos(ha) * len + Math.cos(ha + 1.57) * w2 * 1.8, hy + Math.sin(ha) * len + Math.sin(ha + 1.57) * w2 * 1.8); c.lineTo(hx + Math.cos(ha) * len - Math.cos(ha + 1.57) * w2 * 1.8, hy + Math.sin(ha) * len - Math.sin(ha + 1.57) * w2 * 1.8); c.lineTo(hx - Math.cos(ha + 1.57) * w2, hy - Math.sin(ha + 1.57) * w2); c.fill(); } }
+        c.restore(); }
       if (g.phase === 'tense' && g.tier >= 2) { // beams breaking out
         c.save(); c.globalCompositeOperation = 'lighter';
         for (let k = 0; k < 3 + g.tier; k++) { const a = hash(k, g.seed) * Math.PI * 2 + gd.t * 0.6, len = R * (1.4 + g.wob * 1.5); c.fillStyle = `rgba(${T2.hi},${0.18 * g.wob})`; c.beginPath(); c.moveTo(L.cx, L.cy); c.lineTo(L.cx + Math.cos(a - 0.08) * len, L.cy + Math.sin(a - 0.08) * len); c.lineTo(L.cx + Math.cos(a + 0.08) * len, L.cy + Math.sin(a + 0.08) * len); c.fill(); }
@@ -4509,7 +4655,7 @@ function geoDraw() {
   geoDrawLuck(c, L);
   geoDrawFx(c, L);
   if (gd.flash > 0 && g) { c.fillStyle = `rgba(${gd.flashCol || GEO_TIERS[g.tier].hi},${Math.min(0.8, gd.flash)})`; c.fillRect(0, 0, W2, H2); }
-  if (gd.tag) geoText(c, gd.tag.text, gd.tag.x, gd.tag.y, 15, gd.tag.col, Math.min(1, (0.8 - gd.tag.t) * 4), true);
+  if (gd.tag) geoText(c, gd.tag.text, gd.tag.x, gd.tag.y, Math.round(15 * (gd.tag.big || 1)), gd.tag.col, Math.min(1, (0.8 - gd.tag.t) * 4), true);
   if (gd.tier && g) { const k = gd.tier.t, sc = 1 + Math.max(0, 0.3 - k) * 2; c.save(); c.translate(L.cx, L.cy - L.R * 0.15); c.scale(sc, sc); geoText(c, gd.tier.text, 0, 0, 26, gd.tier.col, Math.min(1, (1.2 - k) * 3), true); c.restore(); }
   if (gd.msg && !(g && (g.phase === 'reveal' || g.phase === 'split'))) { const a = Math.min(1, gd.msg.t * 5, (2.6 - gd.msg.t) * 2); geoText(c, gd.msg.text, L.cx, Math.min(gd.H - 16, L.benchY + 56), 15, gd.msg.col, a, true); }
 }
@@ -4584,6 +4730,7 @@ function geoDrawFx(c, L) {
     c.globalAlpha = f.coin ? Math.min(1, a * 3) : a;
     if (f.coin) { const w = Math.max(1, Math.abs(Math.cos(gd.t * 9 + f.ph)) * 6); c.fillStyle = '#b8862e'; c.fillRect(f.x - w / 2, f.y - 3, w, 6); c.fillStyle = '#ffe08a'; c.fillRect(f.x - w / 2, f.y - 3, Math.max(1, w - 2), 2); }
     else if (f.glow) continue; // drawn together below
+    else if (f.chunk) { const X = Math.round(f.x / GSP) * GSP, Y = Math.round(f.y / GSP) * GSP; c.fillStyle = f.dk; c.fillRect(X - 1, Y - 1, f.s + 2, f.s + 2); c.fillStyle = f.col; c.fillRect(X, Y, f.s, f.s); c.fillStyle = f.in; c.fillRect(X + f.s - GSP, Y + f.s - GSP, GSP, GSP); }
     else { c.fillStyle = f.col; c.fillRect(Math.round(f.x / GSP) * GSP, Math.round(f.y / GSP) * GSP, f.s, f.s); }
   }
   c.globalCompositeOperation = 'lighter'; // v43: all the glowing sparks in one go (one blend switch, not one per spark)
@@ -4801,8 +4948,14 @@ function stepPick() {
   // v43: the chisel no longer turns itself. It holds the angle you set: twist a second finger around the first one
   // (or use the mouse wheel) to turn it.
   if (pick.tool === 'chisel' && pick.held) {
-    const e = wrapA(pick.aim - pick.th); pick.w += (e * 1500 - pick.w * 70) * DT; // a firm wrist: pulling back doesn't swing it round
+    const e = wrapA(pick.aim - pick.th); pick.w += (e * 2600 - pick.w * 95) * DT; // v45: snappier. A firm wrist: pulling back doesn't swing it round
   }
+  // v45: the drill holds its angle like the chisel: twist a second finger round the first (or use the mouse wheel) to
+  // turn it. (Steering it by pushing was tried: turning the drill moves its grip, which fed back into the steering.)
+  if (pick.tool === 'drill' && pick.held) {
+    const e = wrapA(pick.aim - pick.th); pick.w += (e * 2000 - pick.w * 85) * DT;
+  }
+  if (pick.tool === 'vacuum' && pick.held) pick.w *= Math.exp(-2.5 * DT); // it hangs from your hand, nozzle down, and settles
   // v40: the fist turns its knuckles toward the nearest wall too, a looser wrist than the chisel's
   if (pick.tool === 'fist' && pick.held) {
     const g = wpt(0, 0), gv = pvel(g.rx, g.ry), fs = Math.hypot(gv.x, gv.y);
@@ -4856,8 +5009,8 @@ function stepPick() {
   // v42: never stuck. If the tool has been touching rock while your finger is well away from the grip (in open air) for
   // a moment, it goes ghostly for a fraction of a second and slides straight out toward the finger. The shovel does
   // this almost at once, so it just glides over everything.
-  if (pick.held && fingerCur && !(pick.ghost > 0)) {
-    const g = wpt(0, 0), far = Math.hypot(fingerCur.x - g.x, fingerCur.y - g.y), sc = isScoop(), ch = pick.tool === 'chisel';
+  if (pick.held && fingerCur && !(pick.ghost > 0) && pick.tool !== 'drill') { // (v45: not the drill: it's meant to push into rock, and only its point collides)
+    const g = wpt(0, 0), far = Math.hypot(fingerCur.x - g.x, fingerCur.y - g.y), sc = isScoop() || pick.tool === 'vacuum', ch = pick.tool === 'chisel' || pick.tool === 'drill';
     if (pick.touchAny && far > (sc || ch ? 30 : 40) && !solidPx(fingerCur.x, fingerCur.y)) pick.trapT = (pick.trapT || 0) + DT; else pick.trapT = 0;
     if (pick.trapT > (sc ? 0.12 : ch ? 0.15 : 0.28)) { pick.ghost = sc ? 0.2 : 0.25; pick.trapT = 0; pick.spikePrev = []; }
   }
@@ -4868,6 +5021,7 @@ function stepPick() {
   // --- the spike: the only part that breaks stone. Check its point first, then the rest of its edge.
   let touching = false;
   if (pick.tool === 'chisel') chiselTip(blocks);
+  else if (pick.tool === 'drill') drillTip(blocks);
   for (let j = 0; j < pick.spike.length && !pick.stuck && pick.tool === 'pick'; j++) {
     const loc = pick.spike[j];
     let tip = wpt(loc.a, loc.b);
@@ -5034,10 +5188,116 @@ function shovelRocks() {
   }
 }
 
+// ---------- v45: the drill. It bores through anything but bedrock, dark rock included, but it gets hot: the harder the
+// rock, the faster. Past the red line it seizes up and won't turn again until it has cooled down. ----------
+var drill = { heat: 0, jam: false, boring: 0, spin: 0, dark: new Map(), warnT: 0, lastBore: 0 };
+const drillLv = () => lvOf('drill'), drillHeatMul = () => drillLv().heat * (1 - 0.08 * rankSum('drill'));
+const DRILL_HEAT = { 1: 0.1, 3: 0.12, 6: 0.14, 7: 0.16, 8: 0.1, 5: 0.2, 2: 0.3 }; // heat per second of boring, by rock
+function drillTip(blocks) {
+  const D = drill, Lv = drillLv(), loc = pick.tipLoc, tp = pick.spikePrev[0];
+  let tip = wpt(loc.a, loc.b); const ux = Math.cos(pick.th), uy = Math.sin(pick.th);
+  D.boring = 0;
+  if (pick.held && !D.jam) {
+    D.spin += DT * 46;
+    const bx = tip.x + ux * 3, by = tip.y + uy * 3, rad = CS * 0.95, cx = Math.floor(bx / CS), cy = Math.floor(by / CS);
+    const hf = D.heat > 0.7 ? Math.max(0.35, 1 - (D.heat - 0.7) * 1.8) : 1, rate = 5.5 * Lv.speed * hf; // it slows as it gets too hot
+    let hot = 0;
+    for (let gy = cy - 2; gy <= cy + 2; gy++) for (let gx = cx - 2; gx <= cx + 2; gx++) {
+      if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+      const i = gy * cols + gx, m = grid[i]; if (!m || m === 9) continue;
+      if (Math.hypot(gx * CS + CS / 2 - bx, gy * CS + CS / 2 - by) > rad + CS * 0.5) continue;
+      hot = Math.max(hot, DRILL_HEAT[m] || 0.1); D.boring = m === 2 ? 2 : Math.max(D.boring, 1);
+      if (m === 2) { // dark rock: ground away slowly, with sparks
+        const v = (D.dark.get(i) || 0) + rate * 0.42 * DT; D.dark.set(i, v);
+        if (Math.random() < 0.08) spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, -ux * 300, -uy * 300, 1, false);
+        if (v >= 1.4) { D.dark.delete(i); grid[i] = 0; broken++; markDirty(gx, gy); if (Math.random() < 0.3) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -ux * 120 + (Math.random() - 0.5) * 100, -uy * 120 - 80, 2); spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, -ux * 300, -uy * 300, 4, false); }
+      } else damageCell(gx, gy, rate * (m === 5 ? 0.6 : 1) * DT, -ux * 260, -uy * 260);
+    }
+    if (D.boring) {
+      D.heat = Math.min(1, D.heat + hot * drillHeatMul() * DT); D.lastBore = tNow;
+      if (Math.random() < 0.25) { const c = MAT[matAt(bx, by)] ? MAT[matAt(bx, by)].c : [150, 140, 130]; spawnDust(tip.x, tip.y, -ux * 260 + (Math.random() - 0.5) * 200, -uy * 260 - 60, 1, `rgb(${c[0] + 40},${c[1] + 36},${c[2] + 30})`); }
+      shake = Math.max(shake, 1.2 + D.boring * 0.6); if (Math.random() < 0.02) buzz(12);
+      sfx('drill', D.heat, 0.07);
+      if (D.heat >= 1) { // seized
+        D.jam = true; sfx('overheat', 1, 0.3); buzz(160); shake = Math.min(10, shake + 4);
+        spawnSmoke(tip.x, tip.y, 10); spawnSparks(tip.x, tip.y, -ux * 200, -uy * 200, 16, true);
+        popups.push({ x: tip.x, y: Math.max(40, tip.y - 70), text: 'Overheated! Let it cool down', t: 0, big: true });
+      }
+    } else sfx('drillIdle', D.heat, 0.11);
+  }
+  if (!tp) return;
+  const hit = march(tp.x, tp.y, tip.x, tip.y); if (!hit) return;
+  const o = pushOut(hit.sx, hit.sy); if (blocks && !blocks(o.nx, o.ny)) return;
+  if (!solidPx(tp.x, tp.y)) { pick.cx += hit.fx - tip.x; pick.cy += hit.fy - tip.y; tip = wpt(loc.a, loc.b); contact(tip, o.nx, o.ny, 0, 0.02, 0.25); }
+  else contact(tip, o.nx, o.ny, o.depth, 0.02, 0.2);
+  pick.touchAny = true;
+  if (D.jam && pick.held && Math.random() < 0.004) sfx('clang', 0.15, 0.2);
+}
+// cooling: always, a little faster once it's put down, and much faster with the water jacket
+function drillCool(dt) {
+  const D = drill; if (!(save.lv.drill > 0)) return;
+  const working = pick.tool === 'drill' && tNow - D.lastBore < 0.1;
+  if (!working) D.heat = Math.max(0, D.heat - dt * (pick.tool === 'drill' && pick.held ? 0.07 : 0.12) * (D.jam ? 2 : 1) * drillLv().cool); // a seized motor sheds heat faster (it's off)
+  if (D.jam && D.heat < 0.35) { D.jam = false; sfx('click', 1, 0.05); sfx('drillIdle', 0, 0.05); if (pick.tool === 'drill') { const t = wpt(pick.tipLoc.a, 0); popups.push({ x: t.x, y: Math.max(40, t.y - 30), text: 'Cool enough: drill away', t: 0 }); } }
+  if (pick.tool !== 'drill') return;
+  const m = wpt(-pick.Ld * 0.05, -pick.Ld * 0.08 * (Math.cos(pick.th) < 0 ? -1 : 1));
+  if (D.heat > 0.6 && Math.random() < (D.heat - 0.6) * dt * 30) spawnSmoke(m.x, m.y - 4, 1);
+  if (save.lv.drill >= 2 && D.heat > 0.35 && Math.random() < dt * 6 * D.heat) { smoke.push({ x: m.x, y: m.y - 6, vx: (Math.random() - 0.5) * 30, vy: -70 - Math.random() * 40, r: 3, t: 0, life: 0.7, shade: 236 }); if (Math.random() < 0.1) sfx('sizzle', 0.3, 0.3); }
+  if (D.heat > 0.8 && !D.jam && (D.warnT -= dt) <= 0) { D.warnT = 0.42 - (D.heat - 0.8) * 1.2; sfx('heatBeep', D.heat, 0.1); }
+  if (D.jam && Math.random() < dt * 2) sfx('sizzle', 0.4, 0.2);
+  if (!D.jam && !(pick.held && tNow - D.lastBore < 0.1)) D.spin += dt * (pick.held ? 30 : 0);
+}
+// ---------- v45: the vacuum. A nozzle on a hose that runs back into the pouch: loose rocks in front of it are sucked
+// in, thunk along the hose and drop into the pouch. ----------
+const vac = { q: [], t: 0 };
+const vacLv = () => lvOf('vacuum'), vacReach = () => vacLv().R + 12 * rankSum('vacuum');
+function vacuumStep() {
+  // what's in the hose rides along it and comes out at the pouch
+  for (let k = vac.q.length - 1; k >= 0; k--) { const it = vac.q[k]; it.t += DT / it.T; if (it.t < 1) continue;
+    vac.q.splice(k, 1); const r = it.r, M = bag.mouth; r.x = r.px = M.x; r.y = r.py = M.y - 2; r.held = false; delete r.sh; r.feed = 3; r.noFeed = 0; if (rocks.length < MAX_ROCKS) rocks.push(r); sfx('vacPlop', 1, 0.05); }
+  if (pick.tool !== 'vacuum' || !pick.held || dyn.mode) return;
+  const L = pick.Lv, mo = wpt(L + 2, 0), ux = Math.cos(pick.th), uy = Math.sin(pick.th), R = vacReach(), pw = vacLv().pow, filt = vacLv().filter;
+  const room = bagMax() - bag.count - vac.q.length;
+  sfx('vac', room > 0 ? 1 : 0.4, 0.14);
+  if (room <= 0) { if ((vac.t -= DT) <= 0) { vac.t = 1.5; popups.push({ x: mo.x, y: Math.max(40, mo.y - 30), text: 'The pouch is full', t: 0 }); } return; }
+  let took = 0;
+  for (let k = rocks.length - 1; k >= 0; k--) { const r = rocks[k];
+    if (r.inside || r.held || r.sh || r.feed > 0) continue;
+    if (filt && !valuable(r)) continue;
+    const dx = mo.x - r.x, dy = mo.y - r.y, d = Math.hypot(dx, dy) || 1; if (d > R) continue;
+    if (d > 16 && (-dx * ux - dy * uy) / d < 0.25) continue; // only what's in front of the nozzle
+    if (d < 9 + r.r && took < 2 && room - took > 0) { // in it goes
+      rocks.splice(k, 1); took++;
+      const hl = Math.hypot(bag.mouth.x - mo.x, bag.mouth.y - mo.y);
+      vac.q.push({ r, t: 0, T: 0.3 + hl / 1400 }); sfx('vacThunk', 1, 0.04); buzz(6); continue;
+    }
+    const a = pw * (1800 + 4200 * (1 - d / R)) * DT * DT;
+    r.px -= dx / d * a; r.py -= dy / d * a; r.px += (r.x - r.px) * 0.04; r.py += (r.y - r.py) * 0.04; // pulled in, and steadied so it doesn't orbit
+  }
+  // dust and smoke drift in too
+  if (Math.random() < 0.3) { const a = pick.th + (Math.random() - 0.5) * 1.6, dd = R * (0.5 + Math.random() * 0.5); dust.push({ x: mo.x + Math.cos(a) * dd, y: mo.y + Math.sin(a) * dd, vx: -Math.cos(a) * dd * 3, vy: -Math.sin(a) * dd * 3 - 40, t: 0, life: 0.3, size: 2, col: 'rgba(200,190,175,.6)' }); }
+}
+// where the hose runs: from the back of the nozzle, sagging, to the pouch's mouth
+function hosePts() {
+  const a = wpt(-6, 0), b = bag.mouth, d = Math.hypot(b.x - a.x, b.y - a.y), sag = 30 + d * 0.22;
+  const c = { x: (a.x + b.x) / 2, y: Math.max(a.y, b.y) + sag }; return { a, b, c };
+}
+const qAt = (h, t) => { const u = 1 - t; return { x: u * u * h.a.x + 2 * u * t * h.c.x + t * t * h.b.x, y: u * u * h.a.y + 2 * u * t * h.c.y + t * t * h.b.y }; };
+function drawHose() {
+  if (!(save.lv.vacuum > 0) || pick.tool !== 'vacuum' || dyn.mode || !bag.mouth) return;
+  const h = hosePts(); ctx.lineCap = 'round';
+  const path = () => { ctx.beginPath(); ctx.moveTo(h.a.x, h.a.y); ctx.quadraticCurveTo(h.c.x, h.c.y, h.b.x, h.b.y); };
+  path(); ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 9; ctx.stroke();
+  path(); ctx.strokeStyle = '#4a5a52'; ctx.lineWidth = 6; ctx.stroke();
+  path(); ctx.strokeStyle = 'rgba(160,190,175,.5)'; ctx.lineWidth = 6; ctx.setLineDash([2, 5]); ctx.lineDashOffset = -tNow * (pick.held ? 40 : 0); ctx.stroke(); ctx.setLineDash([]);
+  for (const it of vac.q) { const p = qAt(h, it.t), s = it.r.r + 2; ctx.fillStyle = '#1a1410'; ctx.beginPath(); ctx.arc(p.x, p.y, s + 1.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5c6e64'; ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = it.r.col; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(p.x, p.y, s * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+}
 function pickCapsules() {
   const L = (a, b) => wpt(a, b);
   if (pick.tool === 'fist') { const c = L(0, 0); return [[c, c, pick.rf]]; }
   if (pick.tool === 'chisel') return [[L(-6, 0), L(pick.Lc, 0), 3]];
+  if (pick.tool === 'drill') return [[L(-pick.Ld * 0.2, 0), L(pick.Ld, 0), 4]];
+  if (pick.tool === 'vacuum') return [[L(0, 0), L(pick.Lv * 0.8, 0), 4]];
   if (isScoop()) return [[L(-pick.Ls * 0.2, 0), L(pick.blade0, 0), 3], [L(pick.blade0, 0), L(pick.blade1, 0), 2.5]];
   const { Lg, Lb, hf, thk } = pick;
   return [
@@ -5202,6 +5462,7 @@ function step() {
   stepBag();
   stepRocks();
   shovelRocks();
+  vacuumStep();
 }
 
 // ---------- dynamite ----------
@@ -5435,8 +5696,24 @@ function drawTool() {
   const G0 = wpt(0, 0);
   if (pick.tool === 'fist') drawSprite(ctx, sprGet('fist', sprFist), G0.x, G0.y, pick.th, Math.max(TAP, Math.round(pick.rf * 2.4 / 14 * 2) / 2));
   else if (pick.tool === 'chisel') { const L = Math.round(pick.Lc / TAP); drawSprite(ctx, sprGet('chisel:' + L, () => sprChisel(L)), G0.x, G0.y, pick.th); }
+  else if (pick.tool === 'drill') { const fl = Math.cos(pick.th) < 0, hq = Math.round(drill.heat * 10) / 10, ph = Math.floor(drill.spin) % 3, L = Math.round(pick.Ld);
+    drawSprite(ctx, sprGet(`drill:${L}:${hq}:${fl}:${ph}`, () => sprDrill(L, hq, fl, ph)), G0.x, G0.y, pick.th);
+    if (drill.heat > 0.45) { const t = wpt(pick.Ld * 0.8, 0), k = (drill.heat - 0.45) / 0.55, r = 8 + k * 18, rg = ctx.createRadialGradient(t.x, t.y, 1, t.x, t.y, r); rg.addColorStop(0, `rgba(255,${120 + (1 - k) * 60 | 0},40,${k * 0.55})`); rg.addColorStop(1, 'rgba(255,80,20,0)'); ctx.fillStyle = rg; ctx.fillRect(t.x - r, t.y - r, r * 2, r * 2); }
+    drawDrillGauge(); }
+  else if (pick.tool === 'vacuum') { const L = Math.round(pick.Lv); drawSprite(ctx, sprGet('vac:' + L, () => sprVacuum(L)), G0.x, G0.y, pick.th);
+    if (pick.held) { const m = wpt(L, 0), R = vacReach(); ctx.strokeStyle = 'rgba(220,235,230,.10)'; ctx.lineWidth = 1; ctx.setLineDash([3, 6]); for (const da of [-0.6, 0, 0.6]) { const a = pick.th + da; ctx.lineDashOffset = tNow * 60; ctx.beginPath(); ctx.moveTo(m.x + Math.cos(a) * R, m.y + Math.sin(a) * R); ctx.lineTo(m.x + Math.cos(a) * 8, m.y + Math.sin(a) * 8); ctx.stroke(); } ctx.setLineDash([]); } }
   else if (isScoop()) { const sv = pick.tool === 'sieve'; drawSprite(ctx, sprGet('shovel:' + Math.round(pick.Ls) + sv, () => sprShovel(pick.Ls, pick.blade0, pick.blade1, sv)), G0.x, G0.y, pick.th); }
   fingerGuide();
+}
+// v45: the drill's heat gauge, over the drill: green, then amber, then red past the line where it starts to slow
+function drawDrillGauge() {
+  const D = drill; if (!pick.held && D.heat < 0.05) return;
+  const g = wpt(pick.Ld * 0.2, 0), w = 44, h = 6, x = Math.round(g.x - w / 2), y = Math.round(Math.max(14, g.y - pick.Ld * 0.42 - 16));
+  ctx.fillStyle = 'rgba(12,8,6,.85)'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+  const k = D.heat, col = D.jam ? (Math.sin(tNow * 14) > 0 ? '#ff3a20' : '#7a1408') : k < 0.5 ? '#7ad06a' : k < 0.8 ? '#f0b440' : '#ff5a2a';
+  ctx.fillStyle = '#3a2a20'; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, Math.round(w * k), h);
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x + Math.round(w * 0.8), y - 2, 1, h + 4);
+  if (D.jam || k > 0.8) { ctx.font = '700 10px "Space Grotesk", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = D.jam ? '#ff8a6a' : '#ffd08a'; ctx.fillText(D.jam ? 'TOO HOT' : 'HOT', x + w / 2, y - 3); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; }
 }
 function drawPick() {
   const ux = Math.cos(pick.th), uy = Math.sin(pick.th), nx = -uy, ny = ux;
@@ -6084,7 +6361,7 @@ function render() {
   drawFractures();
   if (camX > -SW + 0.5 && !depthSlide) drawFossilMarks();
   drawFx(); drawGeoFly();
-  if (!dyn.mode) drawTool();
+  if (!dyn.mode) { drawHose(); drawTool(); }
   drawItems();
   if (!pick.held && !dyn.mode) {
     const g = wpt(0, 0), pr = 11 + Math.sin(tNow * 4) * 2.5;
@@ -6287,7 +6564,7 @@ function tick(now) {
   else if (!depthSlide && camTarget === 0 && holeY !== null && !pick.held && pickPtr === null) { const g = wpt(0, 0); if (g.x > W - 10 && Math.abs(g.y - holeY) < 40 && bag.bbox) { const b = bag.bbox; moveBag(W - (b.x1 - b.x0) / 2 - 6 - bag.cen.x + (bag.cen.x - (b.x0 + b.x1) / 2), Math.min(holeY, bag.floorY - (b.y1 - b.y0) / 2) - bag.cen.y); setDepth(depth + 1, true, true); } }
   // is there a way through the boulder yet? (checked a few times a second)
   if ((holeT -= dt) <= 0) { holeT = 0.25; holeY = findHole(); }
-  pick.heat = Math.max(0, pick.heat - dt * 0.05);
+  pick.heat = Math.max(0, pick.heat - dt * 0.05); drillCool(dt);
   if (pick.tool === 'pick' && pick.heat > 0.9 && Math.random() < (pick.heat - 0.9) * 0.5) { const h = wpt(pick.Lg, 0); spawnSmoke(h.x, h.y - 3, 1); }
   shake *= Math.pow(0.0005, dt); hurtT = Math.max(0, hurtT - dt);
   if (dirty.size) {
@@ -6369,6 +6646,7 @@ window.__pit = {
   wallGems: () => ({ em: goldCells.filter(g => g.gem && !g.ruby && grid[g.i]).length, ru: goldCells.filter(g => g.ruby && grid[g.i]).length }),
   quote: () => shop.quote,
   fossils: () => fossils.map(f => ({ id: f.F.id, x: f.x, y: f.y, w: f.F.mask[0].length, h: f.F.mask.length, seen: f.seen, done: f.done, cond: +f.cond.toFixed(2), loose: +f.loose.toFixed(2), cells: f.cells.filter(i => grid[i] === 8).length, n0: f.cells.length })),
+  muTray: (on) => { if (on) { const sp = SPECIES[mu.page]; mu.tray = { sp, t: 1, sel: null }; } else mu.tray = null; return !!mu.tray; },
   bones: () => ({ bones: save.bones, fresh: save.boneNew, done: save.boneDone }), pieceIds: () => PIECES.map(P => P.id), museum: () => ({ open: mu.open, page: mu.page, x: +mu.x.toFixed(3), sel: mu.sel && mu.sel.id, fly: mu.fly.length, hide: [...mu.hide], cheer: !!mu.cheer, plaque: !!mu.plaque }), museumOpen: (p) => museumOpen(p), museumLayout: (k) => { const sp = SPECIES[k == null ? mu.page : k], L = muLayout(sp); return { S: L.S, ox: L.ox, oy: L.oy, plaque: L.plaque, P: sp.P.map(P => ({ id: P.id, x: L.ox + (P.x0 + P.mask[0].length / 2) * L.S, y: L.oy + (P.y0 + P.mask.length / 2) * L.S })) }; }, givePiece: (id, cond, keep) => { const P = PIECE_BY[id]; return bankPiece(P, cond, keep || '1'.repeat(P.n), depth); }, sortOpen: () => sortOpen(), sortState: () => ({ open: so.open, n: so.items.length, where: so.items.reduce((a, it) => { const k = it.where || 'table'; a[k] = (a[k] || 0) + 1; return a; }, {}), q: so.open ? soQuote() : null }), sortAuto: (wrong) => { const L = soLayout(); for (const it of so.items) if (!it.where) soDrop(it, it.kind === 'stone' ? (wrong ? 'gold' : 'lava') : it.kind, L); }, sortItems: () => so.items.filter(it => !it.where).map(it => ({ kind: it.kind, x: +it.x.toFixed(1), y: +it.y.toFixed(1), r: +it.r.toFixed(1) })), sortLayout: () => soLayout(), sortClose: (s) => sortClose(s), clearBones: () => { save.bones = {}; save.boneNew = []; save.boneDone = {}; persist(); },
   setLv: (k, n) => { save.lv[k] = n; persist(); updateHud(); },
   chiselCell: (gx, gy, k) => { chiselHit(gx * CS + CS / 2, gy * CS + CS / 2, 300, 0, 130 + k * 1000, matAt(gx * CS + CS / 2, gy * CS + CS / 2)); },
@@ -6404,6 +6682,9 @@ window.__pit = {
   keeperBox: () => { const k = shop.keeperBox; return { cx: (k.x0 + k.x1) / 2, cy: (k.y0 + k.y1) / 2 }; },
   matAt: (x, y) => matAt(x, y),
   chiselAt: (x, y, sp) => { const b0 = broken; chiselHit(x, y, sp, 0, sp, matAt(x, y)); return broken - b0; },
+  darkShare: () => { let h = 0, t = 0; for (let i = 0; i < grid.length; i++) { const m = grid[i]; if (m && m !== 9 && m !== 5) { t++; if (m === 2) h++; } } return +(h / t).toFixed(3); },
+  drillState: () => ({ heat: +drill.heat.toFixed(3), jam: drill.jam, boring: drill.boring, aim: +(pick.aim || 0).toFixed(2), th: +pick.th.toFixed(2) }), setDrillHeat: (h) => { drill.heat = h; },
+  vacState: () => ({ q: vac.q.length, R: vacReach(), bag: bag.count }),
   hardCount: () => grid.reduce((n, m) => n + (m === 2), 0),
   tipBag: (d) => { const c = Math.cos(d), sn = Math.sin(d), ox = bag.cen.x, oy = bag.cen.y; bag.moved = true;
     const rot = (o) => { const x = o.x - ox, y = o.y - oy; o.x = ox + x * c - y * sn; o.y = oy + x * sn + y * c; const px = o.px - ox, py = o.py - oy; o.px = ox + px * c - py * sn; o.py = oy + px * sn + py * c; };
