@@ -194,7 +194,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v41</div>
+  <div id="ver">v42</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -768,7 +768,7 @@ function setupTool() {
     pick.blade0 = L * 0.62; pick.blade1 = L * 0.62 + bl;
     Object.assign(pick, inertiaOf([{ m: 1, a: L * 0.25, b: 0, k: L * L / 12 }, { m: 1.6, a: pick.blade0 + bl / 2, b: 0, k: bl * bl / 12 }]));
     pick.tipLoc = { a: pick.blade1, b: 0 };
-    pick.samples = [{ a: -L * 0.2, b: 0 }, { a: L * 0.2, b: 0 }, { a: L * 0.5, b: 0 }, { a: pick.blade0, b: 0 }, { a: pick.blade0 + bl * 0.5, b: 0 }, { a: pick.blade1, b: 0 }, { a: pick.blade1, b: 4 }, { a: pick.blade1, b: -4 }];
+    pick.samples = [{ a: pick.blade0, b: 0 }, { a: pick.blade0 + bl * 0.5, b: 0 }, { a: pick.blade1, b: 0 }, { a: pick.blade1, b: 4 }, { a: pick.blade1, b: -4 }];
   } else return false;
   return true;
 }
@@ -792,8 +792,9 @@ function resetPick() {
   const d2 = (p) => (p.a - pick.com.a) ** 2 + (p.b - pick.com.b) ** 2;
   pick.I = mHead * (d2(head) + hw * hw / 5) + mRod * (Lh * Lh / 12 + d2(rod));
   pick.tipLoc = { a: Lg - back, b: hw };
+  // v42: only the head touches the rock; the handle passes through it (Dexter: the handle kept catching)
   pick.samples = [
-    { a: -Lb, b: 0 }, { a: -Lb * 0.5, b: 0 }, { a: 0, b: 0 }, { a: Lg * 0.35, b: 0 }, { a: Lg * 0.7, b: 0 },
+    { a: Lg, b: 0 }, { a: Lg - thk, b: -hf * 0.5 }, { a: Lg + thk, b: -hf * 0.5 },
     { a: Lg - thk - 1, b: -hf, flat: true }, { a: Lg + thk + 1, b: -hf, flat: true }, { a: Lg, b: -hf, flat: true },
     { a: Lg - thk, b: hw * 0.4 }
   ];
@@ -1099,6 +1100,11 @@ const SFX = {
     if (t >= 3) for (let i = 0; i < 10; i++) ping(NOTES[4 + (i % 7)] * 2, 0.03, 0.3, 0.4 + i * 0.05);
     if (t === 4) { voice({ w: 'sawtooth', fl: 'lowpass', ff: 1400, f: 261.6, d: 1.6, v: 0.05, a: 0.3, dl: 0.2 }); voice({ w: 'sawtooth', fl: 'lowpass', ff: 1400, f: 392, d: 1.6, v: 0.04, a: 0.3, dl: 0.2 }); }
     voice({ w: 'noise', fl: 'highpass', ff: 6500, d: 0.6 + t * 0.2, v: 0.04 + t * 0.015, a: 0.05, dl: 0.1 });
+  },
+  perfect() { voice({ w: 'triangle', f: 2637, d: 0.18, v: 0.09 }); voice({ w: 'sine', f: 3951, d: 0.25, v: 0.05, dl: 0.03 }); voice({ w: 'noise', fl: 'highpass', ff: 6000, d: 0.12, v: 0.06 }); },
+  tierUp(t) { // up a tier: a quick rising run that ends higher for each tier
+    t = clamp(Math.round(t), 1, 4); for (let i = 0; i <= 2 + t; i++) { voice({ w: 'triangle', f: NOTES[Math.min(10, i + t * 1.5 | 0)], d: 0.22, v: 0.08, dl: i * 0.045 }); voice({ w: 'sine', f: NOTES[Math.min(10, i + t * 1.5 | 0)] * 2, d: 0.16, v: 0.035, dl: i * 0.045 }); }
+    voice({ w: 'noise', fl: 'bandpass', ff: 1200, ff2: 6000, q: 2, d: 0.3, v: 0.07, a: 0.05 });
   },
   geoNew() { [7, 9, 10].forEach((n, i) => ping(NOTES[n], 0.07, 0.5, i * 0.09)); },
   tink(k) { ping(rnd(2600, 3300), 0.04 * k + 0.02, 0.12); },
@@ -1616,6 +1622,8 @@ function inwardAngle(x, y) {
   return ax || ay ? Math.atan2(-ay, -ax) : Math.random() * Math.PI * 2;
 }
 // one jagged line that keeps its heading; it marks only the cells right on the line
+// v42: a crack (or a shatter) never runs into a fossil: it stops a block short of any bone
+function nearBone(gx, gy) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = gx + dx, y = gy + dy; if (x >= 0 && y >= 0 && x < cols && y < rows && grid[y * cols + x] === 8) return true; } return false; }
 function crackLine(f, x, y, ang, len, width, delay) {
   let a = ang, px = x, py = y, inRock = false, gap = 0;
   const pts = [{ x, y }], n = Math.round(len / CRACK_STEP), born = tNow + (delay || 0);
@@ -1625,7 +1633,7 @@ function crackLine(f, x, y, ang, len, width, delay) {
     const gx = Math.floor(px / CS), gy = Math.floor(py / CS);
     if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) break;
     const m = grid[gy * cols + gx];
-    if (m === 9) break; // only bedrock stops it
+    if (m === 9 || nearBone(gx, gy)) break; // bedrock stops it, and so does a fossil (v42: cracks never reach bone)
     if (!m && inRock && ++gap > 4) break; // it jumps a little pocket of air, but ends where the rock does
     if (m && k * CRACK_STEP > 24) { inRock = true; gap = 0; } // (the hole right at the strike doesn't end it)
     // the stretch through the hole you just made counts too, so the next swing there lands on the crack.
@@ -1685,10 +1693,10 @@ function addStack(f, x, y, n, fresh) {
   if (done) { f.boom = 0; f.chained = new Set(); buzz(60); sfx('shatterStart', 1, 0.2); }
 }
 function lootBreak(f, i) {
-  const m = grid[i]; if (!m || m === 9) return; // a shatter breaks through anything but bedrock, dark rock too
+  const m = grid[i]; if (!m || m === 9 || m === 8) return; // a shatter breaks through anything but bedrock and bone, dark rock too
   const x = i % cols, y = (i / cols) | 0;
+  if (nearBone(x, y)) return; // v42: and leaves a block of rock round any fossil
   grid[i] = 0; broken++; markDirty(x, y);
-  if (m === 8) { boneHit(i, true); return; }
   // plain rock just crumbles away; gold and gems drop out right where they were in the wall
   if (isGem(m) || (m === 3 && Math.random() < 0.5)) { chiselling = true; spawnRock(x * CS + CS / 2, y * CS + CS / 2, 0, 0, m); chiselling = false; }
   else if (Math.random() < 0.25) spawnSmoke(x * CS + CS / 2, y * CS + CS / 2, 1);
@@ -2108,7 +2116,13 @@ function reinAim() {
   const sp = screenPts.get(pickPtr); if (!sp) return;
   const t = padTarget(sp);
   if (!solidPx(t.x, t.y)) return;
-  const g = wpt(0, 0), dx = t.x - g.x, dy = t.y - g.y, d = Math.hypot(dx, dy);
+  // v42: with dynamite in hand the finger drives the stick or match, not the pick, so the lead is measured from the
+  // stick's tip (or the match head). Measuring it from the pick left the stick unable to push into rock: dynamite broke.
+  const it = dyn.mode === 'stick' && dyn.stick ? { x: dyn.stick.x + Math.cos(dyn.stick.a) * STICK_L, y: dyn.stick.y + Math.sin(dyn.stick.a) * STICK_L } : dyn.mode === 'match' && dyn.match ? { x: dyn.match.x + Math.cos(dyn.match.a) * MATCH_L, y: dyn.match.y + Math.sin(dyn.match.a) * MATCH_L } : null;
+  // v42: the pick's handle and the shovel's shaft pass through rock now, so the lead is measured from the part that does
+  // collide (the head, the blade). Measured from the grip, the grip could be walked down through the floor.
+  const body = pick.tool === 'pick' ? wpt(pick.Lg, 0) : isScoop() ? wpt(pick.blade0 + pick.bl * 0.5, 0) : null;
+  const g = it || body || wpt(0, 0), dx = t.x - g.x, dy = t.y - g.y, d = Math.hypot(dx, dy);
   if (d <= AIM_LEAD) return;
   const fx = g.x + dx / d * AIM_LEAD, fy = g.y + dy / d * AIM_LEAD;
   padAim.x += fx - t.x; padAim.y += fy - t.y;
@@ -3447,11 +3461,14 @@ const GEO_TIERS = [
   { name: 'Epic', col: [186, 98, 255], hi: [232, 196, 255] },
   { name: 'Legendary', col: [255, 190, 60], hi: [255, 244, 190] }];
 const GEO_VAL = [8, 20, 50, 120, 300]; // what a duplicate is worth, in coins
-const GEO_TYPES = [
-  { k: 'rough', name: 'Rough geode', price: 40, hits: 3, odds: [60, 28, 9, 2.5, 0.5], shell: [128, 116, 102], size: 0.92 },
-  { k: 'crystal', name: 'Crystal geode', price: 150, hits: 4, odds: [24, 40, 25, 9, 2], shell: [104, 108, 132], size: 1 },
-  { k: 'ancient', name: 'Ancient geode', price: 450, hits: 5, odds: [0, 22, 44, 26, 8], shell: [86, 66, 60], size: 1.08 }];
-const GEO_PITY = 15;
+// v42 (Dexter): one kind for now. Every geode starts Common; each of its 5 hits may push it up a tier. Hitting the
+// glowing weak spot is a perfect strike, with much better odds. The lucky meter, when full, doubles every hit's odds.
+const GEO_TYPES = [{ k: 'rough', name: 'Geode', price: 50, hits: 5, shell: [122, 112, 100], size: 1 }];
+const GEO_PITY = 12;
+const GEO_UP = { perfect: [0.42, 0.3, 0.2, 0.12], plain: [0.2, 0.12, 0.07, 0.03] }; // chance to go up a tier, by current tier
+const geoUpChance = (tier, perfect, lucky) => tier >= 4 ? 0 : Math.min(0.9, (perfect ? GEO_UP.perfect : GEO_UP.plain)[tier] * (lucky ? 2 : 1));
+function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function withRand(seed, fn) { const old = Math.random; Math.random = seeded(seed); try { return fn(); } finally { Math.random = old; } }
 // the things inside. shape picks the drawing; c = [dark, mid, light, accent]
 const GEO_ITEMS = [
   { id: 'quartz', name: 'Quartz point', t: 0, shape: 'crystal', c: [[150, 156, 170], [210, 216, 228], [250, 252, 255], [255, 255, 255]] },
@@ -3476,11 +3493,23 @@ const GEO_ITEM = Object.fromEntries(GEO_ITEMS.map(it => [it.id, it]));
 const SKINS = {
   pick: [
     { id: 'steel', name: 'Plain steel', t: -1 },
+    { id: 'bone', name: 'Bone pick', t: 1, head: [[170, 156, 128], [236, 226, 200], [140, 126, 100]] },
+    { id: 'rusty', name: 'Rusty pick', t: 1, head: [[110, 60, 34], [180, 104, 60], [86, 44, 24]] },
     { id: 'copper', name: 'Copper pick', t: 2, head: [[150, 76, 36], [236, 140, 78], [120, 56, 26]] },
+    { id: 'frost', name: 'Frost pick', t: 2, head: [[150, 200, 230], [235, 250, 255], [110, 160, 200]], sparkle: 1 },
+    { id: 'gilded', name: 'Gilded pick', t: 3, head: [[170, 120, 30], [255, 220, 110], [140, 96, 20]], sparkle: 1 },
+    { id: 'emerald', name: 'Emerald pick', t: 3, head: [[30, 130, 70], [120, 255, 170], [20, 100, 56]], sparkle: 1 },
+    { id: 'void', name: 'Void pick', t: 4, head: [[30, 16, 50], [120, 70, 200], [16, 8, 30]], sparkle: 1, molten: 0, voidy: 1 },
     { id: 'crystal', name: 'Crystal pick', t: 3, head: [[70, 160, 215], [190, 245, 255], [50, 120, 185]], sparkle: 1 },
     { id: 'molten', name: 'Molten pick', t: 4, head: [[110, 26, 8], [255, 150, 40], [170, 44, 10]], molten: 1 }],
   pouch: [
     { id: 'leather', name: 'Plain leather', t: -1 },
+    { id: 'canvas', name: 'Patched canvas', t: 1, a: '#c9b98e', b: '#6e6248', cord: 'rgba(60,50,30,.6)', rope: '#8a6a3a', patches: 1 },
+    { id: 'moss', name: 'Mossy pouch', t: 1, a: '#7fa05a', b: '#3a4a24', cord: 'rgba(20,30,10,.6)', rope: '#a08850' },
+    { id: 'frost', name: 'Frost-wool pouch', t: 2, a: '#dff2ff', b: '#7fa8c8', cord: 'rgba(60,90,120,.5)', rope: '#ffffff', stars: 1 },
+    { id: 'gold', name: 'Gold-thread pouch', t: 3, a: '#e8c060', b: '#7a4e14', cord: 'rgba(255,230,150,.55)', rope: '#fff0b0', stripes: 1 },
+    { id: 'ruby', name: 'Ruby-silk pouch', t: 3, a: '#ff6a88', b: '#7a1028', cord: 'rgba(60,0,10,.6)', rope: '#ffd0a0', stripes: 1 },
+    { id: 'lava', name: 'Lava-hide pouch', t: 4, a: '#4a2418', b: '#160806', cord: 'rgba(255,120,30,.8)', rope: '#ff9a40', lava: 1 },
     { id: 'velvet', name: 'Velvet pouch', t: 2, a: '#a36bd0', b: '#4a2470', cord: 'rgba(28,8,40,.7)', rope: '#e6c46a' },
     { id: 'dragon', name: 'Dragon-hide pouch', t: 3, a: '#68c46e', b: '#1d5229', cord: 'rgba(8,30,12,.75)', rope: '#d9b25a', scales: 1 },
     { id: 'starry', name: 'Starry-night pouch', t: 4, a: '#4a5ab8', b: '#0f1338', cord: 'rgba(160,190,255,.35)', rope: '#ffe08a', stars: 1 }]
@@ -3489,6 +3518,8 @@ const skinOf = (slot, id) => SKINS[slot].find(s => s.id === id);
 function geoSave() {
   const G = save.geo = Object.assign({ stock: {}, items: {}, skins: [], pick: 'steel', pouch: 'leather', pity: 0, cracked: 0, free: '', cur: null }, save.geo || {});
   for (const T of GEO_TYPES) G.stock[T.k] = G.stock[T.k] || 0;
+  for (const k of ['crystal', 'ancient']) if (G.stock[k]) { G.stock.rough += G.stock[k]; delete G.stock[k]; } // v42: one kind now
+  if (G.cur && (G.cur.k !== 'rough' || !G.cur.rolls)) { G.stock.rough++; G.cur = null; } // an old-style geode left on the bench goes back in the crate
   return G;
 }
 geoSave();
@@ -3499,26 +3530,20 @@ const geoFreeReady = () => save.geo.free !== todayKey();
 const geoStock = () => GEO_TYPES.reduce((a, T) => a + (save.geo.stock[T.k] || 0), 0);
 
 // ---- rolling ----
-function geoRollTier(T) {
-  const G = save.geo;
-  if (G.pity >= GEO_PITY - 1) return Math.random() < (T.k === 'ancient' ? 0.7 : 0.8) ? 3 : 4; // the lucky meter is full
-  let r = Math.random() * T.odds.reduce((a, b) => a + b, 0);
-  for (let t = 0; t < 5; t++) { r -= T.odds[t]; if (r < 0) return t; }
-  return 0;
-}
 const pickOne = a => a[Math.random() * a.length | 0];
 function geoPickItem(t) {
   const pool = GEO_ITEMS.filter(it => it.t === t), fresh = pool.filter(it => !save.geo.items[it.id]);
   return (fresh.length && Math.random() < 0.7 ? pickOne(fresh) : pickOne(pool)).id;
 }
+const skinKey = (slot, id) => slot + ':' + id, hasSkin = (slot, s) => s.t < 0 || save.geo.skins.includes(skinKey(slot, s.id)) || (slot === 'pick' ? ['copper', 'crystal', 'molten'] : ['velvet', 'dragon', 'starry']).includes(s.id) && save.geo.skins.includes(s.id);
 function geoPickSkin(t) {
-  const pool = [...SKINS.pick.map(s => ['pick', s]), ...SKINS.pouch.map(s => ['pouch', s])].filter(([, s]) => s.t === t && !save.geo.skins.includes(s.id));
+  const pool = [...SKINS.pick.map(s => ['pick', s]), ...SKINS.pouch.map(s => ['pouch', s])].filter(([sl, s]) => s.t === t && !hasSkin(sl, s));
   return pool.length ? pickOne(pool) : null;
 }
 function geoReward(T, t) {
   const p = T.price, r = Math.random(), coins = (a, b) => ({ kind: 'coins', n: Math.round(p * rnd(a, b)) });
   if (t === 0) return r < 0.55 ? coins(0.4, 0.9) : { kind: 'item', id: geoPickItem(0) };
-  if (t === 1) return r < 0.35 ? coins(1.1, 1.8) : r < 0.55 ? { kind: 'gems', em: 1, ru: 0, n: 0 } : { kind: 'item', id: geoPickItem(1) };
+  if (t === 1) { if (r < 0.3) return coins(1.1, 1.8); if (r < 0.45) return { kind: 'gems', em: 1, ru: 0, n: 0 }; if (r < 0.62) { const sk = geoPickSkin(1); if (sk) return { kind: 'skin', slot: sk[0], id: sk[1].id }; } return { kind: 'item', id: geoPickItem(1) }; }
   if (t === 2) {
     if (r < 0.25) return Math.random() < 0.5 ? { kind: 'gems', em: 2, ru: 0, n: 0 } : { kind: 'gems', em: 0, ru: 1, n: 0 };
     if (r < 0.45) { const miss = PIECES.filter(P => !save.bones[P.id]); if (miss.length) return { kind: 'bone', id: pickOne(miss).id }; return coins(2, 3); }
@@ -3543,8 +3568,8 @@ function geoGrant(R, t) {
     else { isNew = true; sub = `New find! ${GEO_ITEMS.filter(i => G.items[i.id]).length} of ${GEO_ITEMS.length} in your collection`; }
   } else if (R.kind === 'skin') {
     const s = skinOf(R.slot, R.id); title = s.name;
-    if (G.skins.includes(R.id)) { save.coins += GEO_VAL[t] * 2; sub = `Already yours: +${GEO_VAL[t] * 2} coins`; }
-    else { G.skins.push(R.id); G[R.slot] = R.id; isNew = true; sub = `New ${R.slot} skin, equipped! Change it in the collection.`; }
+    if (hasSkin(R.slot, s)) { save.coins += GEO_VAL[t] * 2; sub = `Already yours: +${GEO_VAL[t] * 2} coins`; }
+    else { G.skins.push(skinKey(R.slot, R.id)); G[R.slot] = R.id; isNew = true; sub = `New ${R.slot} skin, equipped! Change it in the collection.`; }
   } else if (R.kind === 'bone') {
     const P = PIECE_BY[R.id], res = bankPiece(P, rnd(0.75, 1), '1'.repeat(P.n), depth);
     title = P.name; sub = res.complete ? `${P.sp.name} complete! The museum gave you ${rewardText(P.sp.reward)}` : `A skeleton piece, off to the museum: +${res.fee} coins`; isNew = res.isNew;
@@ -3583,18 +3608,22 @@ function geoUi() {
 // layout: the bench on the left two thirds, the crate of geodes to buy down the right
 function geoLayout() {
   const W2 = gd.W, H2 = gd.H, rx0 = W2 - Math.min(230, W2 * 0.3) - 12, top = 62, bot = H2 - 12;
-  const ch = (bot - top - 16) / 3;
+  const ch = Math.min(190, (bot - top - 16) / Math.max(1, GEO_TYPES.length));
   return { cx: rx0 * 0.5 + 10, cy: H2 * 0.56, R: Math.min(rx0 * 0.22, H2 * 0.25), rx0, rx1: W2 - 12, cards: GEO_TYPES.map((T, k) => ({ T, x0: rx0, x1: W2 - 12, y0: top + k * (ch + 8), y1: top + k * (ch + 8) + ch })), benchY: H2 * 0.56 + Math.min(rx0 * 0.22, H2 * 0.25) * 0.92 };
 }
 // a geode on the bench: its lumpy outline, pits, where it'll split, and what's inside
 function geoMake(T, saved) {
-  const tier = saved ? saved.tier : geoRollTier(T), reward = saved ? saved.reward : geoReward(T, tier);
-  const seedN = saved ? saved.seed : Math.random() * 1000 | 0;
-  if (!saved) { const G = save.geo, pity0 = G.pity; G.pity = tier >= 3 ? 0 : G.pity + 1; G.cur = { k: T.k, tier, reward, seed: seedN, hits: 0, pity0 }; persist(); }
+  // what each hit will roll, and what the prize roll will be, are fixed now and saved: closing the game re-rolls nothing.
+  // How well you strike decides whether a hit's roll is enough to go up.
+  const seedN = saved ? saved.seed : Math.random() * 1000 | 0, tier = saved ? saved.tier : 0;
+  const lucky = saved ? !!saved.lucky : save.geo.pity >= GEO_PITY - 1;
+  if (!saved) { const rolls = []; for (let i = 0; i < T.hits; i++) rolls.push(+Math.random().toFixed(4)); save.geo.cur = { k: T.k, tier: 0, seed: seedN, hits: 0, rolls, rs: Math.random() * 1e9 | 0, lucky, perfect: 0 }; persist(); }
+  const reward = null;
   const lump = []; for (let k = 0; k < 24; k++) lump.push(0.9 + hash(seedN, k) * 0.14);
   const cut = []; for (let k = 0; k < 40; k++) cut.push((hash(seedN + 7, k) - 0.5) * 0.16);
   const hits = saved ? saved.hits || 0 : 0;
-  return { T, tier, reward, seed: seedN, lump, cut, hits, cracks: [], glow: hits ? Math.pow(hits / T.hits, 1.4) * (tier ? 1 : 0.6) : 0, phase: 'whole', pt: 0, drop: saved ? 0 : 1, pop: 0, wob: 0, res: null };
+  const done = saved && hits >= T.hits, rw = done ? withRand(saved.rs || 1, () => geoReward(T, tier)) : null;
+  return { T, tier, reward: rw, seed: seedN, lump, cut, hits, lucky, cracks: [], glow: hits ? 0.25 + 0.75 * hits / T.hits : 0, phase: done ? 'tense' : 'whole', pt: 0, drop: saved ? 0 : 1, pop: 0, wob: 0, res: null, spot: null, up: 0 };
 }
 function geoNext(prefer) {
   const G = save.geo; G.cur = null;
@@ -3619,7 +3648,7 @@ function geoDown(e) {
   for (const c of L.cards) if (p.x > c.x0 && p.x < c.x1 && p.y > c.y0 && p.y < c.y1) {
     // the card's lower half is its Buy button; the top half sets one you own on the bench
     const own = save.geo.stock[c.T.k];
-    if (p.y < (c.y0 + c.y1) / 2 && own > 0 && (!gd.cur || gd.cur.phase === 'gone' || (gd.cur.hits === 0 && gd.cur.phase === 'whole' && gd.cur.T !== c.T))) { if (gd.cur && gd.cur.phase === 'whole') { save.geo.stock[gd.cur.T.k]++; if (save.geo.cur) save.geo.pity = save.geo.cur.pity0 || 0; } geoNext(c.T); return; }
+    if (p.y < (c.y0 + c.y1) / 2 && own > 0 && (!gd.cur || gd.cur.phase === 'gone')) { geoNext(c.T); return; }
     geoBuy(c.T); return;
   }
   const g = gd.cur; if (!g) return;
@@ -3628,23 +3657,46 @@ function geoDown(e) {
   const d = Math.hypot(p.x - L.cx, p.y - L.cy); if (d > L.R * g.T.size * 1.25) return;
   geoHit(p.x, p.y, L);
 }
+// the weak spot: a glowing fleck on the shell that shrinks away, then shows up somewhere else
+function geoNewSpot(g, L) {
+  const R = L.R * g.T.size, a = Math.random() * Math.PI * 2, d = R * rnd(0.2, 0.72);
+  g.spot = { x: L.cx + Math.cos(a) * d, y: L.cy + Math.sin(a) * d * 0.94, t: 0, life: 1.9 - g.hits * 0.12 };
+}
+const geoSpotR = sp => Math.max(9, 24 * (1 - sp.t / sp.life) + 6);
 function geoHit(x, y, L) {
-  const g = gd.cur, R = L.R * g.T.size, need = g.T.hits;
-  g.hits++; save.geo.cur.hits = g.hits; persist();
-  const k = g.hits / need, a = Math.atan2(y - L.cy, x - L.cx), hx = L.cx + Math.cos(a) * Math.min(R * 0.95, Math.hypot(x - L.cx, y - L.cy)), hy = L.cy + Math.sin(a) * Math.min(R * 0.95, Math.hypot(x - L.cx, y - L.cy));
+  const g = gd.cur, R = L.R * g.T.size, need = g.T.hits, C = save.geo.cur;
+  const sp = g.spot, perfect = !!sp && Math.hypot(x - sp.x, y - sp.y) < geoSpotR(sp) + 6;
+  const roll = C && C.rolls ? C.rolls[g.hits] : Math.random(), up = roll < geoUpChance(g.tier, perfect, g.lucky);
+  g.hits++; if (C) { C.hits = g.hits; if (perfect) C.perfect++; }
+  if (perfect) { x = sp.x; y = sp.y; }
+  const k = g.hits / need, a = Math.atan2(y - L.cy, x - L.cx), r0 = Math.min(R * 0.9, Math.hypot(x - L.cx, y - L.cy)), hx = L.cx + Math.cos(a) * r0, hy = L.cy + Math.sin(a) * r0;
   gd.swing = { x: hx, y: hy, t: 0 };
-  // a crack runs from where it was hit, forking, toward the middle
-  const crack = (sx, sy, ang, len, w) => { const pts = [[sx, sy]]; let cx = sx, cy = sy; for (let s = 0; s < len; s += 6) { ang += (Math.random() - 0.5) * 0.9; cx += Math.cos(ang) * 6; cy += Math.sin(ang) * 6; if (Math.hypot(cx - L.cx, cy - L.cy) > R * 0.98) break; pts.push([cx, cy]); } g.cracks.push({ pts, w, t: 0 }); return pts; };
-  const inA = Math.atan2(L.cy - hy, L.cx - hx), main = crack(hx, hy, inA, R * (0.5 + 0.5 * k), 2);
-  for (let f = 0; f < 1 + (k * 3 | 0); f++) { const q = main[Math.random() * main.length | 0]; crack(q[0], q[1], inA + (Math.random() < 0.5 ? -1 : 1) * rnd(0.6, 1.4), R * rnd(0.2, 0.45), 1); }
-  g.glow = Math.pow(k, 1.4) * (g.tier ? 1 : 0.6); g.pop = 1;
+  // cracks run from the strike, forking; a crack that reaches another one stops there, so they never cross or overlap
+  const others = g.cracks.map(c => c.pts);
+  const nearOther = (px, py, own) => { for (const pts of others) for (let i = 0; i < pts.length; i++) { if (pts === own) continue; if (Math.abs(pts[i][0] - px) < 7 && Math.abs(pts[i][1] - py) < 7) return true; } return false; };
+  const crack = (sx, sy, ang, len, w, parent) => { const pts = [[sx, sy]]; let cx = sx, cy = sy;
+    for (let st = 0; st < len; st += 6) { ang += (Math.random() - 0.5) * 0.8; cx += Math.cos(ang) * 6; cy += Math.sin(ang) * 6; if (Math.hypot(cx - L.cx, (cy - L.cy) / 0.94) > R * 0.93) break;
+      if (nearOther(cx, cy, null) && !(parent && st < 12)) { if (nearOther(cx, cy, parent)) { pts.push([cx, cy]); break; } }
+      pts.push([cx, cy]); }
+    if (pts.length > 1) { g.cracks.push({ pts, w, t: 0 }); others.push(pts); } return pts; };
+  const inA = Math.atan2(L.cy - hy, L.cx - hx) + (Math.random() - 0.5) * 0.6, main = crack(hx, hy, inA, R * (perfect ? 0.75 : 0.5), perfect ? 2 : 1.6, null);
+  for (let f = 0; f < (perfect ? 3 : 1); f++) { const q = main[1 + (Math.random() * (main.length - 1) | 0)]; if (q) crack(q[0], q[1], inA + (Math.random() < 0.5 ? -1 : 1) * rnd(0.7, 1.4), R * rnd(0.2, 0.4), 1, main); }
   const sc = g.T.shell;
   for (let n = 0; n < 10 + g.hits * 3; n++) gd.fx.push({ x: hx, y: hy, vx: Math.cos(a) * rnd(60, 260) + (Math.random() - 0.5) * 200, vy: -rnd(120, 360), g: 900, t: 0, life: rnd(0.5, 1), col: rgb(mixc(sc, [200, 190, 170], Math.random() * 0.5)), s: Math.random() < 0.3 ? 6 : 3 });
   for (let n = 0; n < 5; n++) gd.fx.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 80, vy: -20 - Math.random() * 40, t: 0, life: 0.9, smoke: 1, r: 8 + Math.random() * 8 });
-  if (g.hits >= 2 && g.tier) { const T2 = GEO_TIERS[g.tier]; for (let n = 0; n < 4 + g.tier * 2; n++) gd.fx.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 300, vy: -rnd(100, 300), g: 300, t: 0, life: 0.8, col: rgb(T2.hi), s: 3, glow: 1 }); }
-  gd.shake = Math.min(14, 4 + g.hits * 2); buzz(18 + g.hits * 8);
-  if (g.hits >= need) { g.phase = 'tense'; g.pt = 0; sfx('geoHit', 1, 0.02); if (g.tier >= 2) sfx('geoTense', g.tier, 0.1); }
-  else sfx('geoHit', k, 0.02);
+  if (perfect) { for (let n = 0; n < 16; n++) { const aa = Math.random() * Math.PI * 2; gd.fx.push({ x: hx, y: hy, vx: Math.cos(aa) * 260, vy: Math.sin(aa) * 260, g: 200, t: 0, life: 0.5, col: '#fff6d0', s: 3, glow: 1 }); } gd.tag = { text: 'PERFECT!', x: hx, y: hy - 26, t: 0, col: '#fff2c0' }; sfx('perfect', 1, 0.03); }
+  gd.shake = Math.min(14, (perfect ? 7 : 4) + g.hits * 1.5); buzz((perfect ? 30 : 16) + g.hits * 6);
+  sfx('geoHit', k, 0.02);
+  if (up) { // up a tier: the light through the cracks turns the new colour with a burst
+    g.tier++; if (C) C.tier = g.tier; g.up = 1; const T2 = GEO_TIERS[g.tier];
+    gd.flash = 0.25 + g.tier * 0.08; gd.flashCol = T2.hi;
+    for (let n = 0; n < 20 + g.tier * 8; n++) { const aa = Math.random() * Math.PI * 2, v = rnd(120, 380); gd.fx.push({ x: L.cx + Math.cos(aa) * R * 0.5, y: L.cy + Math.sin(aa) * R * 0.5, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v - 60, g: 200, t: 0, life: 0.8, col: rgb(Math.random() < 0.5 ? T2.hi : T2.col), s: 3, glow: 1 }); }
+    gd.tier = { text: `${T2.name.toUpperCase()}!`, t: 0, col: `rgb(${T2.hi})` };
+    setTimeout(() => sfx('tierUp', g.tier, 0.05), 60); buzz(40 + g.tier * 15);
+  }
+  g.glow = 0.25 + 0.75 * k; g.pop = 1; persist();
+  if (g.hits >= need) { g.phase = 'tense'; g.pt = 0; g.spot = null; g.reward = withRand(C ? C.rs : 1, () => geoReward(g.T, g.tier)); if (g.tier >= 2) sfx('geoTense', g.tier, 0.1); }
+  else geoNewSpot(g, L);
 }
 function geoCollect() {
   const g = gd.cur, L = geoLayout(); if (!g || g.phase !== 'reveal') return;
@@ -3658,12 +3710,16 @@ function geoCollect() {
 function geoStep(dt) {
   gd.t += dt; gd.flash = Math.max(0, gd.flash - dt * 2.5); gd.shake *= Math.pow(0.001, dt);
   if (gd.msg) { gd.msg.t += dt; if (gd.msg.t > 2.6) gd.msg = null; }
+  if (gd.tag) { gd.tag.t += dt; gd.tag.y -= dt * 30; if (gd.tag.t > 0.8) gd.tag = null; }
+  if (gd.tier) { gd.tier.t += dt; if (gd.tier.t > 1.2) gd.tier = null; }
   if (gd.swing) { gd.swing.t += dt; if (gd.swing.t > 0.25) gd.swing = null; }
   if (gd.fly) { gd.fly.t += dt; if (gd.fly.t > 0.5) gd.fly = null; }
   const g = gd.cur, L = geoLayout();
   if (g) {
     g.pt += dt; g.drop = Math.max(0, g.drop - dt * 3); g.pop = Math.max(0, g.pop - dt * 5);
     for (const c of g.cracks) c.t = Math.min(1, c.t + dt * 10);
+    g.up = Math.max(0, g.up - dt * 1.5);
+    if (g.phase === 'whole' && g.drop === 0) { if (!g.spot) geoNewSpot(g, L); else if ((g.spot.t += dt) > g.spot.life) geoNewSpot(g, L); }
     if (g.phase === 'tense') { // the last hit: it trembles and light leaks out, longer the better it is
       g.wob = Math.min(1, g.pt * 3); gd.shake = Math.max(gd.shake, 1 + g.tier * 1.2);
       if (Math.random() < 0.3 + g.tier * 0.12) { const T2 = GEO_TIERS[g.tier], a = Math.random() * Math.PI * 2; gd.fx.push({ x: L.cx + Math.cos(a) * L.R * 0.7, y: L.cy + Math.sin(a) * L.R * 0.7, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160 - 60, g: 0, t: 0, life: 0.5, col: rgb(T2.hi), s: 3, glow: 1 }); }
@@ -3675,8 +3731,9 @@ function geoStep(dt) {
     if (f.t > f.life) gd.fx.splice(k, 1); }
 }
 function geoSplit(g, L) {
-  g.phase = 'split'; g.pt = 0; g.res = geoGrant(g.reward, g.tier); save.geo.cur = null; save.geo.cracked++; persist(); geoUi();
-  const T2 = GEO_TIERS[g.tier]; gd.flash = 0.5 + g.tier * 0.15; gd.shake = 8 + g.tier * 3;
+  g.phase = 'split'; g.pt = 0; g.res = geoGrant(g.reward, g.tier); save.geo.cur = null; save.geo.cracked++;
+  save.geo.pity = g.tier >= 3 ? 0 : save.geo.pity + 1; persist(); geoUi();
+  const T2 = GEO_TIERS[g.tier]; gd.flash = 0.5 + g.tier * 0.15; gd.flashCol = null; gd.shake = 8 + g.tier * 3;
   sfx('geoOpen', g.tier, 0.1); buzz(40 + g.tier * 25);
   for (let n = 0; n < 30 + g.tier * 25; n++) { const a = Math.random() * Math.PI * 2, v = rnd(150, 520 + g.tier * 80); gd.fx.push({ x: L.cx, y: L.cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, g: 380, t: 0, life: rnd(0.7, 1.4 + g.tier * 0.2), col: rgb(Math.random() < 0.5 ? T2.hi : T2.col), s: Math.random() < 0.3 ? 6 : 3, glow: 1 }); }
   for (let n = 0; n < 14; n++) gd.fx.push({ x: L.cx + (Math.random() - 0.5) * L.R, y: L.cy + (Math.random() - 0.5) * L.R * 0.5, vx: (Math.random() - 0.5) * 120, vy: -30 - Math.random() * 60, t: 0, life: 1.3, smoke: 1, r: 12 + Math.random() * 14 });
@@ -3771,6 +3828,7 @@ function geoDraw() {
       const wob = g.phase === 'tense' ? Math.sin(gd.t * 60) * 2 * g.wob : 0, sq = 1 + g.pop * 0.06;
       // a soft shadow on the pad
       c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(L.cx, L.benchY, R * 0.85, R * 0.12, 0, 0, Math.PI * 2); c.fill();
+      if (g.up > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(${T2.hi},${g.up})`; c.lineWidth = 6 * g.up; c.beginPath(); c.arc(L.cx, L.cy, R * (1.05 + (1 - g.up) * 0.8), 0, Math.PI * 2); c.stroke(); c.restore(); }
       if (g.glow > 0) { const gg = c.createRadialGradient(L.cx, L.cy, R * 0.3, L.cx, L.cy, R * (1.4 + g.glow)); gg.addColorStop(0, `rgba(${T2.col},${0.35 * g.glow})`); gg.addColorStop(1, `rgba(${T2.col},0)`); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = gg; c.fillRect(L.cx - R * 3, L.cy - R * 3, R * 6, R * 6); c.restore(); }
       c.save(); c.translate(L.cx + wob, L.cy + dy); c.scale(sq, 2 - sq); c.translate(-L.cx, -L.cy);
       geoDrawShell(c, g, L.cx, L.cy, R, 0);
@@ -3784,10 +3842,15 @@ function geoDraw() {
         for (let k = 0; k < 3 + g.tier; k++) { const a = hash(k, g.seed) * Math.PI * 2 + gd.t * 0.6, len = R * (1.4 + g.wob * 1.5); c.fillStyle = `rgba(${T2.hi},${0.18 * g.wob})`; c.beginPath(); c.moveTo(L.cx, L.cy); c.lineTo(L.cx + Math.cos(a - 0.08) * len, L.cy + Math.sin(a - 0.08) * len); c.lineTo(L.cx + Math.cos(a + 0.08) * len, L.cy + Math.sin(a + 0.08) * len); c.fill(); }
         c.restore(); }
       c.restore();
+      // the weak spot: a pulsing fleck of light; strike it for a perfect hit
+      if (g.spot && g.phase === 'whole') { const sp = g.spot, r = geoSpotR(sp), pu = 0.6 + 0.4 * Math.sin(gd.t * 14), T2s = GEO_TIERS[Math.min(4, g.tier + 1)];
+        c.save(); c.globalCompositeOperation = 'lighter'; const sg = c.createRadialGradient(sp.x, sp.y, 1, sp.x, sp.y, r * 1.8); sg.addColorStop(0, `rgba(255,250,220,${0.9 * pu})`); sg.addColorStop(0.4, `rgba(${T2s.col},${0.55 * pu})`); sg.addColorStop(1, `rgba(${T2s.col},0)`); c.fillStyle = sg; c.fillRect(sp.x - r * 2, sp.y - r * 2, r * 4, r * 4); c.restore();
+        c.strokeStyle = `rgba(255,246,210,${0.5 + 0.4 * pu})`; c.lineWidth = 2; c.beginPath(); c.arc(sp.x, sp.y, r, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#fffbe8'; c.fillRect(Math.round(sp.x / GSP) * GSP - GSP, Math.round(sp.y / GSP) * GSP - GSP, GSP * 2, GSP * 2); }
       // hits left, as notches under it
-      const need = g.T.hits; for (let i = 0; i < need; i++) { const x = L.cx + (i - (need - 1) / 2) * 16; c.fillStyle = i < g.hits ? `rgb(${T2.col})` : 'rgba(234,223,206,.25)'; if (!g.hits || !g.tier) c.fillStyle = i < g.hits ? '#eadfce' : 'rgba(234,223,206,.25)'; c.fillRect(x - 5, L.benchY + 14, 10, 6); }
-      if (!g.hits && g.drop === 0) geoText(c, 'Tap the geode to crack it', L.cx, L.cy - R - 26, 13, 'rgba(234,223,206,.85)', 0.6 + 0.4 * Math.sin(gd.t * 4));
-      geoText(c, g.T.name, L.cx, L.benchY + 40, 12, 'rgba(234,223,206,.6)');
+      const need = g.T.hits; for (let i = 0; i < need; i++) { const x = L.cx + (i - (need - 1) / 2) * 16; c.fillStyle = i < g.hits ? `rgb(${T2.col})` : 'rgba(234,223,206,.25)'; c.fillRect(x - 5, L.benchY + 14, 10, 6); }
+      if (!g.hits && g.drop === 0) geoText(c, 'Strike the glowing weak spot for a perfect hit', L.cx, L.cy - R - 26, 13, 'rgba(234,223,206,.85)', 0.6 + 0.4 * Math.sin(gd.t * 4));
+      else if (g.phase === 'whole') geoText(c, `${GEO_TIERS[g.tier].name}${g.lucky ? '  ·  lucky' : ''}`, L.cx, L.cy - R - 26, 14, `rgb(${GEO_TIERS[g.tier].hi})`, 1, true);
     } else {
       // split open: the halves fall apart, then turn to show their insides
       const u = g.phase === 'split' ? clamp(g.pt / 0.42, 0, 1) : 1, e = 1 - Math.pow(1 - u, 3);
@@ -3819,7 +3882,9 @@ function geoDraw() {
   geoDrawCards(c, L);
   geoDrawLuck(c, L);
   geoDrawFx(c, L);
-  if (gd.flash > 0 && g) { c.fillStyle = `rgba(${GEO_TIERS[g.tier].hi},${Math.min(0.8, gd.flash)})`; c.fillRect(0, 0, W2, H2); }
+  if (gd.flash > 0 && g) { c.fillStyle = `rgba(${gd.flashCol || GEO_TIERS[g.tier].hi},${Math.min(0.8, gd.flash)})`; c.fillRect(0, 0, W2, H2); }
+  if (gd.tag) geoText(c, gd.tag.text, gd.tag.x, gd.tag.y, 15, gd.tag.col, Math.min(1, (0.8 - gd.tag.t) * 4), true);
+  if (gd.tier && g) { const k = gd.tier.t, sc = 1 + Math.max(0, 0.3 - k) * 2; c.save(); c.translate(L.cx, L.cy - L.R * 0.15); c.scale(sc, sc); geoText(c, gd.tier.text, 0, 0, 26, gd.tier.col, Math.min(1, (1.2 - k) * 3), true); c.restore(); }
   if (gd.msg && !(g && (g.phase === 'reveal' || g.phase === 'split'))) { const a = Math.min(1, gd.msg.t * 5, (2.6 - gd.msg.t) * 2); geoText(c, gd.msg.text, L.cx, Math.min(gd.H - 16, L.benchY + 56), 15, gd.msg.col, a, true); }
 }
 // the prize: spinning rays, the thing itself bobbing, and a banner
@@ -3861,15 +3926,14 @@ function geoDrawCards(c, L) {
     const gr = Math.min(h * 0.26, 24), gx = cd.x0 + 12 + gr, gy = cd.y0 + h * 0.34;
     c.fillStyle = rgb(mixc(T.shell, [0, 0, 0], 0.4)); c.beginPath(); c.arc(gx, gy, gr, 0, Math.PI * 2); c.fill(); c.fillStyle = rgb(T.shell); c.beginPath(); c.arc(gx - 1.5, gy - 1.5, gr - 2.5, 0, Math.PI * 2); c.fill();
     c.fillStyle = rgb(mixc(T.shell, [255, 255, 255], 0.3)); c.fillRect(gx - gr * 0.5, gy - gr * 0.55, gr * 0.35, gr * 0.25);
-    const tc = GEO_TIERS[T.k === 'rough' ? 1 : T.k === 'crystal' ? 2 : 4].col; c.fillStyle = `rgb(${tc})`; c.fillRect(gx + gr * 0.1, gy - 2, gr * 0.5, 3);
+    c.fillStyle = `rgb(${GEO_TIERS[3].col})`; c.fillRect(gx + gr * 0.1, gy - 2, gr * 0.5, 3);
     if (own) { c.fillStyle = '#b8231c'; c.beginPath(); c.arc(gx + gr * 0.8, gy - gr * 0.8, 9, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff'; c.font = '700 10px "Space Grotesk", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(own, gx + gr * 0.8, gy - gr * 0.8 + 0.5); }
     c.textAlign = 'left'; c.textBaseline = 'middle';
     c.font = '700 13px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = '#f3e2c4'; c.fillText(T.name, gx + gr + 10, cd.y0 + h * 0.24);
     c.font = '600 10px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = 'rgba(243,226,196,.7)';
-    c.fillText(own ? `You have ${own}${gd.cur && gd.cur.phase !== 'gone' ? '' : ' · tap to set out'}` : `${T.hits} hits to open`, gx + gr + 10, cd.y0 + h * 0.42);
-    // the odds, as a strip of the tier colours
-    const sx0 = gx + gr + 10, sw = Math.max(20, cd.x1 - 10 - sx0), tot = T.odds.reduce((a, b) => a + b, 0); let xx = sx0;
-    for (let t = 0; t < 5; t++) { const ww = sw * T.odds[t] / tot; c.fillStyle = `rgb(${GEO_TIERS[t].col})`; c.fillRect(xx, cd.y0 + h * 0.52, ww, 3); xx += ww; }
+    c.fillText(own ? `You have ${own}${gd.cur && gd.cur.phase !== 'gone' ? '' : ' · tap to set out'}` : `${T.hits} hits, each can raise the tier`, gx + gr + 10, cd.y0 + h * 0.36);
+    // the tiers it can climb through
+    const sx0 = gx + gr + 10; for (let t = 0; t < 5; t++) { c.fillStyle = `rgb(${GEO_TIERS[t].col})`; c.fillRect(sx0 + t * 14, cd.y0 + h * 0.46, 10, 6); }
     // the Buy plank
     const by0 = mid + 4, by1 = cd.y1 - 6;
     c.fillStyle = ok ? '#e1b552' : '#5a4636'; c.fillRect(cd.x0 + 8, by0, w - 16, by1 - by0); c.fillStyle = ok ? '#ffe08a' : '#6e5848'; c.fillRect(cd.x0 + 8, by0, w - 16, 2); c.fillStyle = ok ? '#b8862e' : '#3a2c20'; c.fillRect(cd.x0 + 8, by1 - 2, w - 16, 2);
@@ -3885,7 +3949,7 @@ function geoDrawLuck(c, L) {
   const seg = GEO_PITY - 1, sw = (x1 - x0 - 4) / seg;
   for (let i = 0; i < seg; i++) if (i < G.pity) { c.fillStyle = full ? `rgb(${GEO_TIERS[3 + ((gd.t * 4 | 0) % 2)].col})` : `rgb(${mixc(GEO_TIERS[2].col, GEO_TIERS[3].col, i / seg)})`; c.fillRect(x0 + 2 + i * sw + 1, y - 4, sw - 2, 8); }
   c.font = '700 10px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = full ? '#e8c4ff' : 'rgba(234,223,206,.7)'; c.textBaseline = 'bottom';
-  c.textBaseline = 'top'; c.fillText(full ? 'LUCKY! The next geode is Epic or better' : `Lucky meter: ${seg - G.pity} more to a sure Epic`, x0, y + 9); c.textBaseline = 'alphabetic';
+  c.textBaseline = 'top'; c.fillText(full ? 'LUCKY! Next geode: every hit has double odds' : `Lucky meter: ${seg - G.pity} more to a lucky geode`, x0, y + 9); c.textBaseline = 'alphabetic';
 }
 function geoDrawFx(c, L) {
   for (const f of gd.fx) {
@@ -3901,20 +3965,20 @@ function geoDrawFx(c, L) {
 }
 // ---- the collection book ----
 function geoBookLayout() {
-  // as big as fits: the finds in rows, then one row of skins
-  const W2 = gd.W, H2 = gd.H, sk = [...SKINS.pick.map(s => ['pick', s]), ...SKINS.pouch.map(s => ['pouch', s])], sw = Math.min(110, (W2 - 40) / sk.length), skH = Math.min(sw * 0.85, 84);
+  // as big as fits: the finds in rows, then a row of pick skins and a row of pouch skins
+  const W2 = gd.W, H2 = gd.H, nsk = Math.max(SKINS.pick.length, SKINS.pouch.length), sw = Math.min(96, (W2 - 40) / nsk), skH = Math.min(sw * 0.8, (H2 - 110) * 0.2, 74);
   let best = null;
-  for (let cols2 = 5; cols2 <= 12; cols2++) { const rows2 = Math.ceil(GEO_ITEMS.length / cols2), cw = Math.min(92, (W2 - 40) / cols2, (H2 - 70 - skH - 44) / (rows2 * 0.92 + 0.05)); if (!best || cw > best.cw) best = { cols2, cw }; }
+  for (let cols2 = 5; cols2 <= 12; cols2++) { const rows2 = Math.ceil(GEO_ITEMS.length / cols2), cw = Math.min(92, (W2 - 40) / cols2, (H2 - 70 - skH * 2 - 44) / (rows2 * 0.92 + 0.05)); if (!best || cw > best.cw) best = { cols2, cw }; }
   const { cols2, cw } = best, x0 = (W2 - cols2 * cw) / 2;
   const slots = GEO_ITEMS.map((it, k) => ({ kind: 'item', it, x: x0 + (k % cols2) * cw, y: 70 + Math.floor(k / cols2) * cw * 0.92, w: cw - 6, h: cw * 0.92 - 6 }));
-  const sy = slots[slots.length - 1].y + cw * 0.92 + 24, sx0 = (W2 - sk.length * sw) / 2;
-  sk.forEach(([slot, s], k) => slots.push({ kind: 'skin', slot, s, x: sx0 + k * sw, y: sy, w: sw - 6, h: skH }));
+  const sy = slots[slots.length - 1].y + cw * 0.92 + 24;
+  ['pick', 'pouch'].forEach((slot, row) => { const L = SKINS[slot], sx0 = (W2 - L.length * sw) / 2; L.forEach((sk, k) => slots.push({ kind: 'skin', slot, s: sk, x: sx0 + k * sw, y: sy + row * (skH + 4), w: sw - 6, h: skH })); });
   return { slots, skinY: sy };
 }
 function geoBookTap(p) {
   for (const S of geoBookLayout().slots) if (p.x > S.x && p.x < S.x + S.w && p.y > S.y && p.y < S.y + S.h) {
     gd.sel = S; gd.selT = 0;
-    if (S.kind === 'skin' && (S.s.t < 0 || save.geo.skins.includes(S.s.id))) { save.geo[S.slot] = S.s.id; persist(); sfx('buy', 1, 0.05); buzz(12); }
+    if (S.kind === 'skin' && hasSkin(S.slot, S.s)) { save.geo[S.slot] = S.s.id; persist(); sfx('buy', 1, 0.05); buzz(12); }
     else sfx('click', 1, 0.05);
     return;
   }
@@ -3926,7 +3990,7 @@ function geoDrawBook(c, L) {
   geoText(c, 'Finds', gd.W / 2, 56, 13, '#f3b54a');
   geoText(c, 'Skins (tap one you own to wear it)', gd.W / 2, B.skinY - 12, 13, '#f3b54a');
   for (const S of B.slots) {
-    const t = S.kind === 'item' ? S.it.t : Math.max(0, S.s.t), T2 = GEO_TIERS[t], got = S.kind === 'item' ? G.items[S.it.id] || 0 : (S.s.t < 0 || G.skins.includes(S.s.id)), on = S.kind === 'skin' && G[S.slot] === S.s.id;
+    const t = S.kind === 'item' ? S.it.t : Math.max(0, S.s.t), T2 = GEO_TIERS[t], got = S.kind === 'item' ? G.items[S.it.id] || 0 : hasSkin(S.slot, S.s), on = S.kind === 'skin' && G[S.slot] === S.s.id;
     c.fillStyle = '#1c120c'; c.fillRect(S.x, S.y, S.w, S.h); c.fillStyle = got ? `rgb(${mixc(T2.col, [20, 12, 8], 0.7)})` : '#24180f'; c.fillRect(S.x + 2, S.y + 2, S.w - 4, S.h - 4);
     c.fillStyle = got ? `rgb(${T2.col})` : 'rgba(234,223,206,.15)'; c.fillRect(S.x, S.y, S.w, 2); c.fillRect(S.x, S.y + S.h - 2, S.w, 2);
     if (on) { c.strokeStyle = '#ffe08a'; c.lineWidth = 2; c.strokeRect(S.x - 2, S.y - 2, S.w + 4, S.h + 4); }
@@ -3938,7 +4002,7 @@ function geoDrawBook(c, L) {
     if (on) { c.font = '700 9px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = '#ffe08a'; c.fillText('WEARING', S.x + S.w / 2, S.y + 11); }
     c.textAlign = 'left';
   }
-  if (gd.sel) { const S = gd.sel, t = S.kind === 'item' ? S.it.t : Math.max(0, S.s.t), got = S.kind === 'item' ? G.items[S.it.id] : (S.s.t < 0 || G.skins.includes(S.s.id));
+  if (gd.sel) { const S = gd.sel, t = S.kind === 'item' ? S.it.t : Math.max(0, S.s.t), got = S.kind === 'item' ? G.items[S.it.id] : hasSkin(S.slot, S.s);
     const s = got ? `${S.kind === 'item' ? S.it.name : S.s.name} · ${S.s && S.s.t < 0 ? 'starter' : GEO_TIERS[t].name}${S.kind === 'item' ? ` · found ${got}` : ''}` : `Not found yet · ${GEO_TIERS[t].name} · comes out of geodes`;
     geoText(c, s, gd.W / 2, gd.H - 16, 13, `rgb(${GEO_TIERS[t].hi})`); }
 }
@@ -4162,6 +4226,18 @@ function stepPick() {
   if (pick.rockT > 0) pick.rockT -= DT;
   pick.assist += ((pick.held && pick.rockT > 0 ? 1 : 0) - pick.assist) * 0.02;
 
+  // v42: never stuck. If the tool has been touching rock while your finger is well away from the grip (in open air) for
+  // a moment, it goes ghostly for a fraction of a second and slides straight out toward the finger. The shovel does
+  // this almost at once, so it just glides over everything.
+  if (pick.held && fingerCur && !(pick.ghost > 0)) {
+    const g = wpt(0, 0), far = Math.hypot(fingerCur.x - g.x, fingerCur.y - g.y), sc = isScoop();
+    if (pick.touchAny && far > (sc ? 30 : 40) && !solidPx(fingerCur.x, fingerCur.y)) pick.trapT = (pick.trapT || 0) + DT; else pick.trapT = 0;
+    if (pick.trapT > (sc ? 0.12 : 0.28)) { pick.ghost = sc ? 0.2 : 0.25; pick.trapT = 0; pick.spikePrev = []; }
+  }
+  // while ghostly, rock between the tool and the finger doesn't block it; rock it rests on (facing the finger) still does
+  let gdir = null; if (pick.ghost > 0) { pick.ghost -= DT; const g = wpt(0, 0); if (fingerCur) { const dx = fingerCur.x - g.x, dy = fingerCur.y - g.y, d = Math.hypot(dx, dy) || 1; gdir = { x: dx / d, y: dy / d }; } }
+  const blocks = (nx, ny) => !gdir || nx * gdir.x + ny * gdir.y > -0.2;
+  pick.touchAny = false;
   // --- the spike: the only part that breaks stone. Check its point first, then the rest of its edge.
   let touching = false;
   if (pick.tool === 'chisel') chiselTip();
@@ -4172,6 +4248,7 @@ function stepPick() {
     if (!tp) continue;
     const hit = march(tp.x, tp.y, tip.x, tip.y);
     if (!hit) continue;
+    if (gdir) { const o = pushOut(hit.sx, hit.sy); if (!blocks(o.nx, o.ny)) continue; }
     touching = true;
     const v = pvel(tip.rx, tip.ry), s = Math.hypot(v.x, v.y), dir = spikeDir();
     const align = s > 1 ? (v.x * dir.x + v.y * dir.y) / s : 0;
@@ -4192,13 +4269,18 @@ function stepPick() {
       pick.cool = 0.06;
     } // (v39: the pick no longer sets itself in the rock; it just bounces off)
     if (!done) {
-      const o = pushOut(hit.sx, hit.sy);
-      pick.cx += hit.fx - tip.x; pick.cy += hit.fy - tip.y;
-      tip = wpt(loc.a, loc.b);
-      contact(tip, o.nx, o.ny, 0, UNBREAKABLE(mat) ? 0.12 : 0.02, 0.6);
+      // v42 (the stuck pick, part 2): the old pin moved the tip back to the last free point of its path every frame. When
+      // that point was itself inside rock (the head rolled in), it pinned the pick in place: stuck. Now the pin only
+      // stops a tip arriving from open air (so it can't tunnel through), and a tip that's already in is pushed out.
+      if (!solidPx(tp.x, tp.y)) {
+        const o = pushOut(hit.sx, hit.sy);
+        pick.cx += hit.fx - tip.x; pick.cy += hit.fy - tip.y;
+        tip = wpt(loc.a, loc.b);
+        contact(tip, o.nx, o.ny, 0, UNBREAKABLE(mat) ? 0.12 : 0.02, 0.3);
+      } else if (solidPx(tip.x, tip.y)) { const o = pushOut(tip.x, tip.y); contact(tip, o.nx, o.ny, o.depth, 0.02, 0.3); }
     }
   }
-  if (touching) pick.contactT += DT; else pick.contactT = 0;
+  if (touching) { pick.contactT += DT; pick.touchAny = true; } else pick.contactT = 0;
   if (pick.stuck) return;
 
   let fistTouch = false;
@@ -4206,9 +4288,9 @@ function stepPick() {
     for (const s of pick.samples) {
       const p = wpt(s.a, s.b);
       if (!solidPx(p.x, p.y)) continue;
-      const o = pushOut(p.x, p.y);
+      const o = pushOut(p.x, p.y); if (!blocks(o.nx, o.ny)) continue;
       const v = pvel(p.rx, p.ry), sp = Math.hypot(v.x, v.y);
-      contact(p, o.nx, o.ny, o.depth, 0, 0.6);
+      contact(p, o.nx, o.ny, o.depth, 0, isScoop() ? 0 : pick.tool === 'pick' ? 0.35 : 0.6); pick.touchAny = true; // v42: the shovel slides, frictionless
       if (pick.tool === 'fist') fistTouch = true;
       // v40: a punch needs the fist to come in from the air, fast, square on; a fist resting or rolling on rock stays quiet
       const vin = -(v.x * o.nx + v.y * o.ny);
@@ -4218,6 +4300,13 @@ function stepPick() {
     }
   }
   pick.fistFree = fistTouch ? 0 : (pick.fistFree || 0) + DT;
+  // v42: with only the head (or blade) colliding, never let that part end up buried: if it's deep in rock with no way
+  // out close by, put it back where it last was in open air
+  if (pick.tool === 'pick' || isScoop()) {
+    const bp = pick.tool === 'pick' ? wpt(pick.Lg, 0) : wpt(pick.blade0 + pick.bl * 0.5, 0);
+    if (!solidPx(bp.x, bp.y) && bp.y > 2) pick.lastFree = { x: bp.x, y: bp.y };
+    else if (pick.lastFree && (bp.y <= 2 || pushOut(bp.x, bp.y).depth >= 16)) { pick.cx += pick.lastFree.x - bp.x; pick.cy += pick.lastFree.y - bp.y; pick.vx *= 0.2; pick.vy *= 0.2; pick.w *= 0.2; }
+  }
   pick.spikePrev = pick.spike.map(l => { const t = wpt(l.a, l.b); return { x: t.x, y: t.y }; });
 }
 // fists: only plain stone gives, a little at a time
@@ -4505,7 +4594,10 @@ function startItem(mode) {
     popups.push({ x: g.x, y: g.y - 24, text: 'Push it into the rock', t: 0 });
   } else {
     const s = dyn.stick, bx = s.x - Math.cos(s.a) * (FUSE_L + 30), by = s.y - Math.sin(s.a) * (FUSE_L + 30);
-    const p = solidPx(bx, by) ? wpt(0, 0) : { x: bx, y: by };
+    // v42: start it somewhere the whole match is in open air (it used to start half inside the rock and couldn't move)
+    let p = null;
+    for (let d = FUSE_L + 30; d < 260 && !p; d += 6) for (const up of [0, -12, 12, -24, 24]) { const x = s.x - Math.cos(s.a) * d, y = s.y - Math.sin(s.a) * d + up; if (segClear(x, y, -1.0, MATCH_L) && !solidPx(x, y + 4)) { p = { x, y }; break; } }
+    if (!p) { const g = wpt(0, 0); p = { x: g.x, y: g.y }; }
     dyn.match = { x: p.x, y: p.y, a: -1.0, lit: 0, rub: 0, vx: 0, vy: 0 }; // held head-up, like in a hand
     popups.push({ x: p.x, y: p.y - 24, text: 'Rub the match on rock to light it', t: 0 });
   }
@@ -4527,7 +4619,8 @@ function endItem() {
 function moveItem(o, L, follow) {
   const t = fingerCur; if (!t || !pick.held) return 0;
   const k = 1 - Math.exp(-28 * DT), dx = (t.x - o.x) * k, dy = (t.y - o.y) * k;
-  const tryMove = (mx, my) => { if (segClear(o.x + mx, o.y + my, o.a, L)) { o.x += mx; o.y += my; return true; } return false; };
+  const free = !segClear(o.x, o.y, o.a, L); // already overlapping rock somehow: let it move out rather than freeze
+  const tryMove = (mx, my) => { if (free || segClear(o.x + mx, o.y + my, o.a, L)) { o.x += mx; o.y += my; return true; } return false; };
   const ux = Math.cos(o.a), uy = Math.sin(o.a), along = dx * ux + dy * uy;
   if (!tryMove(dx, dy) && !tryMove(ux * along, uy * along)) { if (!tryMove(dx, 0)) tryMove(0, dy); }
   // it turns to point the way it's being moved, unless that would put it into the rock
@@ -4574,11 +4667,14 @@ function stepItems() {
     const hx = m.x + Math.cos(m.a) * MATCH_L, hy = m.y + Math.sin(m.a) * MATCH_L;
     // striking: rub the head fast along rock
     if (!m.lit) {
-      let near = false; for (let k = 0; k < 8 && !near; k++) near = solidPx(hx + Math.cos(k * Math.PI / 4) * 7, hy + Math.sin(k * Math.PI / 4) * 7);
-      if (near && sp > 140) {
-        m.rub += Math.hypot(m.x - ox, m.y - oy); sfx('scratch', 1, 0.06);
+      let near = false; for (let k = 0; k < 8 && !near; k++) near = solidPx(hx + Math.cos(k * Math.PI / 4) * 10, hy + Math.sin(k * Math.PI / 4) * 10);
+      // v42: the rub counts the finger's scrubbing, not how far the match itself got (on a jagged wall it barely moves)
+      const f = fingerCur, fd = f && m.lf ? Math.min(30, Math.hypot(f.x - m.lf.x, f.y - m.lf.y)) : 0; m.lf = f ? { x: f.x, y: f.y } : null;
+      m.age = (m.age || 0) + DT;
+      if (near && m.age > 0.5 && (sp > 140 || fd / DT > 260)) {
+        m.rub += Math.max(Math.hypot(m.x - ox, m.y - oy), fd * 0.6); sfx('scratch', 1, 0.06);
         if (Math.random() < 0.3) spawnSparks(hx, hy, 0, -100, 1, true);
-        if (m.rub > 35) { m.lit = 14; sfx('ignite', 1, 0.3); spawnSparks(hx, hy, 0, -150, 10, true); buzz(15); popups.push({ x: hx, y: hy - 20, text: 'Touch it to the fuse', t: 0 }); }
+        if (m.rub > 50) { m.lit = 14; sfx('ignite', 1, 0.3); spawnSparks(hx, hy, 0, -150, 10, true); buzz(15); popups.push({ x: hx, y: hy - 20, text: 'Touch it to the fuse', t: 0 }); }
       } else m.rub = Math.max(0, m.rub - DT * 15);
     } else {
       m.lit -= DT;
@@ -4815,6 +4911,7 @@ function drawPick() {
     ctx.fillStyle = `rgba(255,${40 + heat * 60 | 0},10,${Math.max(0, heat - 0.4) * 0.6 * pulse})`; ctx.fill(); ctx.restore();
   }
   if (skin && skin.molten) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,${110 + 40 * Math.sin(tNow * 5) | 0},20,${0.28 + 0.12 * Math.sin(tNow * 3.1)})`; ctx.fill(); ctx.restore(); if (Math.random() < 0.06) spawnSparks(tipP[0], tipP[1], 0, -80, 1, true); }
+  if (skin && skin.voidy) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(150,90,255,${0.18 + 0.1 * Math.sin(tNow * 2.3)})`; ctx.fill(); ctx.restore(); }
   if (skin && skin.sparkle && Math.random() < 0.05) { const q = P(Lg + (Math.random() - 0.5) * thk * 2, -hf * Math.random()); spawnSparks(q[0], q[1], 0, -30, 1, false); }
   ctx.strokeStyle = '#1b1e21'; ctx.lineWidth = 1.4; ctx.stroke(); // outline the head now, while its outline is still the current path
   if (pick.locked) { // a band of light sweeping across the metal
@@ -4850,7 +4947,10 @@ function drawBagFront() {
   const gr = ctx.createRadialGradient(bag.cen.x - (b.x1 - b.x0) * 0.15, bag.cen.y - (b.y1 - b.y0) * 0.2, 2, bag.cen.x, bag.cen.y, Math.max(10, (b.x1 - b.x0) * 0.7));
   const ps = pouchSkin(); gr.addColorStop(0, ps ? ps.a : '#a5845a'); gr.addColorStop(1, ps ? ps.b : '#5e4329');
   ctx.fillStyle = gr; ctx.fill();
-  if (ps && (ps.stars || ps.scales)) { ctx.save(); bagPath(); ctx.clip(); // v41 skins: twinkling stars, or scales
+  if (ps && (ps.stars || ps.scales || ps.stripes || ps.patches || ps.lava)) { ctx.save(); bagPath(); ctx.clip();
+    if (ps.stripes) { ctx.strokeStyle = ps.cord; ctx.lineWidth = 1.4; for (let x = b.x0 - 40; x < b.x1 + 40; x += 6) { ctx.beginPath(); ctx.moveTo(x, b.y0); ctx.lineTo(x + 30, b.y1); ctx.stroke(); } }
+    if (ps.patches) for (let i = 0; i < 3; i++) { const x = b.x0 + hash(i, 71) * (b.x1 - b.x0) * 0.7, y = b.y0 + (0.3 + hash(i, 72) * 0.5) * (b.y1 - b.y0), w = 6 + hash(i, 73) * 5; ctx.fillStyle = ['#8a5a3a', '#5a6e8a', '#9a8a5a'][i]; ctx.fillRect(x, y, w, w * 0.8); ctx.strokeStyle = 'rgba(40,30,20,.6)'; ctx.setLineDash([1.5, 1.5]); ctx.strokeRect(x, y, w, w * 0.8); ctx.setLineDash([]); }
+    if (ps.lava) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,${110 + 40 * Math.sin(tNow * 3) | 0},30,${0.55 + 0.25 * Math.sin(tNow * 2)})`; ctx.lineWidth = 1.3; for (let i = 0; i < 6; i++) { const x = b.x0 + hash(i, 81) * (b.x1 - b.x0), y = b.y0 + hash(i, 82) * (b.y1 - b.y0); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 5 - hash(i, 83) * 10, y + 4); ctx.lineTo(x + 2, y + 9); ctx.stroke(); } ctx.restore(); } // v41 skins: twinkling stars, or scales
     if (ps.stars) for (let i = 0; i < 14; i++) { const x = b.x0 + hash(i, 61) * (b.x1 - b.x0), y = b.y0 + hash(i, 62) * (b.y1 - b.y0), tw = Math.max(0, Math.sin(tNow * 2 + i * 1.7)); ctx.fillStyle = `rgba(255,240,190,${0.3 + 0.7 * tw})`; ctx.fillRect(x, y, 1.6, 1.6); if (tw > 0.9) { ctx.fillRect(x - 2, y + 0.3, 5.6, 1); ctx.fillRect(x + 0.3, y - 2, 1, 5.6); } }
     if (ps.scales) { ctx.strokeStyle = 'rgba(10,40,16,.45)'; ctx.lineWidth = 1; for (let y = b.y0; y < b.y1; y += 5) for (let x = b.x0 + ((y / 5 | 0) % 2) * 3; x < b.x1; x += 6) { ctx.beginPath(); ctx.arc(x, y, 3, 0.2, Math.PI - 0.2); ctx.stroke(); } }
     ctx.restore(); }
@@ -5659,11 +5759,15 @@ requestAnimationFrame(frame);
 
 // test hooks
 window.__pit = {
+  pdbg: () => { const g = wpt(0, 0); return { g: [g.x | 0, g.y | 0], f: fingerCur && [fingerCur.x | 0, fingerCur.y | 0], fsolid: fingerCur && solidPx(fingerCur.x, fingerCur.y), gsolid: solidPx(g.x, g.y), ghost: +(pick.ghost || 0).toFixed(2), touch: pick.touchAny, trap: +(pick.trapT || 0).toFixed(2), stuck: !!pick.stuck, held: pick.held, th: +pick.th.toFixed(2), v: [pick.vx | 0, pick.vy | 0] }; },
+  crackOnly: (x, y) => { const p0 = pick.tool; pick.tool = 'pick'; fractureCrit(x, y, 1, true); pick.tool = p0; return fractures.length; },
+  aim: () => ({ f: fingerCur && { x: fingerCur.x | 0, y: fingerCur.y | 0 }, held: pick.held, ptr: pickPtr }),
   geoOpen: () => geoOpen(), geoClose: () => geoClose(), geoSave: () => save.geo,
   geoState: () => { const g = gd.cur; return { open: gd.open, view: gd.view, cur: g && { k: g.T.k, tier: g.tier, hits: g.hits, need: g.T.hits, phase: g.phase, reward: g.reward, res: g.res }, pity: save.geo.pity, stock: Object.assign({}, save.geo.stock), layout: gd.open ? geoLayout() : null }; },
-  geoForce: (tier, reward) => { const g = gd.cur; if (!g) return null; g.tier = tier; g.reward = reward || geoReward(g.T, tier); g.cache = null; if (save.geo.cur) { save.geo.cur.tier = tier; save.geo.cur.reward = g.reward; } return g.reward; },
-  geoHitNow: () => { const L = geoLayout(); geoHit(L.cx + (Math.random() - 0.5) * L.R, L.cy + (Math.random() - 0.5) * L.R, L); },
-  geoCollect: () => geoCollect(), geoBookView: (on) => { gd.view = on ? 'book' : 'bench'; geoUi(); }, geoRoll: (k, n) => { const T = GEO_TYPES.find(T => T.k === k), out = [0, 0, 0, 0, 0], p0 = save.geo.pity; for (let i = 0; i < n; i++) { const t = geoRollTier(T); out[t]++; save.geo.pity = t >= 3 ? 0 : save.geo.pity + 1; } save.geo.pity = p0; return out; },
+  geoForce: (tier, reward) => { const g = gd.cur; if (!g) return null; g.tier = tier; if (save.geo.cur) save.geo.cur.tier = tier; if (reward) g.forced = reward; return tier; },
+  geoHitNow: (perfect) => { const L = geoLayout(), g = gd.cur; if (!g.spot) geoNewSpot(g, L); const p = perfect ? g.spot : { x: L.cx + (g.spot.x > L.cx ? -1 : 1) * L.R * 0.5, y: L.cy + L.R * 0.3 }; geoHit(p.x, p.y, L); if (g.forced && g.reward) g.reward = g.forced; },
+  geoSim: (perfect, n) => { const out = [0, 0, 0, 0, 0]; for (let i = 0; i < n; i++) { let t = 0; for (let h = 0; h < 5; h++) if (Math.random() < geoUpChance(t, perfect, false)) t++; out[t]++; } return out; },
+  geoCollect: () => geoCollect(), geoBookView: (on) => { gd.view = on ? 'book' : 'bench'; geoUi(); }, 
   geoFindAt: (x, y) => geoFind(x, y), soLava: () => ({ bubbles: (so.bubbles || []).length, drops: (so.drops || []).length, splats: (so.splats || []).length, pool: Object.keys(so.pool || {}).length }),
   stats: () => { const g = wpt(0, 0), t = wpt(pick.tipLoc.a, pick.tipLoc.b); return { broken, rocks: rocks.length, held: pick.held, stuck: pick.stuck ? pick.stuck.why : null,
     charge: +pick.charge.toFixed(2), w: +pick.w.toFixed(1), G: { x: g.x, y: g.y }, tip: { x: t.x, y: t.y }, W, H, bag: bag.count, gold: bag.gold, growth: +bag.growth.toFixed(2),
