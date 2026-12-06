@@ -90,6 +90,17 @@ body{position:relative}
 #sortBtns #sortSell{color:#3a2208;background:linear-gradient(180deg,#ffe08a,#e1b552 55%,#b8862e);text-shadow:0 1px 0 rgba(255,240,200,.6)}
 #sortBtns button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,214,160,.35),0 1px 0 #24130a}
 #sorter button:focus-visible,#sortBtn:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+#geo{position:absolute;inset:0;pointer-events:auto;background:#120c08;font-family:var(--display)}
+#geo[hidden]{display:none}
+#geoCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#geoTop{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:2px;pointer-events:none}
+#geoTop b{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--lamp);text-shadow:0 2px 0 #000}
+#geoSum{font-size:12px;color:var(--ink);text-shadow:0 1px 0 #000;display:flex;align-items:center;gap:4px}
+#geoBtns{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));display:flex;gap:8px}
+#geoBtns button{font:700 13px var(--display);border-radius:3px;min-height:40px;padding:8px 14px;color:#f3e2c4;background:linear-gradient(180deg,#8a5a34,#6d4325 55%,#55331a);border:2px solid #24130a;box-shadow:inset 0 1px 0 rgba(255,214,160,.35),0 3px 0 #24130a;text-shadow:0 1px 0 #2a170a}
+#geoBtns #geoBook{color:#3a2208;background:linear-gradient(180deg,#e8c4ff,#b98ae6 55%,#8a5ab8);text-shadow:0 1px 0 rgba(255,240,255,.6)}
+#geoBtns button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,214,160,.35),0 1px 0 #24130a}
+#geo button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
 #museum{position:absolute;inset:0;pointer-events:auto;background:#0c0806;font-family:var(--display)}
 #museum[hidden]{display:none}
 #museumCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -183,7 +194,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v40</div>
+  <div id="ver">v41</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -219,6 +230,11 @@ body{position:relative}
     <button id="museumX" type="button" aria-label="Close the case and go back to the shop">&#9664; Close the case</button>
     <button id="muPrev" class="muArrow" type="button" aria-label="Previous skeleton">&#9664;</button>
     <button id="muNext" class="muArrow" type="button" aria-label="Next skeleton">&#9654;</button>
+  </div>
+  <div id="geo" role="dialog" aria-modal="true" aria-label="Geode bench" hidden>
+    <canvas id="geoCv" aria-label="The geode bench: tap the geode to crack it, buy more from the crates on the right"></canvas>
+    <div id="geoTop"><b>Geode bench</b><span id="geoSum"></span></div>
+    <div id="geoBtns"><button id="geoBook" type="button">Collection</button><button id="geoX" type="button">Back to the shop</button></div>
   </div>
   <div id="rotate"><div class="big">Turn your phone sideways</div><div class="small">The mine is built for landscape.</div></div>
 </div>
@@ -292,7 +308,7 @@ let prevGrid = null, settleBroken = -1, settleT = 0;
 // one depth's wall: the further in you are, the more gold, and from depth 2 on, emeralds
 function genGrid(d) {
   seed = (Math.random() * 1e4) | 0;
-  grid.fill(0); goldCells = []; gemSpots = []; fractures.length = 0; prevGrid = null;
+  grid.fill(0); goldCells = []; gemSpots = []; fractures.length = 0; prevGrid = null; geoFindsLeft = 2;
   const floorRows = Math.max(6, Math.round(rows * 0.17));
   const floorTop = rows - floorRows;
   const wallX = cols * 0.6;
@@ -1064,6 +1080,28 @@ const SFX = {
     voice({ w: 'noise', fl: 'highpass', ff: 2000, d: 0.3, v: 0.25 });
     for (let i = 0; i < 26; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(700, 4000), q: 3, d: rnd(0.02, 0.06), v: rnd(0.04, 0.12), dl: 0.15 + Math.pow(Math.random(), 1.5) * 1.6 });
   },
+  // v41 geodes
+  geoHit(k) { // pick on a geode: a hard knock, grit, and a ring that climbs with every hit
+    crunch(0.5 + k * 0.4, 0.9); voice({ w: 'triangle', f: rnd(1900, 2100), d: 0.12, v: 0.08 });
+    const f = NOTES[Math.min(NOTES.length - 1, Math.round(k * 6))]; voice({ w: 'triangle', f, d: 0.35, v: 0.09, dl: 0.02 }); voice({ w: 'sine', f: f * 2, d: 0.2, v: 0.04, dl: 0.02 });
+  },
+  geoTense(t) { // it's about to go: a swelling hum, brighter the better it is
+    voice({ w: 'noise', fl: 'bandpass', ff: 300, ff2: 2400 + t * 600, q: 3, d: 0.3 + t * 0.15, v: 0.14, a: 0.25 });
+    voice({ w: 'sawtooth', fl: 'lowpass', ff: 900, f: 110, f2: 220 + t * 40, d: 0.3 + t * 0.15, v: 0.06, a: 0.2 });
+    for (let i = 0; i < 4 + t * 2; i++) voice({ w: 'sine', f: NOTES[(i * 2) % 11] * 2, d: 0.08, v: 0.03, dl: i * 0.07 });
+  },
+  geoOpen(t) { // it splits: a crack and a whoosh, then a chord that grows with the tier
+    t = clamp(Math.round(t), 0, 4);
+    voice({ w: 'sine', f: 140, f2: 45, d: 0.4, v: 0.45 }); voice({ w: 'noise', fl: 'lowpass', ff: 2600, ff2: 200, d: 0.45, v: 0.3 });
+    for (let i = 0; i < 10; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(1500, 6000), q: 5, d: 0.016, v: rnd(0.06, 0.14), dl: i * 0.02 });
+    const chord = [[0, 2, 4], [0, 2, 4, 7], [0, 2, 4, 5, 7], [0, 2, 4, 5, 7, 9], [0, 2, 4, 5, 7, 9, 10]][t];
+    chord.forEach((n, i) => { voice({ w: 'triangle', f: NOTES[n], d: 0.8 + t * 0.2, v: 0.08, dl: 0.08 + i * 0.05 }); voice({ w: 'sine', f: NOTES[n] * 2, d: 0.6 + t * 0.2, v: 0.035, dl: 0.08 + i * 0.05 }); });
+    if (t >= 3) for (let i = 0; i < 10; i++) ping(NOTES[4 + (i % 7)] * 2, 0.03, 0.3, 0.4 + i * 0.05);
+    if (t === 4) { voice({ w: 'sawtooth', fl: 'lowpass', ff: 1400, f: 261.6, d: 1.6, v: 0.05, a: 0.3, dl: 0.2 }); voice({ w: 'sawtooth', fl: 'lowpass', ff: 1400, f: 392, d: 1.6, v: 0.04, a: 0.3, dl: 0.2 }); }
+    voice({ w: 'noise', fl: 'highpass', ff: 6500, d: 0.6 + t * 0.2, v: 0.04 + t * 0.015, a: 0.05, dl: 0.1 });
+  },
+  geoNew() { [7, 9, 10].forEach((n, i) => ping(NOTES[n], 0.07, 0.5, i * 0.09)); },
+  tink(k) { ping(rnd(2600, 3300), 0.04 * k + 0.02, 0.12); },
   rumble() { voice({ w: 'noise', fl: 'lowpass', ff: 350, d: 0.55, v: 0.28, a: 0.03 }); for (let i = 0; i < 6; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(800, 2500), q: 3, d: 0.03, v: 0.07, dl: rnd(0, 0.4) }); }
 };
 // play a sound, at most once per `gap` seconds for that sound, and never more than a few dozen voices at once
@@ -1089,6 +1127,7 @@ function damageCell(gx, gy, dmg, vx, vy) {
   if (m === 8) { const br = hp[i] <= 0; if (br) { grid[i] = 0; broken++; } boneHit(i, br); return br; }
   if (hp[i] <= 0) {
     grid[i] = 0; broken++;
+    if (m === 1 && geoFindsLeft > 0 && Math.random() < 1 / 450) geoFind(gx * CS + CS / 2, gy * CS + CS / 2); // v41: now and then a geode
     if (Math.random() < 0.6) spawnSmoke(gx * CS + CS / 2, gy * CS + CS / 2, 1);
     const gl = chiselling ? (save.lv.gold || 0) : 0; // the prospector's chisels get more out of gold and gems
     if (chiselling && isGem(m)) for (let e = gl >= 2 ? 2 : 1; e > 0; e--) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m); // the chisel splits a gem cell into pieces
@@ -2103,7 +2142,8 @@ cvs.addEventListener('pointerdown', e => {
   if (camX < -SW * 0.5) { const k = shop.keeperBox, bb = shop.bubble, inK = p.x > k.x0 && p.x < k.x1 && p.y > k.y0 && p.y < k.y1, inB = bb && p.x > bb.x0 && p.x < bb.x1 && p.y > bb.y0 && p.y < bb.y1;
     const onBag = inPoly(bag.pts, p.x, p.y) || Math.hypot(p.x - bag.mouth.x, p.y - bag.mouth.y) < 18 + bag.gap; // the pouch in front of him is picked up, not sold
     if ((inB || (inK && !onBag)) && sell()) { e.preventDefault(); return; }
-    const cb = shop.caseBox; if (cb && p.x > cb.x0 && p.x < cb.x1 && p.y > cb.y0 && p.y < cb.y1) { caseEnter(); e.preventDefault(); return; } }
+    const cb = shop.caseBox; if (cb && p.x > cb.x0 && p.x < cb.x1 && p.y > cb.y0 && p.y < cb.y1) { caseEnter(); e.preventDefault(); return; }
+    const gb = shop.geoBox; if (gb && !onBag && p.x > gb.x0 && p.x < gb.x1 && p.y > gb.y0 && p.y < gb.y1) { geoOpen(); e.preventDefault(); return; } }
   pointers.set(e.pointerId, p);
   try { cvs.setPointerCapture(e.pointerId); } catch (err) { }
   if (bag.carry === null && Math.hypot(p.x - bag.mouth.x, p.y - bag.mouth.y) < 18 + bag.gap) {
@@ -3079,7 +3119,7 @@ function sortOpen() {
     return { kind: sortKind(r), x: L.x0 + 26 + Math.random() * 20, y: (L.y0 + L.y1) / 2 + (Math.random() - 0.5) * 40, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: R,
       shape: r.shape.map(c => c * R / r.r), col: r.col, shade: r.shade, ph: r.ph || Math.random() * 6, where: null, t: 0, delay: n * 0.012 };
   });
-  Object.assign(so, { open: true, drag: null, sweep: null, fx: [], t: 0, touched: false, fined: 0 });
+  Object.assign(so, { open: true, drag: null, sweep: null, fx: [], t: 0, touched: false, fined: 0, bubbles: [], drops: [], splats: [], popT: 0.5 });
   sfx('pouchIn', 1, 0.1); setTimeout(() => sfx('rockLand', 1, 0.05), 120);
   cancelAnimationFrame(so.raf); let last = performance.now();
   const loop = now => { if (!so.open) return; const dt = Math.min(0.033, (now - last) / 1000); last = now; soStep(dt); soDraw(); so.raf = requestAnimationFrame(loop); };
@@ -3088,7 +3128,7 @@ function sortOpen() {
 function sortResize() { const r = so.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); so.cv.width = Math.max(1, r.width * dpr | 0); so.cv.height = Math.max(1, r.height * dpr | 0); so.dpr = dpr; so.W = r.width; so.H = r.height; }
 // the table fills the screen between the top bar and the trays; the lava chute runs down its far (right) end
 function soLayout() {
-  const x0 = 16 + 24, x1 = so.W - 76, y0 = 64, y1 = so.H - 84;
+  const x0 = 16 + 24, x1 = so.W - 96, y0 = 64, y1 = so.H - 84;
   const tw = (x1 - x0) / SORT_TRAYS.length;
   return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0, trays: SORT_TRAYS.map((T, k) => ({ T, x0: x0 + k * tw, x1: x0 + (k + 1) * tw, y0: y1, y1: so.H - 12 })), lava: { x0: x1, x1: so.W - 14, y0, y1: so.H - 12 } };
 }
@@ -3191,15 +3231,84 @@ function soStep(dt) {
         const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { const jimp = -(1.35) * rv; a.vx -= jimp * nx * wa; a.vy -= jimp * ny * wa; b.vx += jimp * nx * wb; b.vy += jimp * ny * wb; if (-rv > 120) sfx('rockLand', Math.min(1, -rv / 700), 0.04); }
       } }
   }
-  for (let k = so.fx.length - 1; k >= 0; k--) { const f = so.fx[k]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.g || 0) * dt; if (f.t > f.life) so.fx.splice(k, 1); }
+  for (let k = so.fx.length - 1; k >= 0; k--) { const f = so.fx[k]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.g || 0) * dt; if (f.smoke) { f.vx *= 0.96; f.vy = f.vy * 0.97 - 12 * dt; } if (f.t > f.life) so.fx.splice(k, 1); }
+  soStepLava(dt, L);
+}
+// ---- v41: the trough's lava works like the shop's pit. Bubbles swell and pop now and then (the same pops), throwing
+// drops that arc out; one that lands on rock or wood leaves a glowing splat that sizzles and cools to a black crust.
+// Seen from above, so a drop's height is faked: it rises and falls in z and is drawn that far up from its shadow.
+function soPoolPx() { return so.pool || {}; }
+function soInPool(x, y) { const r = soPoolPx()[Math.floor(y / SP)]; return !!r && x / SP >= r[0] && x / SP < r[1]; }
+function soBubble(x, y, big) { (so.bubbles = so.bubbles || []).push({ x, y, r: 0, R: big ? 9 + Math.random() * 4 : 3 + Math.random() * 3.5, t: 0, life: big ? 0.14 : 0.6 + Math.random() * 0.6, big }); }
+function soSmoke(x, y, n) { for (let i = 0; i < n; i++) so.fx.push({ x: x + (Math.random() - 0.5) * 8, y, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 30, t: 0, life: 1 + Math.random() * 0.8, smoke: 1, r: 3 + Math.random() * 3, shade: 70 + Math.random() * 40 | 0 }); }
+function soStepLava(dt, L) {
+  so.bubbles = so.bubbles || []; so.drops = so.drops || []; so.splats = so.splats || [];
+  so.popT = (so.popT === undefined ? 0.6 : so.popT) - dt;
+  if (so.popT <= 0 && so.pool) { // an idle bubble, as often as in the shop
+    so.popT = 0.9 + Math.random() * 2.4; const ys = Object.keys(so.pool), y = +ys[(ys.length * (0.1 + Math.random() * 0.8)) | 0], r = so.pool[y];
+    if (r && r[1] - r[0] > 4) soBubble((r[0] + 2 + Math.random() * (r[1] - r[0] - 4)) * SP, y * SP, false);
+  }
+  for (let k = so.bubbles.length - 1; k >= 0; k--) {
+    const b = so.bubbles[k]; b.t += dt; b.r = b.R * Math.min(1, b.t / b.life);
+    if (b.t < b.life) continue;
+    so.bubbles.splice(k, 1); // pop
+    for (let n = 0; n < (b.big ? 6 : 3); n++) { const a = Math.random() * Math.PI * 2, v = 20 + Math.random() * (b.big ? 90 : 55);
+      so.drops.push({ x: b.x + Math.cos(a) * b.R * 0.5, y: b.y + Math.sin(a) * b.R * 0.5, vx: Math.cos(a) * v - (b.big ? 20 : 8), vy: Math.sin(a) * v * 0.7, z: 2, vz: (b.big ? 230 : 160) + Math.random() * (b.big ? 200 : 110), t: 0 }); }
+    if (Math.random() < 0.5 || b.big) soSmoke(b.x, b.y - 4, 1);
+    sfx('pop', b.big ? 1 : 0.5 + Math.random() * 0.5, b.big ? 0.03 : 0.15);
+  }
+  for (let k = so.drops.length - 1; k >= 0; k--) {
+    const d = so.drops[k]; d.t += dt; d.vz -= 900 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+    if (d.z > 0) continue;
+    so.drops.splice(k, 1);
+    if (soInPool(d.x, d.y)) continue; // back into the pool
+    so.splats.push({ x: d.x, y: d.y, w: 2 + Math.random() * 3, t: 0, life: 18 + Math.random() * 16 }); if (so.splats.length > 28) so.splats.shift();
+    sfx('sizzle', 0.6 + Math.random() * 0.4, 0.05); soSmoke(d.x, d.y - 2, 1);
+  }
+  for (let k = so.splats.length - 1; k >= 0; k--) { const p = so.splats[k]; p.t += dt; if (p.t > p.life) so.splats.splice(k, 1); else if (p.t < 6 && Math.random() < dt * 0.4) soSmoke(p.x, p.y - 2, 1); }
+}
+const LAVA_COL = { top: '#ffe27a', hi: '#ffb13a', a: '#e2501c', b: '#ff7a2a', deep: '#9e2a10' }; // the shop pit's colours
+function soDrawLava(c, L) {
+  const pool = soPoolPx(), t = so.t;
+  // the pool: deep red with drifting bands of orange, and the bright heaving edge where it meets the rock (the shop
+  // pit's surface line, seen from above)
+  for (const ys in pool) { const y = +ys, [a, b] = pool[ys];
+    for (let x = a; x < b; x++) {
+      const e = Math.min(x - a, b - 1 - x) + Math.round(Math.sin(y * 0.55 + t * 2.3) * 0.8 + Math.sin(y * 0.21 - t * 1.4) * 0.7);
+      let col = e <= 0 ? LAVA_COL.top : e === 1 ? LAVA_COL.hi : null;
+      if (!col) { const f = vnoise(x * 0.3, y * 0.16 - t * 0.9), band = Math.floor((x * 2 + y) / 6 - t * 2);
+        col = e === 2 ? LAVA_COL.a : f > 0.66 ? ((band % 5) ? LAVA_COL.a : LAVA_COL.b) : f > 0.6 && !(band % 5) ? LAVA_COL.a : null; }
+      if (col) { c.fillStyle = col; c.fillRect(x * SP, y * SP, SP, SP); }
+    } }
+  // bubbles: a dome that swells, bright on top
+  for (const bb of so.bubbles || []) { const r = Math.max(1, Math.round(bb.r / SP)), cx = Math.round(bb.x / SP), cy = Math.round(bb.y / SP);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.hypot(dx, dy); if (d > r + 0.3) continue;
+      c.fillStyle = d > r - 1 ? LAVA_COL.hi : (dx + dy < -r * 0.6 ? LAVA_COL.top : LAVA_COL.b); c.fillRect((cx + dx) * SP, (cy + dy) * SP, SP, SP); } }
+  // the glow: over the pool and across the table edge
+  c.save(); c.globalCompositeOperation = 'lighter';
+  const lv = L.lava, cx = (lv.x0 + lv.x1) / 2, cy = (lv.y0 + lv.y1) / 2, rad = (lv.y1 - lv.y0) * (0.55 + 0.03 * Math.sin(t * 1.3));
+  const hg = c.createRadialGradient(cx, cy, 4, cx, cy, rad); hg.addColorStop(0, 'rgba(255,110,30,.22)'); hg.addColorStop(1, 'rgba(255,110,30,0)'); c.fillStyle = hg; c.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  const gl = c.createLinearGradient(lv.x0 - 70, 0, lv.x0, 0); gl.addColorStop(0, 'rgba(255,110,30,0)'); gl.addColorStop(1, `rgba(255,110,30,${0.16 + 0.05 * Math.sin(t * 2)})`); c.fillStyle = gl; c.fillRect(lv.x0 - 70, L.y0, 70, L.y1 - L.y0);
+  c.restore();
+  // splats: hot orange, then dull red, then a black crust that fades
+  for (const p of so.splats || []) { const k = p.t / p.life, col = k < 0.15 ? [255, 190, 80] : k < 0.45 ? mixc([255, 120, 40], [150, 30, 12], (k - 0.15) / 0.3) : mixc([150, 30, 12], [30, 22, 20], Math.min(1, (k - 0.45) / 0.35));
+    c.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1; c.fillStyle = rgb(col); const x = Math.round(p.x / SP) * SP, y = Math.round(p.y / SP) * SP, w = Math.max(1, Math.round(p.w / 2)) * SP;
+    c.fillRect(x - w / 2, y, w, SP); if (w > SP) c.fillRect(x - w / 2 + SP, y - SP, w - SP * 2 || SP, SP);
+    if (k < 0.4) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,110,30,${0.3 * (1 - k / 0.4)})`; c.fillRect(x - 3, y - 6, 9, 9); c.restore(); }
+    c.globalAlpha = 1; }
+  // drops in the air: a shadow below, the drop up at its height
+  for (const d of so.drops || []) { const x = Math.round(d.x / SP) * SP, y = Math.round(d.y / SP) * SP, zy = Math.round(d.z / SP) * SP;
+    c.fillStyle = 'rgba(30,10,4,.35)'; c.fillRect(x, y, SP, SP); c.fillStyle = d.t < 0.25 ? LAVA_COL.top : '#ff8a2a'; c.fillRect(x, y - zy, SP, SP); }
 }
 function soDrop(it, where, L) {
   if (so.drag && so.drag.it === it) so.drag = null;
   it.where = where; it.t = 0;
   if (where === 'lava') {
-    it.lx = L.lava.x0 + 14 + Math.random() * (L.lava.x1 - L.lava.x0 - 28); it.ly = clamp(it.y, L.lava.y0 + 20, L.lava.y1 - 20);
-    for (let n = 0; n < 8; n++) so.fx.push({ x: it.lx, y: it.ly, vx: (Math.random() - 0.5) * 60, vy: -30 - Math.random() * 60, t: 0, life: 0.6 + Math.random() * 0.5, col: n % 2 ? '#ffb13a' : 'rgba(120,110,100,.8)', s: 3 });
-    sfx('sploosh', 0.8, 0.05);
+    it.lx = L.lava.x0 + 18 + Math.random() * Math.max(2, L.lava.x1 - L.lava.x0 - 36); it.ly = clamp(it.y, L.lava.y0 + 24, L.lava.y1 - 24);
+    // v41: the same melt as the shop's lava pit: a fat bubble that bursts and throws drops, smoke, sparks, the sploosh
+    soBubble(it.lx, it.ly, true); soSmoke(it.lx, it.ly, 3); buzz(6);
+    for (let n = 0; n < 6; n++) so.fx.push({ x: it.lx, y: it.ly, vx: (Math.random() - 0.5) * 160, vy: -120 - Math.random() * 160, g: 500, t: 0, life: 0.5 + Math.random() * 0.3, col: '#ffd27a', s: 3, glow: 1 });
+    sfx('sploosh', 0.45 + Math.min(0.55, it.r / 28), 0.05);
     if (it.kind !== 'stone') so.fx.push({ x: it.lx, y: it.ly - 24, vx: 0, vy: -30, t: 0, life: 1.4, text: it.kind === 'gold' ? 'Gold melted!' : 'Lost in the lava!', col: '#ff8a7a' });
   } else {
     const tr = L.trays.find(t => t.T.k === where), right = it.kind === where;
@@ -3260,31 +3369,37 @@ function soPaintBg() {
     fr(lx, ly, lw, 8, [176, 132, 82]); c.fillStyle = '#e2b77c'; c.fillRect(lx, ly, lw, 1); c.fillStyle = '#5a3a1e'; c.fillRect(lx, ly + 7, lw, 1);
     (so.plates = so.plates || {})[tr.T.k] = { x: (lx + lw / 2) * SP, y: (ly + 4) * SP };
   }
-  // the lava trough: a rock-lined channel down the far end
-  const lv = L.lava, lx0 = P(lv.x0), lx1 = P(lv.x1), ly0 = P(lv.y0) - 5, ly1 = P(lv.y1);
-  for (let y = ly0; y < ly1; y++) for (let x = lx0; x < lx1; x++) { const n = hash(x >> 1, y >> 1), e = x < lx0 + 3 || x >= lx1 - 2 || y < ly0 + 3; if (!e) continue;
-    const v = 70 + n * 30 + (x < lx0 + 1 || y === ly0 ? 30 : 0); px(x, y, `rgb(${v | 0},${v * 0.9 | 0},${v * 0.82 | 0})`); }
+  // v41: the lava trough, built like the shop's lava pit: heaped rock blocks, lit from above, glowing orange where the
+  // lava can see them, round a pool with a bright edge. so.pool[row] = [left, right] in art px for the live drawing.
+  const lv = L.lava, lx0 = P(lv.x0), lx1 = P(lv.x1), ly0 = P(lv.y0) - 5, ly1 = P(lv.y1), B = 4; // B: art px per rock block
+  so.pool = {};
+  for (let y = ly0 + 4; y < ly1 - 3; y++) { const by = Math.floor(y / B), jl = Math.round(hash(by, 811) * 1.4), jr = Math.round(hash(by, 812) * 1.4); so.pool[y] = [lx0 + 6 + jl, lx1 - 5 - jr]; }
+  const inPool = (x, y) => so.pool[y] && x >= so.pool[y][0] && x < so.pool[y][1];
+  for (let y = ly0; y < ly1; y++) for (let x = lx0 - 2; x < lx1; x++) {
+    if (inPool(x, y)) continue;
+    const bx = Math.floor((x + (Math.floor(y / B) % 2) * 2) / B), by = Math.floor(y / B), v = (hash(bx * 3 + 11, by * 7 + 5) - 0.5) * 18, big = (vnoise(bx * 0.3 + 300, by * 0.3) - 0.5) * 26;
+    let col = [104 + v + big, 92 + v + big, 82 + v + big];
+    const ex = (x + (by % 2) * 2) - bx * B, ey = y - by * B;
+    if (ey === 0) col = mixc(col, [170, 154, 134], 0.5); else if (ey === B - 1) col = mixc(col, [40, 32, 28], 0.18);
+    if (ex === 0) col = mixc(col, [150, 134, 118], 0.2); else if (ex === B - 1) col = mixc(col, [40, 32, 28], 0.12);
+    // the lava's light on the blocks next to it
+    let near = 9; for (let d = 1; d < 6; d++) if (inPool(x - d, y) || inPool(x + d, y) || inPool(x, y - d) || inPool(x, y + d)) { near = d; break; }
+    if (near < 9) col = mixc(col, [255, 120, 40], 0.62 - near * 0.1);
+    if (x < lx0) col = mixc(col, [20, 12, 8], 0.35); // its shadow on the table
+    px(x, y, rgb(col));
+  }
+  for (const y in so.pool) { const [a, b] = so.pool[y]; for (let x = a; x < b; x++) px(x, +y, '#9e2a10'); } // the deep lava under the live layer
 }
 function soDraw() {
   const c = so.ctx, W2 = so.W, H2 = so.H, L = soLayout(); c.setTransform(so.dpr, 0, 0, so.dpr, 0, 0);
   if (!so.bg || so.bgW !== W2 || so.bgH !== H2) { soPaintBg(); so.bgW = W2; so.bgH = H2; }
   c.imageSmoothingEnabled = false; c.drawImage(so.bg, 0, 0, so.bg.width * SP, so.bg.height * SP);
-  // the lava: moving bands of colour in blocks, with bubbles
-  const lv = L.lava, lx0 = Math.round(lv.x0 / SP) + 3, lx1 = Math.round(lv.x1 / SP) - 2, ly0 = Math.round(lv.y0 / SP) - 2, ly1 = Math.round(lv.y1 / SP);
-  for (let y = ly0; y < ly1; y++) for (let x = lx0; x < lx1; x++) {
-    const f = vnoise(x * 0.25 + so.t * 0.6, y * 0.12 - so.t * 1.4) + (x - lx0) / (lx1 - lx0) * 0.35;
-    c.fillStyle = f > 0.95 ? '#ffe08a' : f > 0.78 ? '#ffb13a' : f > 0.55 ? '#f0701e' : f > 0.35 ? '#c23a12' : '#7a1c08'; c.fillRect(x * SP, y * SP, SP, SP);
-  }
-  so.bub = so.bub || []; if (Math.random() < 0.05) so.bub.push({ x: lx0 + 1 + Math.random() * (lx1 - lx0 - 2), y: ly0 + Math.random() * (ly1 - ly0), t: 0, life: 0.5 + Math.random() * 0.5 });
-  for (let k = so.bub.length - 1; k >= 0; k--) { const b = so.bub[k]; b.t += 1 / 60; if (b.t > b.life) { so.bub.splice(k, 1); if (Math.random() < 0.35) sfx('pop', 0.4, 0.2); continue; } const r = Math.round(1 + b.t / b.life * 2);
-    c.fillStyle = '#ffd36a'; c.fillRect(Math.round(b.x - r) * SP, Math.round(b.y - r) * SP, (r * 2) * SP, SP); c.fillRect(Math.round(b.x - r) * SP, Math.round(b.y + r - 1) * SP, (r * 2) * SP, SP);
-    c.fillRect(Math.round(b.x - r) * SP, Math.round(b.y - r) * SP, SP, r * 2 * SP); c.fillRect(Math.round(b.x + r - 1) * SP, Math.round(b.y - r) * SP, SP, r * 2 * SP); }
-  c.save(); c.globalCompositeOperation = 'lighter'; const gl = c.createLinearGradient(lv.x0 - 60, 0, lv.x0, 0); gl.addColorStop(0, 'rgba(255,110,30,0)'); gl.addColorStop(1, `rgba(255,110,30,${0.16 + 0.05 * Math.sin(so.t * 2)})`); c.fillStyle = gl; c.fillRect(lv.x0 - 60, L.y0, 60, L.y1 - L.y0); c.restore();
+  soDrawLava(c, L);
   // what's in the bins, and what's sinking; then the rocks on the table, all pixelated
   const pv = so.pix || (so.pix = document.createElement('canvas')); if (pv.width !== Math.ceil(W2 / SP) || pv.height !== Math.ceil(H2 / SP)) { pv.width = Math.ceil(W2 / SP); pv.height = Math.ceil(H2 / SP); }
   const pc = pv.getContext('2d'); pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, pv.width, pv.height); pc.setTransform(1 / SP, 0, 0, 1 / SP, 0, 0);
   for (const it of so.items) {
-    if (it.where === 'lava') { if (it.t > 1) continue; const k = clamp(it.t, 0, 1); soRock(pc, it, it.lx, it.ly + k * 6, 0.7 * (1 - k * 0.6), 1 - k); continue; }
+    if (it.where === 'lava') { if (it.t > 1.1) continue; const k = clamp(it.t / 1.1, 0, 1); soRock(pc, it, it.lx, it.ly + k * 4, 0.8 * (1 - k * 0.55), 1 - k * k, false, k); continue; }
     if (it.where) { const k = Math.min(1, it.t * 5); soRock(pc, it, it.x + (it.lx - it.x) * k, it.y + (it.ly - it.y) * k, 1 - (1 - Math.min(1, 9 / it.r)) * k, 1); if (k >= 1) { it.x = it.lx; it.y = it.ly; } }
   }
   for (const it of so.items) if (!it.where && so.t >= it.delay) soRock(pc, it, it.x, it.y, so.drag && so.drag.it === it ? 1.12 : 1, 1, true);
@@ -3300,20 +3415,625 @@ function soDraw() {
   for (const it of so.items) { if (it.where === 'lava' || !(it.kind === 'gold' || it.kind === 'em' || it.kind === 'ru')) continue; const g = Math.pow(Math.max(0, Math.sin(so.t * 2.2 + it.ph)), 6); if (g < 0.05) continue;
     const x = Math.round((it.x - it.r * 0.3) / SP) * SP, y = Math.round((it.y - it.r * 0.3) / SP) * SP, l = Math.round(1 + g * 2) * SP; c.fillStyle = `rgba(255,250,220,${g})`; c.fillRect(x - l, y, l * 2 + SP, SP); c.fillRect(x, y - l, SP, l * 2 + SP); }
   if (so.sweep) { c.beginPath(); c.arc(so.sweep.x, so.sweep.y, 24, 0, Math.PI * 2); c.strokeStyle = 'rgba(243,181,74,.45)'; c.lineWidth = 2; c.stroke(); }
-  for (const f of so.fx) { const a = Math.max(0, 1 - f.t / f.life); c.globalAlpha = a; if (f.text) { c.font = `700 ${f.big ? 16 : 12}px "Space Grotesk", system-ui, sans-serif`; c.lineWidth = 3; c.strokeStyle = 'rgba(20,10,4,.85)'; c.strokeText(f.text, f.x, f.y); c.fillStyle = f.col; c.fillText(f.text, f.x, f.y); } else { c.fillStyle = f.col; c.fillRect(Math.round(f.x / SP) * SP, Math.round(f.y / SP) * SP, SP, SP); } } c.globalAlpha = 1;
+  for (const f of so.fx) { const a = Math.max(0, 1 - f.t / f.life); c.globalAlpha = a;
+    if (f.smoke) { const k = f.t / f.life; c.fillStyle = `rgba(${f.shade},${f.shade - 8},${f.shade - 16},${(1 - k) * (k < 0.15 ? k / 0.15 : 1) * 0.35})`; c.globalAlpha = 1; c.beginPath(); c.arc(f.x, f.y, f.r + k * 16, 0, Math.PI * 2); c.fill(); continue; }
+    if (f.glow) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = f.col; c.fillRect(Math.round(f.x / SP) * SP, Math.round(f.y / SP) * SP, SP, SP); c.restore(); continue; }
+    if (f.text) { c.font = `700 ${f.big ? 16 : 12}px "Space Grotesk", system-ui, sans-serif`; c.lineWidth = 3; c.strokeStyle = 'rgba(20,10,4,.85)'; c.strokeText(f.text, f.x, f.y); c.fillStyle = f.col; c.fillText(f.text, f.x, f.y); } else { c.fillStyle = f.col; c.fillRect(Math.round(f.x / SP) * SP, Math.round(f.y / SP) * SP, SP, SP); } } c.globalAlpha = 1;
   // how it works, until the first touch
   if (!so.touched && so.t > 0.8) { const a = Math.min(1, (so.t - 0.8) * 2); c.globalAlpha = a; c.font = '600 13px "Space Grotesk", system-ui, sans-serif'; const msg = 'Drag, flick or sweep rocks into the bins. A wrong bin costs coins.'; const tw = c.measureText(msg).width + 24; c.fillStyle = 'rgba(30,18,10,.88)'; c.fillRect((L.x0 + L.x1) / 2 - tw / 2, L.y0 + 10, tw, 26); c.strokeStyle = '#8a5a34'; c.lineWidth = 2; c.strokeRect((L.x0 + L.x1) / 2 - tw / 2, L.y0 + 10, tw, 26); c.fillStyle = '#eadfce'; c.fillText(msg, (L.x0 + L.x1) / 2, L.y0 + 23); c.globalAlpha = 1; }
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 }
-function soRock(c, it, x, y, s, a, shadow) {
+function soRock(c, it, x, y, s, a, shadow, hot) {
   c.save(); c.globalAlpha = a; c.translate(x, y); c.scale(s, s);
   const sh = it.shape, path = (dx, dy, k) => { c.beginPath(); c.moveTo(sh[0] * k + dx, sh[1] * k + dy); for (let i = 2; i < sh.length; i += 2) c.lineTo(sh[i] * k + dx, sh[i + 1] * k + dy); c.closePath(); };
   if (shadow) { path(3, 4, 1); c.fillStyle = 'rgba(30,14,4,.45)'; c.fill(); }
   path(0, 0, 1); c.fillStyle = it.shade; c.fill();                         // dark rim
   path(-1, -1, 0.8); c.fillStyle = it.col; c.fill();                      // body
   path(-it.r * 0.22, -it.r * 0.25, 0.45); c.fillStyle = 'rgba(255,240,215,.28)'; c.fill(); // lit face
+  if (hot) { path(0, 0, 1); c.fillStyle = `rgba(255,${120 - hot * 70 | 0},30,${Math.min(0.85, hot * 1.4)})`; c.fill(); } // melting: it glows red-hot as it sinks
   if (it.kind === 'em' || it.kind === 'ru') { const g = 0.25 + 0.2 * Math.sin(so.t * 3 + it.ph); c.beginPath(); c.arc(0, 0, it.r * 1.6, 0, Math.PI * 2); c.fillStyle = it.kind === 'ru' ? `rgba(255,90,120,${g * 0.3})` : `rgba(120,255,180,${g * 0.3})`; c.fill(); }
   c.restore();
+}
+
+// ---------- v41: geodes. Buy a sealed geode at the crate in the shop (or find one in the wall), crack it open with the
+// pick on the bench, and see what's inside. In-game coins only, never real money. ----------
+// Every geode's tier is rolled when it's set on the bench (and saved, so closing the game doesn't re-roll it). The light
+// leaking out of the cracks is the tier's colour, faint at first, so each hit is a little reveal. A lucky meter fills
+// with every geode below Epic; when it's full the next one is Epic or better.
+const GEO_TIERS = [
+  { name: 'Common', col: [214, 204, 190], hi: [255, 250, 240] },
+  { name: 'Uncommon', col: [96, 226, 132], hi: [190, 255, 205] },
+  { name: 'Rare', col: [80, 160, 255], hi: [185, 225, 255] },
+  { name: 'Epic', col: [186, 98, 255], hi: [232, 196, 255] },
+  { name: 'Legendary', col: [255, 190, 60], hi: [255, 244, 190] }];
+const GEO_VAL = [8, 20, 50, 120, 300]; // what a duplicate is worth, in coins
+const GEO_TYPES = [
+  { k: 'rough', name: 'Rough geode', price: 40, hits: 3, odds: [60, 28, 9, 2.5, 0.5], shell: [128, 116, 102], size: 0.92 },
+  { k: 'crystal', name: 'Crystal geode', price: 150, hits: 4, odds: [24, 40, 25, 9, 2], shell: [104, 108, 132], size: 1 },
+  { k: 'ancient', name: 'Ancient geode', price: 450, hits: 5, odds: [0, 22, 44, 26, 8], shell: [86, 66, 60], size: 1.08 }];
+const GEO_PITY = 15;
+// the things inside. shape picks the drawing; c = [dark, mid, light, accent]
+const GEO_ITEMS = [
+  { id: 'quartz', name: 'Quartz point', t: 0, shape: 'crystal', c: [[150, 156, 170], [210, 216, 228], [250, 252, 255], [255, 255, 255]] },
+  { id: 'pyrite', name: "Fool's gold", t: 0, shape: 'cubes', c: [[120, 96, 40], [196, 162, 74], [240, 214, 130], [255, 244, 200]] },
+  { id: 'agate', name: 'Agate slice', t: 0, shape: 'slice', c: [[150, 70, 40], [230, 140, 80], [250, 220, 180], [120, 160, 200]] },
+  { id: 'jasper', name: 'Red jasper', t: 0, shape: 'pebble', c: [[110, 30, 26], [176, 56, 44], [222, 108, 86], [240, 190, 160]] },
+  { id: 'amethyst', name: 'Amethyst cluster', t: 1, shape: 'crystal', c: [[84, 40, 130], [150, 86, 210], [214, 170, 255], [255, 240, 255]] },
+  { id: 'ammonite', name: 'Ammonite', t: 1, shape: 'spiral', c: [[110, 80, 50], [186, 146, 100], [236, 206, 160], [255, 236, 200]] },
+  { id: 'trilobite', name: 'Trilobite', t: 1, shape: 'bug', c: [[56, 50, 46], [110, 100, 90], [170, 160, 146], [210, 200, 186]] },
+  { id: 'tigereye', name: "Tiger's eye", t: 1, shape: 'pebble', c: [[90, 50, 16], [170, 110, 40], [236, 186, 90], [255, 230, 160]], stripe: 1 },
+  { id: 'amber', name: 'Amber with a bug', t: 2, shape: 'amber', c: [[150, 70, 10], [230, 140, 30], [255, 200, 90], [50, 26, 10]] },
+  { id: 'fireopal', name: 'Fire opal', t: 2, shape: 'gem', c: [[170, 50, 20], [250, 110, 40], [255, 190, 110], [120, 255, 200]] },
+  { id: 'meteorite', name: 'Meteorite', t: 2, shape: 'meteor', c: [[40, 40, 46], [84, 84, 96], [150, 156, 170], [230, 236, 250]] },
+  { id: 'aquamarine', name: 'Aquamarine', t: 2, shape: 'crystal', c: [[40, 120, 150], [90, 200, 220], [180, 245, 250], [255, 255, 255]] },
+  { id: 'sapphire', name: 'Star sapphire', t: 3, shape: 'cabochon', c: [[20, 30, 110], [50, 80, 200], [120, 160, 255], [255, 255, 255]] },
+  { id: 'dragoneye', name: "Dragon's eye", t: 3, shape: 'eye', c: [[30, 90, 30], [80, 190, 60], [210, 250, 120], [20, 10, 6]] },
+  { id: 'idol', name: 'Golden idol', t: 3, shape: 'idol', c: [[130, 86, 20], [220, 168, 50], [255, 228, 130], [60, 30, 10]] },
+  { id: 'skull', name: 'Crystal skull', t: 4, shape: 'skull', c: [[110, 150, 190], [190, 225, 250], [245, 252, 255], [40, 60, 90]] },
+  { id: 'phoenix', name: 'Phoenix egg', t: 4, shape: 'egg', c: [[170, 30, 10], [250, 110, 30], [255, 210, 90], [255, 250, 210]] }];
+const GEO_ITEM = Object.fromEntries(GEO_ITEMS.map(it => [it.id, it]));
+// skins: tier -1 is what you start with
+const SKINS = {
+  pick: [
+    { id: 'steel', name: 'Plain steel', t: -1 },
+    { id: 'copper', name: 'Copper pick', t: 2, head: [[150, 76, 36], [236, 140, 78], [120, 56, 26]] },
+    { id: 'crystal', name: 'Crystal pick', t: 3, head: [[70, 160, 215], [190, 245, 255], [50, 120, 185]], sparkle: 1 },
+    { id: 'molten', name: 'Molten pick', t: 4, head: [[110, 26, 8], [255, 150, 40], [170, 44, 10]], molten: 1 }],
+  pouch: [
+    { id: 'leather', name: 'Plain leather', t: -1 },
+    { id: 'velvet', name: 'Velvet pouch', t: 2, a: '#a36bd0', b: '#4a2470', cord: 'rgba(28,8,40,.7)', rope: '#e6c46a' },
+    { id: 'dragon', name: 'Dragon-hide pouch', t: 3, a: '#68c46e', b: '#1d5229', cord: 'rgba(8,30,12,.75)', rope: '#d9b25a', scales: 1 },
+    { id: 'starry', name: 'Starry-night pouch', t: 4, a: '#4a5ab8', b: '#0f1338', cord: 'rgba(160,190,255,.35)', rope: '#ffe08a', stars: 1 }]
+};
+const skinOf = (slot, id) => SKINS[slot].find(s => s.id === id);
+function geoSave() {
+  const G = save.geo = Object.assign({ stock: {}, items: {}, skins: [], pick: 'steel', pouch: 'leather', pity: 0, cracked: 0, free: '', cur: null }, save.geo || {});
+  for (const T of GEO_TYPES) G.stock[T.k] = G.stock[T.k] || 0;
+  return G;
+}
+geoSave();
+const pickSkin = () => { const s = skinOf('pick', save.geo.pick); return s && s.head ? s : null; };
+const pouchSkin = () => { const s = skinOf('pouch', save.geo.pouch); return s && s.a ? s : null; };
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const geoFreeReady = () => save.geo.free !== todayKey();
+const geoStock = () => GEO_TYPES.reduce((a, T) => a + (save.geo.stock[T.k] || 0), 0);
+
+// ---- rolling ----
+function geoRollTier(T) {
+  const G = save.geo;
+  if (G.pity >= GEO_PITY - 1) return Math.random() < (T.k === 'ancient' ? 0.7 : 0.8) ? 3 : 4; // the lucky meter is full
+  let r = Math.random() * T.odds.reduce((a, b) => a + b, 0);
+  for (let t = 0; t < 5; t++) { r -= T.odds[t]; if (r < 0) return t; }
+  return 0;
+}
+const pickOne = a => a[Math.random() * a.length | 0];
+function geoPickItem(t) {
+  const pool = GEO_ITEMS.filter(it => it.t === t), fresh = pool.filter(it => !save.geo.items[it.id]);
+  return (fresh.length && Math.random() < 0.7 ? pickOne(fresh) : pickOne(pool)).id;
+}
+function geoPickSkin(t) {
+  const pool = [...SKINS.pick.map(s => ['pick', s]), ...SKINS.pouch.map(s => ['pouch', s])].filter(([, s]) => s.t === t && !save.geo.skins.includes(s.id));
+  return pool.length ? pickOne(pool) : null;
+}
+function geoReward(T, t) {
+  const p = T.price, r = Math.random(), coins = (a, b) => ({ kind: 'coins', n: Math.round(p * rnd(a, b)) });
+  if (t === 0) return r < 0.55 ? coins(0.4, 0.9) : { kind: 'item', id: geoPickItem(0) };
+  if (t === 1) return r < 0.35 ? coins(1.1, 1.8) : r < 0.55 ? { kind: 'gems', em: 1, ru: 0, n: 0 } : { kind: 'item', id: geoPickItem(1) };
+  if (t === 2) {
+    if (r < 0.25) return Math.random() < 0.5 ? { kind: 'gems', em: 2, ru: 0, n: 0 } : { kind: 'gems', em: 0, ru: 1, n: 0 };
+    if (r < 0.45) { const miss = PIECES.filter(P => !save.bones[P.id]); if (miss.length) return { kind: 'bone', id: pickOne(miss).id }; return coins(2, 3); }
+    if (r < 0.8) return { kind: 'item', id: geoPickItem(2) };
+  }
+  if (t === 3 && r < 0.25) return { kind: 'gems', em: 0, ru: 1 + (Math.random() < 0.4 ? 1 : 0), n: Math.round(p * 3) };
+  if (t === 4 && r < 0.3) return { kind: 'gems', em: 2, ru: 3, n: Math.round(p * 10), jackpot: 1 };
+  if (t === 2 || r < 0.58) { const s = geoPickSkin(t); if (s) return { kind: 'skin', slot: s[0], id: s[1].id }; }
+  return { kind: 'item', id: geoPickItem(t) };
+}
+// what you get, banked: returns the words for the reveal
+function geoGrant(R, t) {
+  const G = save.geo; let title = '', sub = '', isNew = false;
+  if (R.kind === 'coins') { save.coins += R.n; title = `${R.n} coins`; sub = 'A geode full of old coins.'; }
+  else if (R.kind === 'gems') {
+    save.coins += R.n || 0; save.emeralds = (save.emeralds || 0) + R.em; save.rubies = (save.rubies || 0) + R.ru;
+    const g = [R.em ? `${R.em} emerald${R.em > 1 ? 's' : ''}` : '', R.ru ? `${R.ru} rub${R.ru > 1 ? 'ies' : 'y'}` : ''].filter(Boolean).join(' and ');
+    title = R.jackpot ? 'JACKPOT!' : g; sub = R.n ? `${g} and ${R.n} coins` : 'Kept safe for the big upgrades.';
+  } else if (R.kind === 'item') {
+    const it = GEO_ITEM[R.id], had = G.items[R.id] || 0; G.items[R.id] = had + 1; title = it.name;
+    if (had) { save.coins += GEO_VAL[t]; sub = `Duplicate (you have ${had + 1}): +${GEO_VAL[t]} coins`; }
+    else { isNew = true; sub = `New find! ${GEO_ITEMS.filter(i => G.items[i.id]).length} of ${GEO_ITEMS.length} in your collection`; }
+  } else if (R.kind === 'skin') {
+    const s = skinOf(R.slot, R.id); title = s.name;
+    if (G.skins.includes(R.id)) { save.coins += GEO_VAL[t] * 2; sub = `Already yours: +${GEO_VAL[t] * 2} coins`; }
+    else { G.skins.push(R.id); G[R.slot] = R.id; isNew = true; sub = `New ${R.slot} skin, equipped! Change it in the collection.`; }
+  } else if (R.kind === 'bone') {
+    const P = PIECE_BY[R.id], res = bankPiece(P, rnd(0.75, 1), '1'.repeat(P.n), depth);
+    title = P.name; sub = res.complete ? `${P.sp.name} complete! The museum gave you ${rewardText(P.sp.reward)}` : `A skeleton piece, off to the museum: +${res.fee} coins`; isNew = res.isNew;
+  }
+  persist(); updateHud();
+  return { title, sub, isNew };
+}
+
+// ---- the bench screen ----
+const gd = { open: false, cv: null, ctx: null, W: 0, H: 0, dpr: 1, t: 0, cur: null, fx: [], view: 'bench', flash: 0, shake: 0, msg: null, sel: null, raf: 0, swing: null };
+function geoOpen() {
+  if (!gd.cv) {
+    gd.cv = document.getElementById('geoCv'); gd.ctx = gd.cv.getContext('2d');
+    gd.cv.addEventListener('pointerdown', geoDown);
+    document.getElementById('geoX').addEventListener('click', geoClose);
+    document.getElementById('geoBook').addEventListener('click', () => { gd.view = gd.view === 'book' ? 'bench' : 'book'; gd.sel = null; sfx('click', 1, 0.05); geoUi(); });
+  }
+  document.getElementById('geo').hidden = false; geoResize();
+  Object.assign(gd, { open: true, t: 0, fx: [], view: 'bench', flash: 0, shake: 0, msg: null, sel: null, swing: null });
+  if (geoFreeReady()) { save.geo.free = todayKey(); save.geo.stock.rough++; persist(); gd.msg = { text: 'Free geode of the day!', t: 0, col: '#ffe08a' }; setTimeout(() => sfx('buy', 1, 0.1), 150); }
+  // a geode left on the bench last time is still there, as it was
+  const c = save.geo.cur; gd.cur = c ? geoMake(GEO_TYPES.find(T => T.k === c.k) || GEO_TYPES[0], c) : null;
+  if (!gd.cur) geoNext();
+  sfx('click', 1, 0.05);
+  cancelAnimationFrame(gd.raf); let last = performance.now();
+  const loop = now => { if (!gd.open) return; const dt = Math.min(0.033, (now - last) / 1000); last = now; geoStep(dt); geoDraw(); gd.raf = requestAnimationFrame(loop); };
+  gd.raf = requestAnimationFrame(loop); geoUi();
+}
+function geoClose() { gd.open = false; cancelAnimationFrame(gd.raf); document.getElementById('geo').hidden = true; sfx('click', 1, 0.05); }
+function geoResize() { const r = gd.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); gd.cv.width = Math.max(1, r.width * dpr | 0); gd.cv.height = Math.max(1, r.height * dpr | 0); gd.dpr = dpr; gd.W = r.width; gd.H = r.height; gd.bg = null; }
+function geoUi() {
+  const G = save.geo;
+  document.getElementById('geoSum').innerHTML = `<span class="coin"></span>${save.coins}<span class="gemi em"></span>${save.emeralds || 0}<span class="gemi ru"></span>${save.rubies || 0} &nbsp;·&nbsp; ${G.cracked} cracked`;
+  document.getElementById('geoBook').textContent = gd.view === 'book' ? 'Back to the bench' : `Collection ${GEO_ITEMS.filter(i => G.items[i.id]).length}/${GEO_ITEMS.length}`;
+}
+// layout: the bench on the left two thirds, the crate of geodes to buy down the right
+function geoLayout() {
+  const W2 = gd.W, H2 = gd.H, rx0 = W2 - Math.min(230, W2 * 0.3) - 12, top = 62, bot = H2 - 12;
+  const ch = (bot - top - 16) / 3;
+  return { cx: rx0 * 0.5 + 10, cy: H2 * 0.56, R: Math.min(rx0 * 0.22, H2 * 0.25), rx0, rx1: W2 - 12, cards: GEO_TYPES.map((T, k) => ({ T, x0: rx0, x1: W2 - 12, y0: top + k * (ch + 8), y1: top + k * (ch + 8) + ch })), benchY: H2 * 0.56 + Math.min(rx0 * 0.22, H2 * 0.25) * 0.92 };
+}
+// a geode on the bench: its lumpy outline, pits, where it'll split, and what's inside
+function geoMake(T, saved) {
+  const tier = saved ? saved.tier : geoRollTier(T), reward = saved ? saved.reward : geoReward(T, tier);
+  const seedN = saved ? saved.seed : Math.random() * 1000 | 0;
+  if (!saved) { const G = save.geo, pity0 = G.pity; G.pity = tier >= 3 ? 0 : G.pity + 1; G.cur = { k: T.k, tier, reward, seed: seedN, hits: 0, pity0 }; persist(); }
+  const lump = []; for (let k = 0; k < 24; k++) lump.push(0.9 + hash(seedN, k) * 0.14);
+  const cut = []; for (let k = 0; k < 40; k++) cut.push((hash(seedN + 7, k) - 0.5) * 0.16);
+  const hits = saved ? saved.hits || 0 : 0;
+  return { T, tier, reward, seed: seedN, lump, cut, hits, cracks: [], glow: hits ? Math.pow(hits / T.hits, 1.4) * (tier ? 1 : 0.6) : 0, phase: 'whole', pt: 0, drop: saved ? 0 : 1, pop: 0, wob: 0, res: null };
+}
+function geoNext(prefer) {
+  const G = save.geo; G.cur = null;
+  const T = (prefer && G.stock[prefer.k] > 0) ? prefer : GEO_TYPES.find(T => G.stock[T.k] > 0);
+  if (!T) { gd.cur = null; persist(); geoUi(); return; }
+  G.stock[T.k]--; gd.cur = geoMake(T); sfx('plant', 1, 0.05); geoUi();
+}
+function geoBuy(T) {
+  const G = save.geo;
+  if (save.coins < T.price) { sfx('clang', 0.15, 0.2); gd.msg = { text: `Not enough coins: ${T.name} costs ${T.price}`, t: 0, col: '#ff9a8a' }; return; }
+  save.coins -= T.price; G.stock[T.k]++; persist(); updateHud(); sfx('buy', 1, 0.05); buzz(15);
+  const L = geoLayout(), c = L.cards.find(c => c.T === T);
+  for (let n = 0; n < 10; n++) gd.fx.push({ x: (c.x0 + c.x1) / 2, y: c.y0 + 30, vx: (Math.random() - 0.5) * 200, vy: -100 - Math.random() * 160, g: 500, t: 0, life: 0.7, col: '#ffd36a', s: 3 });
+  if (!gd.cur || gd.cur.phase === 'gone') geoNext(T);
+  geoUi();
+}
+// ---- input ----
+function geoPt(e) { const r = gd.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function geoDown(e) {
+  const p = geoPt(e), L = geoLayout(); e.preventDefault(); audioInit();
+  if (gd.view === 'book') { geoBookTap(p); return; }
+  for (const c of L.cards) if (p.x > c.x0 && p.x < c.x1 && p.y > c.y0 && p.y < c.y1) {
+    // the card's lower half is its Buy button; the top half sets one you own on the bench
+    const own = save.geo.stock[c.T.k];
+    if (p.y < (c.y0 + c.y1) / 2 && own > 0 && (!gd.cur || gd.cur.phase === 'gone' || (gd.cur.hits === 0 && gd.cur.phase === 'whole' && gd.cur.T !== c.T))) { if (gd.cur && gd.cur.phase === 'whole') { save.geo.stock[gd.cur.T.k]++; if (save.geo.cur) save.geo.pity = save.geo.cur.pity0 || 0; } geoNext(c.T); return; }
+    geoBuy(c.T); return;
+  }
+  const g = gd.cur; if (!g) return;
+  if (g.phase === 'reveal' && g.pt > 0.7) { geoCollect(); return; }
+  if (g.phase !== 'whole' || g.drop > 0.2) return;
+  const d = Math.hypot(p.x - L.cx, p.y - L.cy); if (d > L.R * g.T.size * 1.25) return;
+  geoHit(p.x, p.y, L);
+}
+function geoHit(x, y, L) {
+  const g = gd.cur, R = L.R * g.T.size, need = g.T.hits;
+  g.hits++; save.geo.cur.hits = g.hits; persist();
+  const k = g.hits / need, a = Math.atan2(y - L.cy, x - L.cx), hx = L.cx + Math.cos(a) * Math.min(R * 0.95, Math.hypot(x - L.cx, y - L.cy)), hy = L.cy + Math.sin(a) * Math.min(R * 0.95, Math.hypot(x - L.cx, y - L.cy));
+  gd.swing = { x: hx, y: hy, t: 0 };
+  // a crack runs from where it was hit, forking, toward the middle
+  const crack = (sx, sy, ang, len, w) => { const pts = [[sx, sy]]; let cx = sx, cy = sy; for (let s = 0; s < len; s += 6) { ang += (Math.random() - 0.5) * 0.9; cx += Math.cos(ang) * 6; cy += Math.sin(ang) * 6; if (Math.hypot(cx - L.cx, cy - L.cy) > R * 0.98) break; pts.push([cx, cy]); } g.cracks.push({ pts, w, t: 0 }); return pts; };
+  const inA = Math.atan2(L.cy - hy, L.cx - hx), main = crack(hx, hy, inA, R * (0.5 + 0.5 * k), 2);
+  for (let f = 0; f < 1 + (k * 3 | 0); f++) { const q = main[Math.random() * main.length | 0]; crack(q[0], q[1], inA + (Math.random() < 0.5 ? -1 : 1) * rnd(0.6, 1.4), R * rnd(0.2, 0.45), 1); }
+  g.glow = Math.pow(k, 1.4) * (g.tier ? 1 : 0.6); g.pop = 1;
+  const sc = g.T.shell;
+  for (let n = 0; n < 10 + g.hits * 3; n++) gd.fx.push({ x: hx, y: hy, vx: Math.cos(a) * rnd(60, 260) + (Math.random() - 0.5) * 200, vy: -rnd(120, 360), g: 900, t: 0, life: rnd(0.5, 1), col: rgb(mixc(sc, [200, 190, 170], Math.random() * 0.5)), s: Math.random() < 0.3 ? 6 : 3 });
+  for (let n = 0; n < 5; n++) gd.fx.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 80, vy: -20 - Math.random() * 40, t: 0, life: 0.9, smoke: 1, r: 8 + Math.random() * 8 });
+  if (g.hits >= 2 && g.tier) { const T2 = GEO_TIERS[g.tier]; for (let n = 0; n < 4 + g.tier * 2; n++) gd.fx.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 300, vy: -rnd(100, 300), g: 300, t: 0, life: 0.8, col: rgb(T2.hi), s: 3, glow: 1 }); }
+  gd.shake = Math.min(14, 4 + g.hits * 2); buzz(18 + g.hits * 8);
+  if (g.hits >= need) { g.phase = 'tense'; g.pt = 0; sfx('geoHit', 1, 0.02); if (g.tier >= 2) sfx('geoTense', g.tier, 0.1); }
+  else sfx('geoHit', k, 0.02);
+}
+function geoCollect() {
+  const g = gd.cur, L = geoLayout(); if (!g || g.phase !== 'reveal') return;
+  g.phase = 'gone'; g.pt = 0;
+  const R = g.reward, toBook = R.kind === 'item' || R.kind === 'skin';
+  gd.fly = { x: L.cx, y: L.cy - L.R * 0.25, tx: toBook ? 90 : 60, ty: 30, t: 0, id: R, tier: g.tier };
+  sfx('pouchIn', 1, 0.05); buzz(10);
+  setTimeout(() => { if (gd.open && gd.cur === g) geoNext(g.T); }, 420);
+}
+// ---- simulation ----
+function geoStep(dt) {
+  gd.t += dt; gd.flash = Math.max(0, gd.flash - dt * 2.5); gd.shake *= Math.pow(0.001, dt);
+  if (gd.msg) { gd.msg.t += dt; if (gd.msg.t > 2.6) gd.msg = null; }
+  if (gd.swing) { gd.swing.t += dt; if (gd.swing.t > 0.25) gd.swing = null; }
+  if (gd.fly) { gd.fly.t += dt; if (gd.fly.t > 0.5) gd.fly = null; }
+  const g = gd.cur, L = geoLayout();
+  if (g) {
+    g.pt += dt; g.drop = Math.max(0, g.drop - dt * 3); g.pop = Math.max(0, g.pop - dt * 5);
+    for (const c of g.cracks) c.t = Math.min(1, c.t + dt * 10);
+    if (g.phase === 'tense') { // the last hit: it trembles and light leaks out, longer the better it is
+      g.wob = Math.min(1, g.pt * 3); gd.shake = Math.max(gd.shake, 1 + g.tier * 1.2);
+      if (Math.random() < 0.3 + g.tier * 0.12) { const T2 = GEO_TIERS[g.tier], a = Math.random() * Math.PI * 2; gd.fx.push({ x: L.cx + Math.cos(a) * L.R * 0.7, y: L.cy + Math.sin(a) * L.R * 0.7, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160 - 60, g: 0, t: 0, life: 0.5, col: rgb(T2.hi), s: 3, glow: 1 }); }
+      if (g.pt > [0.12, 0.25, 0.45, 0.7, 1.0][g.tier]) geoSplit(g, L);
+    } else if (g.phase === 'split') { if (g.pt > 0.42) { g.phase = 'reveal'; g.pt = 0; } }
+  }
+  for (let k = gd.fx.length - 1; k >= 0; k--) { const f = gd.fx[k]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.g || 0) * dt; if (f.smoke) { f.vx *= 0.96; f.vy -= 10 * dt; }
+    if (f.floor && f.y > L.benchY && f.vy > 0) { f.y = L.benchY; f.vy *= -0.35; f.vx *= 0.6; if (Math.abs(f.vy) > 60 && f.coin) sfx('tink', 0.5, 0.03); }
+    if (f.t > f.life) gd.fx.splice(k, 1); }
+}
+function geoSplit(g, L) {
+  g.phase = 'split'; g.pt = 0; g.res = geoGrant(g.reward, g.tier); save.geo.cur = null; save.geo.cracked++; persist(); geoUi();
+  const T2 = GEO_TIERS[g.tier]; gd.flash = 0.5 + g.tier * 0.15; gd.shake = 8 + g.tier * 3;
+  sfx('geoOpen', g.tier, 0.1); buzz(40 + g.tier * 25);
+  for (let n = 0; n < 30 + g.tier * 25; n++) { const a = Math.random() * Math.PI * 2, v = rnd(150, 520 + g.tier * 80); gd.fx.push({ x: L.cx, y: L.cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, g: 380, t: 0, life: rnd(0.7, 1.4 + g.tier * 0.2), col: rgb(Math.random() < 0.5 ? T2.hi : T2.col), s: Math.random() < 0.3 ? 6 : 3, glow: 1 }); }
+  for (let n = 0; n < 14; n++) gd.fx.push({ x: L.cx + (Math.random() - 0.5) * L.R, y: L.cy + (Math.random() - 0.5) * L.R * 0.5, vx: (Math.random() - 0.5) * 120, vy: -30 - Math.random() * 60, t: 0, life: 1.3, smoke: 1, r: 12 + Math.random() * 14 });
+  const R = g.reward, nc = R.kind === 'coins' || R.n ? Math.min(46, 10 + Math.round((R.n || 0) / 12)) : 0;
+  for (let n = 0; n < nc; n++) setTimeout(() => { if (!gd.open) return; gd.fx.push({ x: L.cx + (Math.random() - 0.5) * 20, y: L.cy - 10, vx: (Math.random() - 0.5) * 420, vy: -rnd(260, 560), g: 1100, t: 0, life: 2.2, coin: 1, floor: 1, s: 6, col: '#ffd36a', ph: Math.random() * 6 }); }, 120 + n * 18);
+  if (nc) setTimeout(() => sfx('sell', Math.min(30, nc), 0.1), 260);
+  if (g.res.isNew) setTimeout(() => sfx('geoNew', g.tier, 0.1), 520);
+}
+// ---- drawing ----
+const GSP = 3; // screen px per art pixel, like the sorting table
+function geoPaintBg() {
+  const W2 = gd.W, H2 = gd.H, cv = gd.bg || (gd.bg = document.createElement('canvas')), L = geoLayout();
+  cv.width = Math.ceil(W2 / GSP); cv.height = Math.ceil(H2 / GSP); const c = cv.getContext('2d');
+  const px = (x, y, col) => { c.fillStyle = col; c.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) { // cave wall, warm and dim
+    const n = vnoise(x * 0.08, y * 0.08) * 0.7 + hash(x >> 1, y >> 1) * 0.3, e = vnoise(x * 0.08 + 0.25, y * 0.08 - 0.25) - vnoise(x * 0.08, y * 0.08);
+    const v = 22 + n * 18 + e * 30; px(x, y, `rgb(${v + 8 | 0},${v * 0.8 | 0},${v * 0.7 | 0})`);
+  }
+  // the workbench: a thick plank top and a leather pad the geode sits on
+  const by = Math.round(L.benchY / GSP), bx0 = Math.round(16 / GSP), bx1 = Math.round((L.rx0 - 12) / GSP);
+  for (let y = by; y < cv.height; y++) for (let x = bx0; x < bx1; x++) {
+    const pk = Math.floor((x - bx0) / 30), g = (vnoise(x * 0.3, y * 0.05 + pk * 7) - 0.5) * 22 + (hash(x, y) - 0.5) * 6, top = y - by;
+    const col = top === 0 ? [196, 140, 86] : top < 3 ? [160 + g, 110 + g * 0.8, 64 + g * 0.5] : (x - bx0) % 30 === 0 ? [60, 36, 18] : [120 + g, 80 + g * 0.75, 46 + g * 0.45];
+    px(x, y, rgb(top > 6 ? mixc(col, [20, 12, 8], Math.min(0.6, (top - 6) * 0.04)) : col));
+  }
+  const pcx = Math.round(L.cx / GSP), pw = Math.round(L.R * 1.2 / GSP);
+  for (let y = by - 2; y < by + 3; y++) for (let x = pcx - pw; x < pcx + pw; x++) { const e = Math.abs(x - pcx) / pw; if (e > 1 - (y - by + 2) * 0.02) continue; px(x, y, rgb(y === by - 2 ? [150, 70, 50] : [110 + (hash(x, y) - 0.5) * 10, 46, 34])); }
+  // tools hung on the wall: a little pick and a brush, just for looks
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(bx0 + 6, Math.round(H2 * 0.18 / GSP), 1, 18);
+}
+function geoShellPath(c, g, cx, cy, R, half) {
+  c.beginPath(); const N = g.lump.length;
+  for (let k = 0; k <= 48; k++) { const a = k / 48 * Math.PI * 2, j = g.lump[Math.floor(k / 2) % N], x = cx + Math.cos(a) * R * j, y = cy + Math.sin(a) * R * j * 0.94; k ? c.lineTo(x, y) : c.moveTo(x, y); }
+  c.closePath();
+}
+// the cross-section of a half: the shell's rim, a pale band, then crystals pointing in to a hollow
+function geoPaintFace(c, g, cx, cy, R, flip) {
+  const T2 = GEO_TIERS[g.tier], n = Math.ceil(R / GSP), sc = g.T.shell;
+  for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) {
+    const a = Math.atan2(y, x), j = g.lump[Math.floor(((a + Math.PI) / (Math.PI * 2)) * 24) % 24], r = Math.hypot(x, y / 0.94) / (n * j);
+    if (r > 1) continue;
+    let col;
+    if (r > 0.82) col = mixc(mixc(sc, [255, 245, 230], (y < 0 ? 0.15 : 0)), [20, 16, 14], r > 0.96 ? 0.6 : 0.15 + (hash(x >> 1, (y >> 1) + g.seed) - 0.5) * 0.2);
+    else if (r > 0.74) col = mixc(T2.hi, r > 0.78 ? [255, 255, 255] : T2.col, 0.35);
+    else {
+      const teeth = 26 + g.tier * 4, f = ((a + Math.PI) / (Math.PI * 2) * teeth + (flip ? 0.5 : 0)) % 1, tip = 0.28 + 0.2 * Math.abs(f - 0.5) * 2 + hash(Math.floor((a + Math.PI) / (Math.PI * 2) * teeth), g.seed) * 0.12;
+      if (r < tip) col = mixc(T2.col, [10, 6, 14], 0.78); // the hollow
+      else { const k = (r - tip) / (0.76 - tip); col = mixc(T2.hi, T2.col, Math.min(1, k * 1.3)); if (f < 0.5) col = mixc(col, [255, 255, 255], 0.15); else col = mixc(col, [0, 0, 0], 0.18); if (hash(x * 3 + g.seed, y * 5) > 0.97) col = [255, 255, 255]; }
+    }
+    c.fillStyle = rgb(col); c.fillRect(Math.round(cx / GSP + x) * GSP, Math.round(cy / GSP + y) * GSP, GSP, GSP);
+  }
+}
+// shells and faces don't change once drawn, so each is painted once into its own canvas and reused
+function geoCached(c, g, key, R, cx, cy, paint) {
+  const n = Math.ceil(R / GSP) + 1, sz = (2 * n + 1) * GSP, k = key + ':' + Math.round(R);
+  g.cache = g.cache || {}; let cv = g.cache[k];
+  if (!cv) { cv = g.cache[k] = document.createElement('canvas'); cv.width = cv.height = sz; const b = cv.getContext('2d'); paint(b, n * GSP, n * GSP); }
+  c.drawImage(cv, Math.round(cx / GSP) * GSP - n * GSP, Math.round(cy / GSP) * GSP - n * GSP);
+}
+function geoDrawShell(c, g, cx, cy, R, side) { geoCached(c, g, 'shell' + side, R, cx, cy, (b, x, y) => geoPaintShell(b, g, x, y, R, side)); }
+function geoFace(c, g, cx, cy, R, flip) { geoCached(c, g, 'face' + flip, R, cx, cy, (b, x, y) => geoPaintFace(b, g, x, y, R, flip)); }
+function geoPaintShell(c, g, cx, cy, R, side) {
+  const n = Math.ceil(R / GSP), sc = g.T.shell, T2 = GEO_TIERS[g.tier], ox = Math.round(cx / GSP), oy = Math.round(cy / GSP);
+  const dark = mixc(sc, [18, 14, 14], 0.62), light = mixc(sc, [246, 236, 218], 0.42);
+  for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) {
+    const a = Math.atan2(y, x), j = g.lump[Math.floor(((a + Math.PI) / (Math.PI * 2)) * 24) % 24], r = Math.hypot(x, y / 0.94) / (n * j);
+    if (r > 1) continue;
+    if (side) { const cut = g.cut[clamp(Math.floor((y + n) / (2 * n) * 40), 0, 39)] * n; if (side < 0 ? x > cut : x <= cut) continue; }
+    // a lumpy ball lit from the top left, in five flat steps like pixel art
+    const nx = x / (n * j), ny = y / (n * j), nz = Math.sqrt(Math.max(0, 1 - r * r)), bump = (vnoise(x * 0.18 + g.seed, y * 0.18) - 0.5) * 0.5;
+    let sh = clamp(-0.5 * nx - 0.6 * ny + 0.62 * nz + bump, 0, 1); sh = Math.round(sh * 4) / 4;
+    let col = mixc(dark, light, sh);
+    const pit = vnoise(x * 0.3 + 40 + g.seed, y * 0.3); if (pit > 0.7) col = mixc(col, [16, 12, 12], 0.4); else if (pit > 0.66) col = mixc(col, [255, 245, 230], 0.12);
+    if (hash(x + g.seed, y) > 0.975) col = mixc(col, [0, 0, 0], 0.25);
+    if (r > 0.94) col = mixc(col, [14, 10, 8], 0.6);
+    if (g.T.k === 'crystal' && hash(x * 7, y + g.seed) > 0.985) col = [200, 230, 255];
+    if (g.T.k === 'ancient' && Math.abs(Math.sin((x + y * 0.4) * 0.45 + g.seed)) < 0.07) col = mixc(col, [230, 180, 90], 0.5); // gold veins
+    c.fillStyle = rgb(col); c.fillRect((ox + x) * GSP, (oy + y) * GSP, GSP, GSP);
+  }
+}
+function geoDraw() {
+  const c = gd.ctx, W2 = gd.W, H2 = gd.H, L = geoLayout(); c.setTransform(gd.dpr, 0, 0, gd.dpr, 0, 0);
+  if (!gd.bg) geoPaintBg(); c.imageSmoothingEnabled = false;
+  const sx = (Math.random() - 0.5) * gd.shake, sy = (Math.random() - 0.5) * gd.shake;
+  c.drawImage(gd.bg, 0, 0, gd.bg.width * GSP, gd.bg.height * GSP);
+  if (gd.view === 'book') { geoDrawBook(c, L); geoDrawFx(c, L); return; }
+  c.save(); c.translate(sx, sy);
+  const g = gd.cur;
+  if (g) {
+    const T2 = GEO_TIERS[g.tier], R = L.R * g.T.size, dy = -g.drop * g.drop * H2 * 0.6;
+    if (g.phase === 'whole' || g.phase === 'tense') {
+      const wob = g.phase === 'tense' ? Math.sin(gd.t * 60) * 2 * g.wob : 0, sq = 1 + g.pop * 0.06;
+      // a soft shadow on the pad
+      c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(L.cx, L.benchY, R * 0.85, R * 0.12, 0, 0, Math.PI * 2); c.fill();
+      if (g.glow > 0) { const gg = c.createRadialGradient(L.cx, L.cy, R * 0.3, L.cx, L.cy, R * (1.4 + g.glow)); gg.addColorStop(0, `rgba(${T2.col},${0.35 * g.glow})`); gg.addColorStop(1, `rgba(${T2.col},0)`); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = gg; c.fillRect(L.cx - R * 3, L.cy - R * 3, R * 6, R * 6); c.restore(); }
+      c.save(); c.translate(L.cx + wob, L.cy + dy); c.scale(sq, 2 - sq); c.translate(-L.cx, -L.cy);
+      geoDrawShell(c, g, L.cx, L.cy, R, 0);
+      // the cracks, with the tier's light coming through them
+      for (const cr of g.cracks) { const n = Math.max(2, Math.ceil(cr.pts.length * cr.t)); c.lineJoin = 'miter';
+        c.beginPath(); for (let i = 0; i < n; i++) { const [x, y] = cr.pts[i]; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+        c.strokeStyle = '#120c0a'; c.lineWidth = GSP * (cr.w + 0.6); c.stroke();
+        if (g.glow > 0.05) { c.save(); c.globalCompositeOperation = 'lighter'; c.shadowColor = `rgba(${T2.col},1)`; c.shadowBlur = 10 + g.glow * 16; c.strokeStyle = `rgba(${T2.col},${Math.min(1, g.glow * 1.3)})`; c.lineWidth = GSP * cr.w * 0.9; c.stroke(); c.shadowBlur = 0; c.strokeStyle = `rgba(${T2.hi},${Math.min(1, g.glow)})`; c.lineWidth = Math.max(1, GSP * cr.w * 0.35); c.stroke(); c.restore(); } }
+      if (g.phase === 'tense' && g.tier >= 2) { // beams breaking out
+        c.save(); c.globalCompositeOperation = 'lighter';
+        for (let k = 0; k < 3 + g.tier; k++) { const a = hash(k, g.seed) * Math.PI * 2 + gd.t * 0.6, len = R * (1.4 + g.wob * 1.5); c.fillStyle = `rgba(${T2.hi},${0.18 * g.wob})`; c.beginPath(); c.moveTo(L.cx, L.cy); c.lineTo(L.cx + Math.cos(a - 0.08) * len, L.cy + Math.sin(a - 0.08) * len); c.lineTo(L.cx + Math.cos(a + 0.08) * len, L.cy + Math.sin(a + 0.08) * len); c.fill(); }
+        c.restore(); }
+      c.restore();
+      // hits left, as notches under it
+      const need = g.T.hits; for (let i = 0; i < need; i++) { const x = L.cx + (i - (need - 1) / 2) * 16; c.fillStyle = i < g.hits ? `rgb(${T2.col})` : 'rgba(234,223,206,.25)'; if (!g.hits || !g.tier) c.fillStyle = i < g.hits ? '#eadfce' : 'rgba(234,223,206,.25)'; c.fillRect(x - 5, L.benchY + 14, 10, 6); }
+      if (!g.hits && g.drop === 0) geoText(c, 'Tap the geode to crack it', L.cx, L.cy - R - 26, 13, 'rgba(234,223,206,.85)', 0.6 + 0.4 * Math.sin(gd.t * 4));
+      geoText(c, g.T.name, L.cx, L.benchY + 40, 12, 'rgba(234,223,206,.6)');
+    } else {
+      // split open: the halves fall apart, then turn to show their insides
+      const u = g.phase === 'split' ? clamp(g.pt / 0.42, 0, 1) : 1, e = 1 - Math.pow(1 - u, 3);
+      if (g.phase === 'split' && u < 0.5) {
+        const o = e * R * 0.9;
+        c.save(); c.globalCompositeOperation = 'lighter'; const gg = c.createRadialGradient(L.cx, L.cy, 2, L.cx, L.cy, R * 2); gg.addColorStop(0, `rgba(${T2.hi},${0.9 * (1 - u)})`); gg.addColorStop(1, `rgba(${T2.col},0)`); c.fillStyle = gg; c.fillRect(L.cx - R * 2, L.cy - R * 2, R * 4, R * 4); c.restore();
+        c.save(); c.translate(-o, 0); c.translate(L.cx, L.benchY); c.rotate(-e * 0.3); c.translate(-L.cx, -L.benchY); geoDrawShell(c, g, L.cx, L.cy, R, -1); c.restore();
+        c.save(); c.translate(o, 0); c.translate(L.cx, L.benchY); c.rotate(e * 0.3); c.translate(-L.cx, -L.benchY); geoDrawShell(c, g, L.cx, L.cy, R, 1); c.restore();
+      } else {
+        const v = g.phase === 'split' ? clamp((u - 0.5) * 2, 0, 1) : 1, fade = g.phase === 'gone' ? clamp(1 - g.pt / 0.35, 0, 1) : 1;
+        const fr = R * 0.78, off = R * 1.05 + fr * 0.15;
+        if (g.phase !== 'gone') geoDrawRays(c, g, L, v);
+        c.globalAlpha = fade;
+        for (const s of [-1, 1]) { c.save(); c.translate(L.cx + s * off, L.cy + R * 0.12 + (1 - fade) * 40); c.scale(Math.max(0.05, v), 1); c.rotate(s * 0.08); geoFace(c, g, 0, 0, fr, s > 0); c.restore(); }
+        c.globalAlpha = 1;
+        if (g.phase !== 'gone') geoDrawReveal(c, g, L, v);
+      }
+    }
+  } else {
+    geoText(c, geoStock() ? 'Tap a geode you own to set it on the bench' : 'Buy a geode from the crate', L.cx, L.cy - 20, 15, '#eadfce');
+    geoText(c, 'Each one could hold coins, gems, fossils, rare finds or skins', L.cx, L.cy + 6, 12, 'rgba(234,223,206,.6)');
+  }
+  // the pick swinging down where you tapped
+  if (gd.swing) { const s = gd.swing, k = Math.min(1, s.t / 0.07), back = s.t > 0.07 ? (s.t - 0.07) / 0.18 : 0, ang = -1.4 + k * 1.2 - back * 0.5;
+    c.save(); c.globalAlpha = 1 - back; c.translate(s.x + 30, s.y - 46); c.rotate(ang); c.fillStyle = '#5a3a1e'; c.fillRect(-3, -2, 6, 58); c.fillStyle = '#8c5b33'; c.fillRect(-2, -2, 3, 58);
+    c.fillStyle = '#6e7a84'; c.beginPath(); c.moveTo(-26, 46); c.quadraticCurveTo(0, 36, 26, 46); c.lineTo(22, 52); c.quadraticCurveTo(0, 44, -22, 52); c.closePath(); c.fill(); c.fillStyle = '#c8d2da'; c.fillRect(-20, 44, 40, 2); c.restore();
+    if (s.t < 0.08) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(255,240,200,${0.7 * (1 - s.t / 0.08)})`; c.beginPath(); c.arc(s.x, s.y, 14, 0, Math.PI * 2); c.fill(); c.restore(); } }
+  c.restore();
+  geoDrawCards(c, L);
+  geoDrawLuck(c, L);
+  geoDrawFx(c, L);
+  if (gd.flash > 0 && g) { c.fillStyle = `rgba(${GEO_TIERS[g.tier].hi},${Math.min(0.8, gd.flash)})`; c.fillRect(0, 0, W2, H2); }
+  if (gd.msg && !(g && (g.phase === 'reveal' || g.phase === 'split'))) { const a = Math.min(1, gd.msg.t * 5, (2.6 - gd.msg.t) * 2); geoText(c, gd.msg.text, L.cx, Math.min(gd.H - 16, L.benchY + 56), 15, gd.msg.col, a, true); }
+}
+// the prize: spinning rays, the thing itself bobbing, and a banner
+function geoDrawRays(c, g, L, v) {
+  const T2 = GEO_TIERS[g.tier], cx = L.cx, cy = L.cy - L.R * 0.25, rr2 = L.R * (1.1 + g.tier * 0.16) * v, a0 = gd.t * (0.4 + g.tier * 0.15);
+  c.save(); c.globalCompositeOperation = 'lighter';
+  const n = 8 + g.tier * 3; for (let k = 0; k < n; k++) { const a = a0 + k / n * Math.PI * 2; c.fillStyle = `rgba(${T2.col},${0.06 + g.tier * 0.025})`; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a - 0.09) * rr2 * 1.7, cy + Math.sin(a - 0.09) * rr2 * 1.7); c.lineTo(cx + Math.cos(a + 0.09) * rr2 * 1.7, cy + Math.sin(a + 0.09) * rr2 * 1.7); c.fill(); }
+  const gg = c.createRadialGradient(cx, cy, 2, cx, cy, rr2 * 0.8); gg.addColorStop(0, `rgba(${T2.hi},.4)`); gg.addColorStop(1, `rgba(${T2.col},0)`); c.fillStyle = gg; c.fillRect(cx - rr2, cy - rr2, rr2 * 2, rr2 * 2);
+  c.restore();
+}
+function geoDrawReveal(c, g, L, v) {
+  const T2 = GEO_TIERS[g.tier], cx = L.cx, cy = L.cy - L.R * 0.25;
+  const bob = Math.sin(gd.t * 3) * 4, up = g.phase === 'reveal' ? Math.min(1, g.pt * 4) : 0, sz = Math.round(L.R * 0.95 * (0.6 + 0.4 * up) / 18) * 18 || 18;
+  if (up > 0) geoIconDraw(c, g.reward, cx - sz / 2, cy - sz / 2 + bob - (1 - up) * 30, sz);
+  if (g.phase === 'reveal' && g.res) {
+    const a = clamp((g.pt - 0.15) * 4, 0, 1), y = cy - L.R - 30;
+    c.globalAlpha = a; c.font = '700 13px "Space Grotesk", system-ui, sans-serif';
+    const tag = (g.res.isNew ? 'NEW!  ' : '') + T2.name.toUpperCase(), tw = c.measureText(tag).width + 22;
+    c.fillStyle = `rgb(${mixc(T2.col, [0, 0, 0], 0.55)})`; c.fillRect(cx - tw / 2, y - 12, tw, 22); c.fillStyle = `rgb(${T2.col})`; c.fillRect(cx - tw / 2, y - 12, tw, 2); c.fillRect(cx - tw / 2, y + 8, tw, 2);
+    c.globalAlpha = 1; geoText(c, tag, cx, y, 13, `rgb(${T2.hi})`, a);
+    const ty = Math.min(L.benchY + 26, gd.H - 62);
+    geoText(c, g.res.title, cx, ty, 20, '#ffe8b8', a, true);
+    geoText(c, g.res.sub, cx, ty + 23, 12, '#eadfce', a);
+    if (g.pt > 0.7) geoText(c, 'Tap to collect', cx, ty + 43, 12, `rgba(243,181,74,${0.6 + 0.4 * Math.sin(gd.t * 5)})`);
+  }
+}
+function geoText(c, s, x, y, size, col, a = 1, big) {
+  if (a <= 0) return; c.globalAlpha = a; c.font = `700 ${size}px "Space Grotesk", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.lineWidth = big ? 5 : 3; c.strokeStyle = 'rgba(16,9,4,.9)'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); c.globalAlpha = 1; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+}
+// the three kinds, as crates down the right: price, how many you have, a Buy plank
+function geoDrawCards(c, L) {
+  for (const cd of L.cards) {
+    const T = cd.T, own = save.geo.stock[T.k], ok = save.coins >= T.price, w = cd.x1 - cd.x0, h = cd.y1 - cd.y0, mid = (cd.y0 + cd.y1) / 2;
+    c.fillStyle = '#2a170a'; c.fillRect(cd.x0, cd.y0, w, h); c.fillStyle = '#6d4325'; c.fillRect(cd.x0 + 2, cd.y0 + 2, w - 4, h - 4);
+    for (let y = cd.y0 + 2; y < cd.y1 - 2; y += 9) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(cd.x0 + 2, y, w - 4, 1); }
+    c.fillStyle = '#a8743f'; c.fillRect(cd.x0 + 2, cd.y0 + 2, w - 4, 2);
+    // a little geode
+    const gr = Math.min(h * 0.26, 24), gx = cd.x0 + 12 + gr, gy = cd.y0 + h * 0.34;
+    c.fillStyle = rgb(mixc(T.shell, [0, 0, 0], 0.4)); c.beginPath(); c.arc(gx, gy, gr, 0, Math.PI * 2); c.fill(); c.fillStyle = rgb(T.shell); c.beginPath(); c.arc(gx - 1.5, gy - 1.5, gr - 2.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = rgb(mixc(T.shell, [255, 255, 255], 0.3)); c.fillRect(gx - gr * 0.5, gy - gr * 0.55, gr * 0.35, gr * 0.25);
+    const tc = GEO_TIERS[T.k === 'rough' ? 1 : T.k === 'crystal' ? 2 : 4].col; c.fillStyle = `rgb(${tc})`; c.fillRect(gx + gr * 0.1, gy - 2, gr * 0.5, 3);
+    if (own) { c.fillStyle = '#b8231c'; c.beginPath(); c.arc(gx + gr * 0.8, gy - gr * 0.8, 9, 0, Math.PI * 2); c.fill(); c.fillStyle = '#fff'; c.font = '700 10px "Space Grotesk", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(own, gx + gr * 0.8, gy - gr * 0.8 + 0.5); }
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.font = '700 13px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = '#f3e2c4'; c.fillText(T.name, gx + gr + 10, cd.y0 + h * 0.24);
+    c.font = '600 10px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = 'rgba(243,226,196,.7)';
+    c.fillText(own ? `You have ${own}${gd.cur && gd.cur.phase !== 'gone' ? '' : ' · tap to set out'}` : `${T.hits} hits to open`, gx + gr + 10, cd.y0 + h * 0.42);
+    // the odds, as a strip of the tier colours
+    const sx0 = gx + gr + 10, sw = Math.max(20, cd.x1 - 10 - sx0), tot = T.odds.reduce((a, b) => a + b, 0); let xx = sx0;
+    for (let t = 0; t < 5; t++) { const ww = sw * T.odds[t] / tot; c.fillStyle = `rgb(${GEO_TIERS[t].col})`; c.fillRect(xx, cd.y0 + h * 0.52, ww, 3); xx += ww; }
+    // the Buy plank
+    const by0 = mid + 4, by1 = cd.y1 - 6;
+    c.fillStyle = ok ? '#e1b552' : '#5a4636'; c.fillRect(cd.x0 + 8, by0, w - 16, by1 - by0); c.fillStyle = ok ? '#ffe08a' : '#6e5848'; c.fillRect(cd.x0 + 8, by0, w - 16, 2); c.fillStyle = ok ? '#b8862e' : '#3a2c20'; c.fillRect(cd.x0 + 8, by1 - 2, w - 16, 2);
+    c.textAlign = 'center'; c.font = '700 13px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = ok ? '#3a2208' : 'rgba(234,223,206,.55)';
+    c.fillText(`Buy for ${T.price}`, (cd.x0 + cd.x1) / 2 + 6, (by0 + by1) / 2 + 1); c.fillStyle = ok ? '#8a5a10' : 'rgba(234,223,206,.4)'; c.beginPath(); c.arc((cd.x0 + cd.x1) / 2 - c.measureText(`Buy for ${T.price}`).width / 2 - 4, (by0 + by1) / 2, 5, 0, Math.PI * 2); c.fill();
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  }
+}
+function geoDrawLuck(c, L) {
+  const G = save.geo, x0 = 16, x1 = Math.min(L.rx0 - 20, 200), y = 74;
+  const full = G.pity >= GEO_PITY - 1;
+  c.fillStyle = '#1a100a'; c.fillRect(x0, y - 6, x1 - x0, 12); c.fillStyle = '#3a2516'; c.fillRect(x0 + 2, y - 4, x1 - x0 - 4, 8);
+  const seg = GEO_PITY - 1, sw = (x1 - x0 - 4) / seg;
+  for (let i = 0; i < seg; i++) if (i < G.pity) { c.fillStyle = full ? `rgb(${GEO_TIERS[3 + ((gd.t * 4 | 0) % 2)].col})` : `rgb(${mixc(GEO_TIERS[2].col, GEO_TIERS[3].col, i / seg)})`; c.fillRect(x0 + 2 + i * sw + 1, y - 4, sw - 2, 8); }
+  c.font = '700 10px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = full ? '#e8c4ff' : 'rgba(234,223,206,.7)'; c.textBaseline = 'bottom';
+  c.textBaseline = 'top'; c.fillText(full ? 'LUCKY! The next geode is Epic or better' : `Lucky meter: ${seg - G.pity} more to a sure Epic`, x0, y + 9); c.textBaseline = 'alphabetic';
+}
+function geoDrawFx(c, L) {
+  for (const f of gd.fx) {
+    const a = Math.max(0, 1 - f.t / f.life);
+    if (f.smoke) { c.fillStyle = `rgba(120,106,94,${0.3 * a})`; c.beginPath(); c.arc(f.x, f.y, f.r + f.t * 20, 0, Math.PI * 2); c.fill(); continue; }
+    c.globalAlpha = f.coin ? Math.min(1, a * 3) : a;
+    if (f.coin) { const w = Math.max(1, Math.abs(Math.cos(gd.t * 9 + f.ph)) * 6); c.fillStyle = '#b8862e'; c.fillRect(f.x - w / 2, f.y - 3, w, 6); c.fillStyle = '#ffe08a'; c.fillRect(f.x - w / 2, f.y - 3, Math.max(1, w - 2), 2); }
+    else if (f.glow) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = f.col; c.fillRect(Math.round(f.x / GSP) * GSP, Math.round(f.y / GSP) * GSP, f.s, f.s); c.restore(); }
+    else { c.fillStyle = f.col; c.fillRect(Math.round(f.x / GSP) * GSP, Math.round(f.y / GSP) * GSP, f.s, f.s); }
+  }
+  c.globalAlpha = 1;
+  if (gd.fly) { const f = gd.fly, k = Math.min(1, f.t / 0.5), e = k * k, x = f.x + (f.tx - f.x) * e, y = f.y + (f.ty - f.y) * e - Math.sin(k * Math.PI) * 60, s = 54 * (1 - k * 0.7); geoIconDraw(c, f.id, x - s / 2, y - s / 2, s); }
+}
+// ---- the collection book ----
+function geoBookLayout() {
+  // as big as fits: the finds in rows, then one row of skins
+  const W2 = gd.W, H2 = gd.H, sk = [...SKINS.pick.map(s => ['pick', s]), ...SKINS.pouch.map(s => ['pouch', s])], sw = Math.min(110, (W2 - 40) / sk.length), skH = Math.min(sw * 0.85, 84);
+  let best = null;
+  for (let cols2 = 5; cols2 <= 12; cols2++) { const rows2 = Math.ceil(GEO_ITEMS.length / cols2), cw = Math.min(92, (W2 - 40) / cols2, (H2 - 70 - skH - 44) / (rows2 * 0.92 + 0.05)); if (!best || cw > best.cw) best = { cols2, cw }; }
+  const { cols2, cw } = best, x0 = (W2 - cols2 * cw) / 2;
+  const slots = GEO_ITEMS.map((it, k) => ({ kind: 'item', it, x: x0 + (k % cols2) * cw, y: 70 + Math.floor(k / cols2) * cw * 0.92, w: cw - 6, h: cw * 0.92 - 6 }));
+  const sy = slots[slots.length - 1].y + cw * 0.92 + 24, sx0 = (W2 - sk.length * sw) / 2;
+  sk.forEach(([slot, s], k) => slots.push({ kind: 'skin', slot, s, x: sx0 + k * sw, y: sy, w: sw - 6, h: skH }));
+  return { slots, skinY: sy };
+}
+function geoBookTap(p) {
+  for (const S of geoBookLayout().slots) if (p.x > S.x && p.x < S.x + S.w && p.y > S.y && p.y < S.y + S.h) {
+    gd.sel = S; gd.selT = 0;
+    if (S.kind === 'skin' && (S.s.t < 0 || save.geo.skins.includes(S.s.id))) { save.geo[S.slot] = S.s.id; persist(); sfx('buy', 1, 0.05); buzz(12); }
+    else sfx('click', 1, 0.05);
+    return;
+  }
+  gd.sel = null;
+}
+function geoDrawBook(c, L) {
+  const B = geoBookLayout(), G = save.geo;
+  c.fillStyle = 'rgba(12,8,6,.55)'; c.fillRect(0, 0, gd.W, gd.H);
+  geoText(c, 'Finds', gd.W / 2, 56, 13, '#f3b54a');
+  geoText(c, 'Skins (tap one you own to wear it)', gd.W / 2, B.skinY - 12, 13, '#f3b54a');
+  for (const S of B.slots) {
+    const t = S.kind === 'item' ? S.it.t : Math.max(0, S.s.t), T2 = GEO_TIERS[t], got = S.kind === 'item' ? G.items[S.it.id] || 0 : (S.s.t < 0 || G.skins.includes(S.s.id)), on = S.kind === 'skin' && G[S.slot] === S.s.id;
+    c.fillStyle = '#1c120c'; c.fillRect(S.x, S.y, S.w, S.h); c.fillStyle = got ? `rgb(${mixc(T2.col, [20, 12, 8], 0.7)})` : '#24180f'; c.fillRect(S.x + 2, S.y + 2, S.w - 4, S.h - 4);
+    c.fillStyle = got ? `rgb(${T2.col})` : 'rgba(234,223,206,.15)'; c.fillRect(S.x, S.y, S.w, 2); c.fillRect(S.x, S.y + S.h - 2, S.w, 2);
+    if (on) { c.strokeStyle = '#ffe08a'; c.lineWidth = 2; c.strokeRect(S.x - 2, S.y - 2, S.w + 4, S.h + 4); }
+    const sz = Math.floor(Math.min(S.w, S.h - 18) / 18) * 18 || 18, R = S.kind === 'item' ? { kind: 'item', id: S.it.id } : { kind: 'skin', slot: S.slot, id: S.s.id };
+    geoIconDraw(c, R, S.x + (S.w - sz) / 2, S.y + 4, sz, !got);
+    c.font = '600 9px "Space Grotesk", system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = got ? '#eadfce' : 'rgba(234,223,206,.35)';
+    const nm = got ? (S.kind === 'item' ? S.it.name : S.s.name) : '???'; c.fillText(nm.length > 16 ? nm.slice(0, 15) + '…' : nm, S.x + S.w / 2, S.y + S.h - 6);
+    if (S.kind === 'item' && got > 1) { c.font = '700 10px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = '#ffe08a'; c.fillText(`×${got}`, S.x + S.w - 12, S.y + 13); }
+    if (on) { c.font = '700 9px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = '#ffe08a'; c.fillText('WEARING', S.x + S.w / 2, S.y + 11); }
+    c.textAlign = 'left';
+  }
+  if (gd.sel) { const S = gd.sel, t = S.kind === 'item' ? S.it.t : Math.max(0, S.s.t), got = S.kind === 'item' ? G.items[S.it.id] : (S.s.t < 0 || G.skins.includes(S.s.id));
+    const s = got ? `${S.kind === 'item' ? S.it.name : S.s.name} · ${S.s && S.s.t < 0 ? 'starter' : GEO_TIERS[t].name}${S.kind === 'item' ? ` · found ${got}` : ''}` : `Not found yet · ${GEO_TIERS[t].name} · comes out of geodes`;
+    geoText(c, s, gd.W / 2, gd.H - 16, 13, `rgb(${GEO_TIERS[t].hi})`); }
+}
+// ---- pixel icons: every find and skin drawn on an 18x18 grid, outlined and lit from the top left ----
+const geoIconCache = {};
+function geoIconCv(key, mask, colAt) {
+  if (geoIconCache[key]) return geoIconCache[key];
+  const N = 18, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d');
+  const m = (x, y) => x >= 0 && y >= 0 && x < N && y < N && mask(x + 0.5, y + 0.5);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (!m(x, y)) { if (m(x - 1, y) || m(x + 1, y) || m(x, y - 1) || m(x, y + 1)) { c.fillStyle = '#140c08'; c.fillRect(x, y, 1, 1); } continue; }
+    let col = colAt(x + 0.5, y + 0.5);
+    if (!m(x - 1, y) || !m(x, y - 1)) col = mixc(col, [255, 255, 255], 0.28); else if (!m(x + 1, y) || !m(x, y + 1)) col = mixc(col, [0, 0, 0], 0.3);
+    c.fillStyle = rgb(col); c.fillRect(x, y, 1, 1);
+  }
+  return geoIconCache[key] = cv;
+}
+function geoIconDraw(c, R, x, y, size, dark) {
+  let cv;
+  if (R.kind === 'item') cv = geoItemIcon(GEO_ITEM[R.id]);
+  else if (R.kind === 'skin') cv = geoSkinIcon(R.slot, skinOf(R.slot, R.id));
+  else if (R.kind === 'bone') cv = geoIconCv('bone', (x, y) => { const d = (px, py, qx, qy, w) => { const t = clamp(((x - px) * (qx - px) + (y - py) * (qy - py)) / ((qx - px) ** 2 + (qy - py) ** 2), 0, 1); return Math.hypot(x - px - t * (qx - px), y - py - t * (qy - py)) < w; }; return d(4, 4, 14, 14, 2) || Math.hypot(x - 3.5, y - 5) < 2.2 || Math.hypot(x - 5, y - 3.5) < 2.2 || Math.hypot(x - 13, y - 14.5) < 2.2 || Math.hypot(x - 14.5, y - 13) < 2.2; }, () => [226, 212, 180]);
+  else if (R.kind === 'coins') cv = geoIconCv('coins', (x, y) => Math.hypot(x - 7, y - 11) < 5.5 || Math.hypot(x - 11.5, y - 7) < 5.5, (x, y) => Math.hypot(x - 11.5, y - 7) < 5.5 ? (Math.hypot(x - 11.5, y - 7) < 3.5 ? [255, 214, 100] : [230, 170, 50]) : (Math.hypot(x - 7, y - 11) < 3.5 ? [240, 190, 80] : [200, 140, 40]));
+  else cv = geoIconCv('gems' + (R.ru ? 'r' : 'e'), (x, y) => Math.abs(x - 9) + Math.abs(y - 9) * 0.8 < 7, (x, y) => { const base = R.ru ? [220, 40, 70] : [50, 200, 120]; return x + y < 15 ? mixc(base, [255, 255, 255], 0.35) : base; });
+  c.save(); c.imageSmoothingEnabled = false;
+  if (dark) { c.globalAlpha = 0.9; c.filter = 'brightness(0)'; }
+  c.drawImage(cv, Math.round(x), Math.round(y), size, size); c.restore();
+  if (dark) { c.font = `700 ${Math.round(size * 0.4)}px "Space Grotesk", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(234,223,206,.35)'; c.fillText('?', x + size / 2, y + size / 2); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; }
+}
+function geoItemIcon(it) {
+  const [D, M, Li, A] = it.c, sh = it.shape, mix = mixc;
+  const S = {
+    crystal: [(x, y) => { const p = (cx, top, w) => Math.abs(x - cx) < w && y > top + Math.abs(x - cx) * 1.2 && y < 16; return p(9, 1.5, 2.6) || p(5, 6, 2) || p(13.2, 5, 2.1) || (y > 14 && y < 17 && x > 2 && x < 16); },
+      (x, y) => { if (y > 14) return [90, 84, 78]; const inC = Math.abs(x - 9) < 2.6 && y > 1.5 + Math.abs(x - 9) * 1.2; if (inC) return x < 9 ? Li : M; return x < 9 ? mix(M, D, 0.35) : D; }],
+    cubes: [(x, y) => (x > 2 && x < 10 && y > 7 && y < 15) || (x > 8 && x < 16 && y > 4 && y < 12) || (x > 5 && x < 12 && y > 10 && y < 17), (x, y) => ((Math.floor(x) + Math.floor(y)) % 5 === 0 ? Li : (x > 8 && y < 12) ? M : mix(M, D, 0.4))],
+    slice: [(x, y) => Math.hypot((x - 9) / 7.5, (y - 9) / 6.5) < 1, (x, y) => { const r = Math.hypot((x - 9) / 7.5, (y - 9) / 6.5); return r < 0.3 ? A : [D, M, Li, M, Li, D][Math.floor(r * 6) % 6]; }],
+    pebble: [(x, y) => Math.hypot((x - 9) / 7.5, (y - 9.5) / 6) < 1, (x, y) => it.stripe ? (Math.floor(x * 0.9 + y * 0.3) % 3 === 0 ? Li : Math.floor(x * 0.9 + y * 0.3) % 3 === 1 ? M : D) : (hash(Math.floor(x / 2), Math.floor(y / 2)) > 0.75 ? A : hash(Math.floor(x), Math.floor(y)) > 0.6 ? Li : M)],
+    spiral: [(x, y) => Math.hypot(x - 9, y - 9) < 7.5, (x, y) => { const a = Math.atan2(y - 9, x - 9), r = Math.hypot(x - 9, y - 9), s = (r - (a + Math.PI) * 0.8) % 2.6; return Math.abs(s) < 0.6 ? D : r < 2 ? D : mix(Li, M, r / 8); }],
+    bug: [(x, y) => Math.hypot((x - 9) / 5.5, (y - 9.5) / 7.5) < 1 || (y > 3 && y < 6.5 && Math.abs(x - 9) < 6.5 - (y - 3)), (x, y) => (Math.round(y) % 2 === 0 && y > 6 ? D : Math.abs(x - 9) < 1.6 ? Li : M)],
+    amber: [(x, y) => Math.hypot((x - 9) / 7, (y - 9.5) / 7.5) < 1 + Math.sin(Math.atan2(y - 9, x - 9) * 3) * 0.06, (x, y) => (Math.hypot(x - 9, y - 10) < 2.2 || (Math.abs(y - 10) < 0.6 && Math.abs(x - 9) < 4.5) || (Math.abs(x - 9) < 0.6 && y > 6 && y < 7.6)) ? A : x + y < 12 ? Li : M],
+    gem: [(x, y) => y > 3 && y < 15.5 && (y < 7 ? Math.abs(x - 9) < 4 + (y - 3) * 1.1 : Math.abs(x - 9) < 8.4 - (y - 7) * 1.0), (x, y) => (hash(Math.floor(x), Math.floor(y)) > 0.82 ? A : y < 7 ? Li : ((Math.floor(x) + Math.floor(y)) % 4 < 2 ? M : D))],
+    meteor: [(x, y) => Math.hypot((x - 9) / 7.5, (y - 9) / 6.5) < 1 + (hash(Math.floor(Math.atan2(y - 9, x - 9) * 3) + 9, 3) - 0.5) * 0.25, (x, y) => (vnoise(x * 0.6, y * 0.6) > 0.66 ? D : hash(Math.floor(x), Math.floor(y)) > 0.9 ? A : x + y < 13 ? Li : M)],
+    cabochon: [(x, y) => Math.hypot((x - 9) / 7.5, (y - 9.5) / 6.5) < 1, (x, y) => { const dx = x - 7.5, dy = y - 7.5; return (Math.abs(dx) < 0.7 && Math.abs(dy) < 3.5) || (Math.abs(dy) < 0.7 && Math.abs(dx) < 3.5) || (Math.abs(Math.abs(dx) - Math.abs(dy)) < 0.6 && Math.abs(dx) < 2.2) ? A : mix(Li, D, Math.hypot(x - 7, y - 7) / 9); }],
+    eye: [(x, y) => Math.hypot(x - 9, y - 9) < 7.5, (x, y) => (Math.abs(x - 9) < 1.2 - Math.abs(y - 9) * 0.05 && Math.abs(y - 9) < 5.5) ? A : mix(Li, D, Math.hypot(x - 9, y - 9) / 8)],
+    idol: [(x, y) => Math.hypot(x - 9, y - 4.5) < 3.2 || (y > 7 && y < 13 && Math.abs(x - 9) < 2.5 + (y - 7) * 0.35) || (y >= 13 && y < 16.5 && Math.abs(x - 9) < 5.5) || (y > 8 && y < 10 && Math.abs(x - 9) < 6), (x, y) => (Math.abs(y - 4.5) < 0.6 && Math.abs(Math.abs(x - 9) - 1.3) < 0.6) ? A : x < 9 ? Li : M],
+    skull: [(x, y) => Math.hypot((x - 9) / 6.5, (y - 7.5) / 6) < 1 || (y > 11 && y < 16 && Math.abs(x - 9) < 4), (x, y) => (Math.hypot(x - 6.5, y - 8.5) < 1.7 || Math.hypot(x - 11.5, y - 8.5) < 1.7 || (y > 13.5 && y < 15 && Math.floor(x) % 2 === 0) || (Math.abs(x - 9) < 0.7 && y > 10.5 && y < 12.5)) ? A : mix(Li, M, (x + y) / 26)],
+    egg: [(x, y) => Math.hypot((x - 9) / 6, (y - 9.5) / (y < 9.5 ? 7.5 : 6.5)) < 1, (x, y) => { const f = Math.sin(x * 1.3 + y * 0.4) + Math.sin(y * 0.9); return f > 1.1 ? A : f > 0.2 ? Li : f > -0.8 ? M : D; }]
+  }[sh];
+  return geoIconCv('i' + it.id, S[0], S[1]);
+}
+function geoSkinIcon(slot, s) {
+  if (slot === 'pick') {
+    const head = s.head || [[90, 98, 108], [170, 180, 190], [70, 76, 84]];
+    return geoIconCv('sp' + s.id, (x, y) => (Math.abs((x - 9) - (y - 9) * -0.0) < 1.3 && y > 4 && y < 17) || (y > 2.5 && y < 6 && Math.abs(x - 9) < 7.5 - Math.abs(y - 4.2) * 1.5), (x, y) => y >= 6 ? [140, 92, 52] : mixc(head[1], head[2], clamp((x - 2) / 14, 0, 1)));
+  }
+  const a = hx(s.a || '#a5845a'), b = hx(s.b || '#5e4329');
+  return geoIconCv('sk' + s.id, (x, y) => Math.hypot((x - 9) / 6.5, (y - 11) / 5.8) < 1 || (y > 3 && y < 6.5 && Math.abs(x - 9) < 3), (x, y) => { if (y < 6.5 && y > 4.4 && y < 5.6) return [200, 160, 90]; let c = mixc(a, b, clamp((x + y - 8) / 18, 0, 1)); if (s.stars && hash(Math.floor(x), Math.floor(y)) > 0.88) c = [255, 240, 180]; if (s.scales && (Math.floor(x) + Math.floor(y) * 2) % 4 === 0) c = mixc(c, [0, 0, 0], 0.3); return c; });
+}
+// ---- the crate of geodes in the shop ----
+function geoCrateBox() { const fy = shop.floorRow * CS, w = Math.max(60, Math.min(96, SW * 0.1)), x1 = -SW * 0.06, x0 = x1 - w; return { x0, x1, y0: fy - w * 0.62, y1: fy, w }; }
+function drawGeoCrate() {
+  const B = geoCrateBox(), P = 3, h = B.y1 - B.y0, x0 = Math.round(B.x0), y0 = Math.round(B.y0), w = Math.round(B.w), box = (x, y, ww, hh, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), Math.round(ww), Math.round(hh)); };
+  // geodes heaped in the crate, one cut open and glowing
+  const heap = [[0.22, 0.05, 0.2, [128, 116, 102]], [0.5, -0.04, 0.22, [104, 108, 132]], [0.78, 0.06, 0.18, [128, 116, 102]], [0.36, 0.14, 0.17, [86, 66, 60]], [0.65, 0.16, 0.16, [128, 116, 102]]];
+  heap.forEach(([fx, fy, fr, col], k) => { const cx = x0 + fx * w, cy = y0 + fy * h, r = fr * w;
+    box(cx - r, cy - r * 0.8, r * 2, r * 1.8, rgb(mixc(col, [0, 0, 0], 0.45))); box(cx - r + P, cy - r * 0.8 + P, r * 2 - P * 2, r * 1.8 - P * 2, rgb(col)); box(cx - r + P, cy - r * 0.8 + P, r - P, P, rgb(mixc(col, [255, 255, 255], 0.3)));
+    if (k === 1) { const tw = 0.6 + 0.4 * Math.sin(tNow * 3); box(cx - r * 0.55, cy - r * 0.45, r * 1.1, r * 0.95, '#f0e8ff'); box(cx - r * 0.4, cy - r * 0.32, r * 0.8, r * 0.7, '#b46cff'); box(cx - r * 0.15, cy - r * 0.1, r * 0.3, r * 0.25, '#3a1460');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r * 3); g.addColorStop(0, `rgba(190,120,255,${0.35 * tw})`); g.addColorStop(1, 'rgba(190,120,255,0)'); ctx.fillStyle = g; ctx.fillRect(cx - r * 3, cy - r * 3, r * 6, r * 6); ctx.restore(); } });
+  // the crate: slats, corner posts, a stencilled front
+  const cy0 = y0 + h * 0.28;
+  box(x0, cy0, w, B.y1 - cy0, WOOD ? rgb(WOOD.mid) : '#7a5030');
+  for (let y = cy0; y < B.y1; y += 8) { box(x0, y, w, 1, rgb(WOOD.deep)); box(x0, y + 1, w, 1, rgb(WOOD.lit)); }
+  box(x0, cy0, P * 2, B.y1 - cy0, rgb(WOOD.hi)); box(x0 + w - P * 2, cy0, P * 2, B.y1 - cy0, rgb(WOOD.dk)); box(x0, cy0, w, P, rgb(WOOD.hi)); box(x0, B.y1 - P, w, P, rgb(WOOD.line));
+  ctx.font = '700 10px "Space Grotesk", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(30,16,6,.75)'; ctx.fillText('GEODES', x0 + w / 2, (cy0 + B.y1) / 2 + 1);
+  // the sign above, and what's waiting
+  const st = geoStock(), free = geoFreeReady(), sy = y0 - 30;
+  box(x0 + w * 0.15, sy, w * 0.7, 18, rgb(WOOD.dk)); box(x0 + w * 0.15 + 2, sy + 2, w * 0.7 - 4, 14, rgb(WOOD.lit)); box(x0 + w * 0.3, sy + 18, 2, y0 - sy - 18, rgb(WOOD.deep)); box(x0 + w * 0.7 - 2, sy + 18, 2, y0 - sy - 18, rgb(WOOD.deep));
+  ctx.fillStyle = '#2a170a'; ctx.font = '700 9px "Space Grotesk", system-ui, sans-serif'; ctx.fillText('CRACK ONE', x0 + w / 2, sy + 9.5);
+  if (free || st) { const a = 0.7 + 0.3 * Math.sin(tNow * 5), t = free ? 'FREE TODAY' : `${st} TO CRACK`, tw = ctx.measureText(t).width + 12; ctx.fillStyle = free ? `rgba(255,214,110,${a})` : `rgba(184,35,28,${a})`; rr(x0 + w / 2 - tw / 2, sy - 18, tw, 15, 7); ctx.fill(); ctx.fillStyle = free ? '#3a2208' : '#fff'; ctx.fillText(t, x0 + w / 2, sy - 10); }
+  ctx.fillStyle = 'rgba(234,223,206,.5)'; ctx.font = '600 10px "Space Grotesk", system-ui, sans-serif'; ctx.fillText('Tap to crack geodes', x0 + w / 2, B.y1 + 12);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  shop.geoBox = { x0: x0 - 6, x1: x0 + w + 6, y0: sy - 20, y1: B.y1 };
+}
+// a geode turns up in the wall now and then: it pops out and goes to the crate
+var geoFindsLeft = 2, geoFly = [];
+function geoFind(x, y) {
+  geoFindsLeft--; const T = Math.random() < 0.15 ? GEO_TYPES[1] : GEO_TYPES[0]; save.geo.stock[T.k]++; persist();
+  geoFly.push({ x, y, t0: tNow, T }); spawnSparks(x, y, 0, -220, 12, false); flashes.push({ x, y, t: 0, R: 26 });
+  popups.push({ x, y: y - 24, text: `${T.name} found! Crack it at the shop`, t: 0, big: true }); sfx('fossilFind', 1, 0.3); buzz(40);
+}
+function drawGeoFly() {
+  for (let k = geoFly.length - 1; k >= 0; k--) { const f = geoFly[k]; f.t = tNow - f.t0; if (f.t > 1.6) { geoFly.splice(k, 1); continue; }
+    const u = Math.max(0, f.t - 0.5) / 1.1, e = u * u, x = f.x + (camX + 30 - f.x) * e, y = f.y - Math.sin(Math.min(1, f.t / 0.5) * Math.PI / 2) * 40 + (30 - f.y + 40) * e, r = 9 * (1 - e * 0.5);
+    ctx.fillStyle = rgb(mixc(f.T.shell, [0, 0, 0], 0.4)); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = rgb(f.T.shell); ctx.beginPath(); ctx.arc(x - 1, y - 1, r - 2, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(190,140,255,.35)'; ctx.beginPath(); ctx.arc(x, y, r * 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
 }
 
 const storeBtn = document.getElementById('storeBtn');
@@ -3322,8 +4042,8 @@ const museumBtn = document.getElementById('museumBtn');
 museumBtn.addEventListener('click', () => { museumOpen(); document.getElementById('museumX').focus(); });
 const sortBtn = document.getElementById('sortBtn');
 sortBtn.addEventListener('click', () => { sortOpen(); });
-window.addEventListener('keydown', e => { if (mu.open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { muGo(mu.page + (e.key === 'ArrowLeft' ? -1 : 1)); return; } if (e.key !== 'Escape') return; if (so.open) sortClose(false); else if (mu.open) museumClose(); else if (fg.open) { if (fg.result) forgeClose(); else forgeFinish(true); } else if (tree.open) treeClose(); });
-window.addEventListener('resize', () => { if (tree.open) treeResize(); if (fg.open) forgeResize(); if (mu.open) museumResize(); if (so.open) sortResize(); });
+window.addEventListener('keydown', e => { if (mu.open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { muGo(mu.page + (e.key === 'ArrowLeft' ? -1 : 1)); return; } if (e.key !== 'Escape') return; if (gd.open) geoClose(); else if (so.open) sortClose(false); else if (mu.open) museumClose(); else if (fg.open) { if (fg.result) forgeClose(); else forgeFinish(true); } else if (tree.open) treeClose(); });
+window.addEventListener('resize', () => { if (tree.open) treeResize(); if (fg.open) forgeResize(); if (mu.open) museumResize(); if (so.open) sortResize(); if (gd.open) geoResize(); });
 updateHud();
 navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
 // ---------- dev tools: money, a full wipe, and stepping between depths ----------
@@ -4083,7 +4803,7 @@ function drawPick() {
   const gr = ctx.createLinearGradient(gA[0], gA[1], gB[0], gB[1]);
   const heat = clamp(pick.heat * 0.85, 0, 1); // red-hot head after fast mining (looks only, no penalty)
   // like real steel: the metal first goes a dull dark red, then cherry, then orange. It never passes through white.
-  const hc = lvOf('pick').col, k1 = Math.min(1, heat * 2), k2 = Math.max(0, heat * 2 - 1);
+  const skin = pickSkin(), hc = skin ? skin.head : lvOf('pick').col, k1 = Math.min(1, heat * 2), k2 = Math.max(0, heat * 2 - 1);
   const hot = (m, dull, bright) => [0, 1, 2].map(i => (m[i] + (dull[i] - m[i]) * k1) + (bright[i] - dull[i]) * k2 | 0);
   const h0 = hot(hc[0], [92, 22, 14], [170, 40, 20]), h1 = hot(hc[1], [140, 34, 18], [255, 120, 40]), h2 = hot(hc[2], [104, 26, 14], [200, 60, 25]);
   gr.addColorStop(0, `rgb(${h0})`); gr.addColorStop(0.55, `rgb(${h1})`); gr.addColorStop(1, `rgb(${h2})`);
@@ -4094,6 +4814,8 @@ function drawPick() {
     const pulse = 0.85 + 0.15 * Math.sin(performance.now() / 180);
     ctx.fillStyle = `rgba(255,${40 + heat * 60 | 0},10,${Math.max(0, heat - 0.4) * 0.6 * pulse})`; ctx.fill(); ctx.restore();
   }
+  if (skin && skin.molten) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,${110 + 40 * Math.sin(tNow * 5) | 0},20,${0.28 + 0.12 * Math.sin(tNow * 3.1)})`; ctx.fill(); ctx.restore(); if (Math.random() < 0.06) spawnSparks(tipP[0], tipP[1], 0, -80, 1, true); }
+  if (skin && skin.sparkle && Math.random() < 0.05) { const q = P(Lg + (Math.random() - 0.5) * thk * 2, -hf * Math.random()); spawnSparks(q[0], q[1], 0, -30, 1, false); }
   ctx.strokeStyle = '#1b1e21'; ctx.lineWidth = 1.4; ctx.stroke(); // outline the head now, while its outline is still the current path
   if (pick.locked) { // a band of light sweeping across the metal
     ctx.save(); ctx.clip();
@@ -4126,14 +4848,18 @@ function drawBagFront() {
   ctx.globalAlpha = a * 0.92;
   bagPath();
   const gr = ctx.createRadialGradient(bag.cen.x - (b.x1 - b.x0) * 0.15, bag.cen.y - (b.y1 - b.y0) * 0.2, 2, bag.cen.x, bag.cen.y, Math.max(10, (b.x1 - b.x0) * 0.7));
-  gr.addColorStop(0, '#a5845a'); gr.addColorStop(1, '#5e4329');
+  const ps = pouchSkin(); gr.addColorStop(0, ps ? ps.a : '#a5845a'); gr.addColorStop(1, ps ? ps.b : '#5e4329');
   ctx.fillStyle = gr; ctx.fill();
+  if (ps && (ps.stars || ps.scales)) { ctx.save(); bagPath(); ctx.clip(); // v41 skins: twinkling stars, or scales
+    if (ps.stars) for (let i = 0; i < 14; i++) { const x = b.x0 + hash(i, 61) * (b.x1 - b.x0), y = b.y0 + hash(i, 62) * (b.y1 - b.y0), tw = Math.max(0, Math.sin(tNow * 2 + i * 1.7)); ctx.fillStyle = `rgba(255,240,190,${0.3 + 0.7 * tw})`; ctx.fillRect(x, y, 1.6, 1.6); if (tw > 0.9) { ctx.fillRect(x - 2, y + 0.3, 5.6, 1); ctx.fillRect(x + 0.3, y - 2, 1, 5.6); } }
+    if (ps.scales) { ctx.strokeStyle = 'rgba(10,40,16,.45)'; ctx.lineWidth = 1; for (let y = b.y0; y < b.y1; y += 5) for (let x = b.x0 + ((y / 5 | 0) % 2) * 3; x < b.x1; x += 6) { ctx.beginPath(); ctx.arc(x, y, 3, 0.2, Math.PI - 0.2); ctx.stroke(); } }
+    ctx.restore(); }
   ctx.restore();
   // the mesh: cords run between points of the loop, so every cell stretches with the pouch
   ctx.save();
   bagPath(); ctx.clip();
   ctx.globalAlpha = Math.max(0.55, a);
-  ctx.strokeStyle = 'rgba(48,32,18,.7)'; ctx.lineWidth = 0.9;
+  ctx.strokeStyle = ps && ps.cord ? ps.cord : 'rgba(48,32,18,.7)'; ctx.lineWidth = 0.9;
   ctx.beginPath();
   for (let i = 1; i < N / 2; i++) {
     const p = P[i], q = P[N - 1 - i], p2 = P[i + 1], q2 = P[N - 2 - i];
@@ -4153,7 +4879,7 @@ function drawBagFront() {
   ctx.fillStyle = '#140d08'; ctx.beginPath(); ctx.ellipse(0, 0, half + 1.5, 2 + half * 0.35, 0, 0, Math.PI * 2); ctx.fill();
   ctx.lineWidth = 3.6; ctx.strokeStyle = '#4b3018';
   ctx.beginPath(); ctx.ellipse(0, 0, half + 3, 3.5 + half * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.lineWidth = 1.8; ctx.strokeStyle = '#c59d63'; ctx.setLineDash([2.5, 2]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.lineWidth = 1.8; ctx.strokeStyle = ps ? ps.rope : '#c59d63'; ctx.setLineDash([2.5, 2]); ctx.stroke(); ctx.setLineDash([]);
   ctx.restore();
   // drawstring ends
   ctx.lineCap = 'round';
@@ -4584,6 +5310,7 @@ function drawShopBack() {
   { const G = golemGeom(); shop.keeperBox = { x0: G.gx0, y0: G.gy0, x1: G.gx0, y1: G.gy0 }; } // v40: the golem is gone for now (Dexter asked); the sign sells
   ctx.drawImage(shopFrontCv, -SW, 0, SW, H);
   drawSorter();
+  drawGeoCrate();
   drawOrderNote();
 }
 // the sorting machine (an upgrade): a hopper on legs with two gears and a chute to the lava, beside the stall
@@ -4696,7 +5423,7 @@ function render() {
   if (camX < -0.5 && !depthSlide) drawShopFront();
   drawFractures();
   if (camX > -SW + 0.5 && !depthSlide) drawFossilMarks();
-  drawFx();
+  drawFx(); drawGeoFly();
   if (!dyn.mode) drawTool();
   drawItems();
   if (!pick.held && !dyn.mode) {
@@ -4875,7 +5602,7 @@ function tick(now) {
   { const q = shop.quote, show = camTarget < 0 && Math.abs(camX - camTarget) < 4 && !so.open && q && shop.quoteT > 0.5 && (q.stone + q.hard + q.gold + q.gem + q.ruby) > 0 && canSort() && !q.machine;
     sortBtn.style.display = show ? 'block' : 'none';
     if (show) { const wx = (shop.benchX0 + shop.benchX1) / 2 * CS, wy = (shop.benchRow + 2) * CS + 14; sortBtn.style.left = `${vox + (wx - camX) * vs}px`; sortBtn.style.top = `${voy + wy * vs}px`; } }
-  document.getElementById('belt').style.display = camTarget < 0 || so.open || tree.open || mu.open ? 'none' : '';
+  document.getElementById('belt').style.display = camTarget < 0 || so.open || tree.open || mu.open || gd.open ? 'none' : '';
   { const ce = document.getElementById('coins'); ce.style.transform = `translateX(-50%) scale(${1 + coinPop * 0.25})`; }
   updateQuote(dt); updateLava(dt);
   // a finger dragging over loose rocks keeps scooping them up while the hand has room
@@ -4932,6 +5659,12 @@ requestAnimationFrame(frame);
 
 // test hooks
 window.__pit = {
+  geoOpen: () => geoOpen(), geoClose: () => geoClose(), geoSave: () => save.geo,
+  geoState: () => { const g = gd.cur; return { open: gd.open, view: gd.view, cur: g && { k: g.T.k, tier: g.tier, hits: g.hits, need: g.T.hits, phase: g.phase, reward: g.reward, res: g.res }, pity: save.geo.pity, stock: Object.assign({}, save.geo.stock), layout: gd.open ? geoLayout() : null }; },
+  geoForce: (tier, reward) => { const g = gd.cur; if (!g) return null; g.tier = tier; g.reward = reward || geoReward(g.T, tier); g.cache = null; if (save.geo.cur) { save.geo.cur.tier = tier; save.geo.cur.reward = g.reward; } return g.reward; },
+  geoHitNow: () => { const L = geoLayout(); geoHit(L.cx + (Math.random() - 0.5) * L.R, L.cy + (Math.random() - 0.5) * L.R, L); },
+  geoCollect: () => geoCollect(), geoBookView: (on) => { gd.view = on ? 'book' : 'bench'; geoUi(); }, geoRoll: (k, n) => { const T = GEO_TYPES.find(T => T.k === k), out = [0, 0, 0, 0, 0], p0 = save.geo.pity; for (let i = 0; i < n; i++) { const t = geoRollTier(T); out[t]++; save.geo.pity = t >= 3 ? 0 : save.geo.pity + 1; } save.geo.pity = p0; return out; },
+  geoFindAt: (x, y) => geoFind(x, y), soLava: () => ({ bubbles: (so.bubbles || []).length, drops: (so.drops || []).length, splats: (so.splats || []).length, pool: Object.keys(so.pool || {}).length }),
   stats: () => { const g = wpt(0, 0), t = wpt(pick.tipLoc.a, pick.tipLoc.b); return { broken, rocks: rocks.length, held: pick.held, stuck: pick.stuck ? pick.stuck.why : null,
     charge: +pick.charge.toFixed(2), w: +pick.w.toFixed(1), G: { x: g.x, y: g.y }, tip: { x: t.x, y: t.y }, W, H, bag: bag.count, gold: bag.gold, growth: +bag.growth.toFixed(2),
     bagBox: bag.bbox, maxRockV: Math.max(0, ...rocks.map(r => Math.hypot(r.x - r.px, r.y - r.py) / DT)) }; },
