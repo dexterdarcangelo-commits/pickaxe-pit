@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0b0807"></head><body>
 <title>Pickaxe Pit</title>
+<meta name="claude:search" content="Pickaxe Pit is a touch physics mining toy. You swing a pickaxe, chisel, drill and dynamite at a pixel-art rock wall, scoop the rubble into a soft drawstring pouch, and sell it at a rock trader stall to buy upgrades and dig deeper. It also has a geode bench, a sorting table and a dinosaur museum. Similar to idle mining and digging sandbox games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap">
 <style>
@@ -194,7 +195,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v44</div>
+  <div id="ver">v47</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -305,10 +306,13 @@ let broken = 0;
 let depth = 1, depthBanner = 0, depthSlide = null, gemSpots = [], mouthTop = null;
 const fractures = [], popups = [], flashes = [];
 let prevGrid = null, settleBroken = -1, settleT = 0;
+// v45 (Dexter: the deeper, the more the hard rock takes over): dark rock keeps spreading with depth instead of levelling
+// off at depth 9. About a quarter of the wall at depth 1, close to half by depth 10, about 60% from depth 14 on.
+const darkT = d => 0.68 - Math.min(0.32, 0.024 * (d - 1));
 // one depth's wall: the further in you are, the more gold, and from depth 2 on, emeralds
 function genGrid(d) {
   seed = (Math.random() * 1e4) | 0;
-  grid.fill(0); goldCells = []; gemSpots = []; fractures.length = 0; prevGrid = null; geoFindsLeft = 2;
+  grid.fill(0); drill.dark.clear(); goldCells = []; gemSpots = []; fractures.length = 0; prevGrid = null; geoFindsLeft = 2;
   const floorRows = Math.max(6, Math.round(rows * 0.17));
   const floorTop = rows - floorRows;
   const wallX = cols * 0.6;
@@ -323,7 +327,7 @@ function genGrid(d) {
       const ft = x < cols * 0.2 ? floorTop : floorTop + (vnoise(x * 0.08, 11.1) - 0.5) * 4;
       if (!(x >= face || y >= ft || x >= bandX)) continue;
       let m = 1;
-      if (vnoise(x * 0.09 + 40, y * 0.09) > 0.68 - Math.min(0.1, 0.012 * (d - 1))) m = 2; // more dark rock deeper
+      if (vnoise(x * 0.09 + 40, y * 0.09) > darkT(d)) m = 2; // more dark rock deeper
       if (m === 1 && vnoise(x * 0.2 + 90, y * 0.2 + 90) > oreT) m = 3;
       if (x >= bandX + (vnoise(y * 0.2, 5.5) - 0.5) * 2) m = 5;
       if (y >= rows - 2) m = 9;
@@ -670,7 +674,9 @@ const TOOLS = {
   fist:   { name: 'Fists',   price: 0 },
   chisel: { name: 'Chisel',  price: 15 },
   shovel: { name: 'Shovel',  price: 30 },
-  pick:   { name: 'Pickaxe', price: 80 }
+  pick:   { name: 'Pickaxe', price: 80 },
+  drill:  { name: 'Drill', price: 300 },
+  vacuum: { name: 'Vacuum', price: 350 }
 };
 // Upgrade ladders: tools and gear get better in levels, each level changing how it plays. Prices climb steeply;
 // deeper rock pays more, so going deeper is how you afford the next level (and the next level is how you go deeper).
@@ -697,11 +703,16 @@ const LADDERS = {
     { name: 'Steel pick', price: 650, ru: 2, info: 'Hits 80% harder and charges in three quarters of a turn.', mul: 1.8, spin: 0.75, col: [[78, 94, 116], [196, 214, 232], [112, 130, 152]] },
     { name: 'Diamond pick', price: 1500, em: 4, ru: 4, info: 'Hits 2.4 times harder and charges in half a turn.', mul: 2.4, spin: 0.5, col: [[40, 120, 140], [170, 245, 255], [80, 175, 195]] },
     { name: 'Obsidian pick', price: 3200, em: 6, ru: 6, info: 'Hits 3 times harder and charges in under half a turn.', mul: 3, spin: 0.4, col: [[26, 18, 34], [132, 98, 176], [62, 44, 84]] }],
+  // v46: the pouch keeps pace with the rest of the game. Early levels just hold more; later ones change WHAT takes up the
+  // room, so a late trip is mostly gold and gems instead of 1-coin stone. Every level also packs its load a little tighter
+  // (pack = rock size inside), so a 100-rock sack is about the size the old 60-rock one was instead of a blob off the screen.
   pouch: [
-    { name: 'Pouch', price: 0, info: 'Holds 40 rocks.', cap: 40 },
-    { name: 'Big pouch', price: 70, info: 'Holds 50 rocks.', cap: 50 },
-    { name: 'Sack', price: 260, ru: 1, info: 'Holds 60 rocks.', cap: 60 },
-    { name: 'Hauling sack', price: 650, em: 3, ru: 2, info: 'Holds 72 rocks.', cap: 72 }],
+    { name: 'Pouch', price: 0, info: 'A cloth drawstring pouch. Room for 40 rocks.', cap: 40, pack: 1 },
+    { name: 'Big pouch', price: 70, info: 'Room for 50 rocks.', cap: 50, pack: 1 },
+    { name: 'Leather sack', price: 260, ru: 1, info: 'Room for 60, and a gem pocket stitched on the side: emeralds and rubies go in there, take no room and never pour out.', cap: 60, pack: 0.95, pocket: true },
+    { name: 'Sifting sack', price: 650, em: 3, ru: 2, info: 'Room for 72, with a wire-mesh bottom: carry it by the neck and shake it, and plain stone falls out through the mesh. Gold, gems and dark rock stay in.', cap: 72, pack: 0.9, pocket: true, sift: 1 },
+    { name: 'Hauling sack', price: 1500, em: 4, ru: 4, info: 'Room for 86, in stiff riveted canvas that keeps its shape when full, and gold nuggets lie flat: each one takes only half a space.', cap: 86, pack: 0.84, pocket: true, sift: 1, half: true, stiff: 0.45 },
+    { name: 'Ore sack', price: 3200, em: 6, ru: 6, info: 'Room for 100, and a coarser mesh: shaking it sifts out dark rock too, so only gold and gems ride home.', cap: 100, pack: 0.78, pocket: true, sift: 2, half: true, stiff: 0.35 }],
   sorter: [ // off the pouch: the sorting chore done for you
     { name: 'Sorting machine', price: 380, em: 1, info: 'A clanking sorter beside the stall. Every sale counts as sorted (+10%), and it fills buyers\' orders without the table.' },
     { name: 'Steam sorter', price: 1100, ru: 2, info: 'Sorts like a perfectly clean table: +15% on every sale.' }],
@@ -712,6 +723,16 @@ const LADDERS = {
   luck: [ // off the pick: more cracks
     { name: 'Lucky strike', price: 200, info: 'Pick strikes start cracks twice as often.', m: 2 },
     { name: 'Fault finder', price: 750, em: 2, info: 'Cracks start three times as often: you can feel the faults in the rock.', m: 3 }],
+  // v45: off the iron pick. Bores through dark rock, but it overheats (heat = how fast it warms, cool = how fast it cools)
+  drill: [
+    { name: 'Hand drill', price: 300, em: 2, info: 'Push it into rock and it bores straight in, dark rock too. Twist a second finger to turn it, like the chisel. It heats up, fastest in dark rock: it slows near the red line, and at the top it seizes until it cools.', speed: 1, heat: 1, cool: 1 },
+    { name: 'Water-cooled drill', price: 750, em: 2, ru: 1, info: 'A water jacket round the motor: heats up 40% slower and cools twice as fast (it hisses steam when warm).', speed: 1, heat: 0.6, cool: 2 },
+    { name: 'Diamond-tipped drill', price: 1600, em: 3, ru: 3, info: 'A diamond bit: bores 60% faster and runs cooler still.', speed: 1.6, heat: 0.5, cool: 2.3 }],
+  // v45: off the wide shovel. A nozzle on a hose into the pouch
+  vacuum: [
+    { name: 'Rock vacuum', price: 350, em: 1, info: 'A nozzle on a hose that runs into the pouch. Hold it near loose rocks and they are sucked straight into the pouch.', R: 70, pow: 1 },
+    { name: 'Turbo vacuum', price: 900, ru: 1, info: 'Sucks much harder, from further away.', R: 105, pow: 1.8 },
+    { name: 'Gem filter', price: 1800, em: 3, ru: 2, info: 'A filter in the nozzle: only gold and gems get sucked up; plain rock stays where it is.', R: 125, pow: 2, filter: true }],
   belt: [
     { name: 'Dynamite belt', price: 0, info: 'Carries 3 sticks.', slots: 3, R: 88 },
     { name: 'Bigger belt', price: 160, em: 1, info: 'Carries 4 sticks, and blasts are wider.', slots: 4, R: 100 },
@@ -776,7 +797,7 @@ function drawSprite(c, S, gx, gy, th, ap = TAP, alpha = 1) {
 // a sprite as a plain canvas (for the belt icons)
 function sprCanvas(S) { if (S.cv) return S.cv; const cv = document.createElement('canvas'); cv.width = S.w; cv.height = S.h; const id = cv.getContext('2d').createImageData(S.w, S.h); id.data.set(S.d); cv.getContext('2d').putImageData(id, 0, 0); return S.cv = cv; }
 const sprCache = new Map();
-function sprGet(key, make) { let S = sprCache.get(key); if (!S) { if (sprCache.size > 80) sprCache.clear(); S = make(); sprCache.set(key, S); } return S; }
+function sprGet(key, make) { let S = sprCache.get(key); if (!S) { if (sprCache.size > 200) sprCache.clear(); S = make(); sprCache.set(key, S); } return S; }
 // the pickaxe: a wooden haft with a leather grip, the steel head with its curved point and flat poll
 function sprPick(head, hl) {
   const p = pick, Lg = p.Lg / TAP, thk = p.thk / TAP, hf = p.hf / TAP, tx = (p.Lg - p.back) / TAP, ty = p.hw / TAP, Lb = p.Lb / TAP;
@@ -809,6 +830,31 @@ function sprShovel(Ls, b0, b1, sieve) {
     tex: sieve ? (x, y, c) => (x % 2 === 0 && (y + 99) % 2 === 0) ? [24, 18, 14] : null : (x, y, c) => (x === B0 + 1 ? mixc(c, [0, 0, 0], 0.2) : null) });
   return S;
 }
+// v45: the drill: a yellow motor body over a black pistol grip, a steel chuck, and a fluted bit that turns (ph) and glows
+// as it heats (hq). flip draws it upside down, so the grip always hangs below when it points left.
+function sprDrill(L, hq, flip, ph = 0) {
+  const La = Math.round(L / TAP), f = flip ? -1 : 1, S = sprNew(-13, -12, La + 2, 12), Y = (y0, y1) => f > 0 ? [y0, y1] : [-y1, -y0];
+  const rub = [[30, 30, 34], [54, 54, 60], [88, 88, 96]], yel = [[176, 120, 20], [232, 172, 40], [255, 218, 110]];
+  sprPoly(S, [[-5, 1 * f], [1, 1 * f], [0, 11 * f], [-6, 11 * f]], rub, { ol: [12, 12, 14] }); // the grip
+  { const [a, b] = Y(2, 4); sprRect(S, 1, a, 2, b, [[120, 30, 20], [190, 50, 30], [240, 110, 80]], { ol: [50, 12, 8] }); } // the trigger
+  { const [a, b] = Y(-7, 1); sprRect(S, -10, a, Math.round(La * 0.42), b, yel, { ol: [70, 44, 8], tex: (x, y) => x > -7 && x < 4 && x % 2 === 0 && Math.abs(y + 3 * f) <= 2 ? [70, 48, 12] : null }); } // the motor
+  { const [a, b] = Y(-6, 0); sprRect(S, -13, a, -10, b, rub, { ol: [12, 12, 14] }); } // the back cap
+  sprRect(S, Math.round(La * 0.42), -2, Math.round(La * 0.55), 2, STEEL, { ol: STEEL_OL }); // the chuck
+  const hot = c => hq > 0.25 ? mixc(c, hq > 0.7 ? [255, 150, 60] : [220, 70, 30], Math.min(1, (hq - 0.25) * 1.5)) : c;
+  const bit = [[96, 104, 112], [160, 168, 176], [222, 228, 234]].map(hot);
+  sprPoly(S, [[Math.round(La * 0.55), -1.6], [La - 2, -1.6], [La + 1, 0], [La - 2, 1.6], [Math.round(La * 0.55), 1.6]], bit, { ol: hot(STEEL_OL), tex: (x, y, c) => (x + y * f + ph + 99) % 3 === 0 ? mixc(c, [20, 20, 24], 0.45) : null });
+  return S;
+}
+// v45: the vacuum: a rubber grip (where the hose goes in), a long tube, a flared brass nozzle
+function sprVacuum(L) {
+  const La = Math.round(L / TAP), S = sprNew(-8, -7, La + 2, 7);
+  sprRect(S, -7, -3, -4, 3, [[70, 76, 82], [112, 120, 126], [170, 178, 184]], { ol: STEEL_OL }); // the hose cuff
+  sprRect(S, -4, -3, 3, 3, [[30, 30, 34], [54, 54, 60], [88, 88, 96]], { ol: [12, 12, 14], tex: (x) => x % 2 === 0 ? [24, 24, 28] : null }); // the grip
+  sprRect(S, 3, -2, La - 7, 2, [[40, 90, 84], [74, 142, 132], [150, 212, 200]], { ol: [16, 36, 32] }); // the tube
+  sprPoly(S, [[La - 8, -2.5], [La, -6], [La + 1.5, -6], [La + 1.5, 6], [La, 6], [La - 8, 2.5]], [[150, 100, 30], [210, 160, 60], [250, 214, 120]], { ol: [60, 38, 10] }); // the nozzle
+  for (let y = -5; y <= 5; y++) sprSet(S, La + 1, y, [14, 10, 8]);
+  return S;
+}
 const FIST_MAP = ['....ooooooo...', '..oowvwlllloo.', '.owvwvwlmlmllo', '.owvwvwlllllmo', '.owvwvwlmlmllo', '.owvwvwlllllmo', '.owvwvwlmlmllo', '.owvwvwllllldo', '..oowvwddddoo.', '....ooooooo...'];
 function sprFist() {
   const S = sprNew(-7, -5, 6, 4), C = { o: [40, 26, 16], l: [217, 176, 126], m: [156, 111, 69], d: [109, 74, 44], w: [128, 90, 56], v: [80, 54, 32] };
@@ -824,22 +870,27 @@ function sprStick() {
 const dyn = { mode: null, stick: null, match: null, blasts: [] }; // mode: null | 'stick' | 'match'
 try { const d = JSON.parse(localStorage.getItem('pickaxe-pit-save') || 'null'); if (d && Array.isArray(d.owned)) Object.assign(save, d); } catch (e) { }
 // levels: 0 = don't have it yet. Older saves: owning a tool means level 1; the old separate sieve becomes the shovel's sieve level.
-save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0 }, save.lv || {});
+save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0, drill: 0, vacuum: 0 }, save.lv || {});
 if (save.owned.includes('sieve')) { save.lv.shovel = 3; if (!save.owned.includes('shovel')) save.owned.push('shovel'); save.owned = save.owned.filter(k => k !== 'sieve'); if (save.tool === 'sieve') save.tool = 'shovel'; }
 const lvOf = k => LADDERS[k][Math.max(0, (save.lv[k] || 1) - 1)];
 // Every hexagon has its own ranks: after unlocking a level you can top it up a few times, cheaper than the next level,
 // each rank a small step. Ranks along a branch add up.
-const RANK = { pick: { n: 3, txt: '+8% hitting power', tot: r => `+${8 * r}% hitting power` }, pouch: { n: 3, txt: '+4 rocks', tot: r => `+${4 * r} rocks of room` },
+const RANK = { pick: { n: 3, txt: '+8% hitting power', tot: r => `+${8 * r}% hitting power` }, pouch: { n: 3, txt: '+2 rocks of room', tot: r => `+${2 * r} rocks of room` },
   belt: { n: 2, txt: 'blasts 6 px wider', tot: r => `blasts ${6 * r} px wider` }, magnet: { n: 3, txt: 'pulls 15 px further', tot: r => `pulls ${15 * r} px further` },
   trade: { n: 3, txt: '+2% on every sale', tot: r => `+${2 * r}% on every sale` }, luck: { n: 3, txt: 'cracks start 25% more often', tot: r => `cracks start ${25 * r}% more often` },
-  shovel: { n: 2, txt: '+4 rocks per scoop', tot: r => `+${4 * r} rocks per scoop` }, chisel: { n: 2, txt: '+10% chisel force', tot: r => `+${10 * r}% chisel force` } };
+  shovel: { n: 2, txt: '+4 rocks per scoop', tot: r => `+${4 * r} rocks per scoop` },
+  drill: { n: 3, txt: 'heats up 8% slower', tot: r => `heats up ${8 * r}% slower` }, vacuum: { n: 3, txt: 'reaches 12 px further', tot: r => `reaches ${12 * r} px further` }, chisel: { n: 2, txt: '+10% chisel force', tot: r => `+${10 * r}% chisel force` } };
 const rankMax = n => n && n.k && RANK[n.k] ? RANK[n.k].n : 1;
 const rankOf = n => (save.lv[n.k] || 0) >= n.lv ? 1 + ((save.rk || {})[n.id] || 0) : 0;
 const rankSum = k => { let a = 0; for (const id in (save.rk || {})) if (id.split(':')[0] === k) a += save.rk[id]; return a; };
 const rankCost = n => { const d = LADDERS[n.k][n.lv - 1]; return { name: d.name, price: Math.max(20, Math.round((d.price || 70) * 0.35 * rankOf(n))) }; };
 const tradeMul = () => 1 + ((save.lv.trade ? lvOf('trade').pct : 0) + 2 * rankSum('trade')) / 100;
 const luckMul = () => (save.lv.luck ? lvOf('luck').m : 1) + 0.25 * rankSum('luck');
-const bagMax = () => lvOf('pouch').cap + 4 * rankSum('pouch'), dynMax = () => lvOf('belt').slots;
+const bagMax = () => lvOf('pouch').cap + 2 * rankSum('pouch'), dynMax = () => lvOf('belt').slots;
+// v46: room is counted, not rocks: gems in the pocket take none, gold in a hauling sack half a space
+const pouchLv = () => lvOf('pouch'), roomOf = r => r.gem && pouchLv().pocket ? 0 : r.ore && pouchLv().half ? 0.5 : 1;
+const bagFull = () => (bag.used || 0) > bagMax() - 0.75;
+const siftable = r => !r.ore && !r.gem && (r.mat !== 2 || pouchLv().sift >= 2); // plain stone (and dark rock with the coarse mesh)
 const toolName = k => LADDERS[k] ? lvOf(k).name : TOOLS[k].name;
 function persist() { try { localStorage.setItem('pickaxe-pit-save', JSON.stringify(save)); } catch (e) { } }
 function inertiaOf(parts) { // parts: [{m, a, b, k}] point masses with a little spread k
@@ -869,6 +920,17 @@ function setupTool() {
     Object.assign(pick, inertiaOf([{ m: 1, a: L * 0.25, b: 0, k: L * L / 12 }, { m: 1.6, a: pick.blade0 + bl / 2, b: 0, k: bl * bl / 12 }]));
     pick.tipLoc = { a: pick.blade1, b: 0 };
     pick.samples = [{ a: -L * 0.2, b: 0, handle: true }, { a: L * 0.2, b: 0, handle: true }, { a: L * 0.5, b: 0, handle: true }, { a: pick.blade0, b: 0 }, { a: pick.blade0 + bl * 0.5, b: 0 }, { a: pick.blade1, b: 0 }, { a: pick.blade1, b: 4 }, { a: pick.blade1, b: -4 }];
+  } else if (t === 'drill') { // v45: a pistol-grip drill; grip at 0, the motor over it, the bit out in front
+    const L = clamp(H * 0.2, 56, 84); pick.Ld = L; pick.Lh = L;
+    Object.assign(pick, inertiaOf([{ m: 2.2, a: L * 0.08, b: -L * 0.06, k: L * L / 20 }, { m: 0.5, a: L * 0.72, b: 0, k: L * L / 40 }]));
+    pick.tipLoc = { a: L, b: 0 };
+    pick.samples = [{ a: -L * 0.2, b: 0, handle: true }, { a: L * 0.15, b: 0, handle: true }, { a: L * 0.45, b: 0, handle: true }, { a: L * 0.7, b: 0, handle: true }]; // held, only the bit's point meets the rock (it bores its own way)
+    pick.spike = [pick.tipLoc]; pick.aim = pick.aim || 0;
+  } else if (t === 'vacuum') { // v45: a hand grip at the top, a tube, a flared nozzle at the far end
+    const L = clamp(H * 0.24, 64, 100); pick.Lv = L; pick.Lh = L;
+    Object.assign(pick, inertiaOf([{ m: 0.5, a: 0, b: 0 }, { m: 0.8, a: L * 0.5, b: 0, k: L * L / 12 }, { m: 1.3, a: L * 0.92, b: 0, k: 30 }]));
+    pick.tipLoc = { a: L, b: 0 };
+    pick.samples = [{ a: -4, b: 0, handle: true }, { a: L * 0.4, b: 0, handle: true }, { a: L * 0.75, b: 0 }, { a: L, b: 0 }, { a: L, b: 6 }, { a: L, b: -6 }];
   } else return false;
   return true;
 }
@@ -876,7 +938,7 @@ function isScoop() { return pick.tool === 'shovel' || pick.tool === 'sieve'; }
 function resetPick() {
   pick.trail = []; pick.heat = pick.heat || 0;
   if (setupTool()) {
-    pick.th = save.tool === 'chisel' ? 0 : (save.tool === 'shovel' || save.tool === 'sieve') ? -0.3 : 0; pick.w = 0; pick.vx = pick.vy = 0;
+    pick.th = save.tool === 'chisel' ? 0 : (save.tool === 'shovel' || save.tool === 'sieve') ? -0.3 : save.tool === 'vacuum' ? Math.PI / 2 : save.tool === 'drill' ? pick.aim || 0 : 0; pick.w = 0; pick.vx = pick.vy = 0;
     const r = rel(0, 0); pick.cx = W * 0.32 - r.x; pick.cy = H * 0.62 - r.y;
     pick.held = false; pick.stuck = null; pick.spikePrev = [];
     for (const r2 of rocks) delete r2.sh;
@@ -1202,13 +1264,20 @@ const SFX = {
     if (t === 4) { voice({ w: 'sawtooth', fl: 'lowpass', ff: 1400, f: 261.6, d: 1.6, v: 0.05, a: 0.3, dl: 0.2 }); voice({ w: 'sawtooth', fl: 'lowpass', ff: 1400, f: 392, d: 1.6, v: 0.04, a: 0.3, dl: 0.2 }); }
     voice({ w: 'noise', fl: 'highpass', ff: 6500, d: 0.6 + t * 0.2, v: 0.04 + t * 0.015, a: 0.05, dl: 0.1 });
   },
-  perfect() { voice({ w: 'triangle', f: 2637, d: 0.18, v: 0.09 }); voice({ w: 'sine', f: 3951, d: 0.25, v: 0.05, dl: 0.03 }); voice({ w: 'noise', fl: 'highpass', ff: 6000, d: 0.12, v: 0.06 }); },
+  perfect(k) { const m = Math.pow(1.122, Math.max(0, (k || 1) - 1)); voice({ w: 'triangle', f: 2637 * m, d: 0.18, v: 0.09 }); voice({ w: 'sine', f: 3951 * m, d: 0.25, v: 0.05, dl: 0.03 }); voice({ w: 'noise', fl: 'highpass', ff: 6000, d: 0.12, v: 0.06 }); },
   tierUp(t) { // up a tier: a quick rising run that ends higher for each tier
     t = clamp(Math.round(t), 1, 4); for (let i = 0; i <= 2 + t; i++) { voice({ w: 'triangle', f: NOTES[Math.min(10, i + t * 1.5 | 0)], d: 0.22, v: 0.08, dl: i * 0.045 }); voice({ w: 'sine', f: NOTES[Math.min(10, i + t * 1.5 | 0)] * 2, d: 0.16, v: 0.035, dl: i * 0.045 }); }
     voice({ w: 'noise', fl: 'bandpass', ff: 1200, ff2: 6000, q: 2, d: 0.3, v: 0.07, a: 0.05 });
   },
   geoNew() { [7, 9, 10].forEach((n, i) => ping(NOTES[n], 0.07, 0.5, i * 0.09)); },
   tink(k) { ping(rnd(2600, 3300), 0.04 * k + 0.02, 0.12); },
+  drill(k) { voice({ w: 'sawtooth', f: 150 - k * 45 + rnd(-6, 6), d: 0.09, v: 0.035, fl: 'lowpass', ff: 1400 }); voice({ w: 'noise', fl: 'bandpass', ff: rnd(1800, 2600) - k * 600, q: 2, d: 0.08, v: 0.05 }); }, // v45
+  drillIdle(k) { voice({ w: 'sawtooth', f: 210 - k * 40, d: 0.12, v: 0.016, fl: 'lowpass', ff: 900 }); },
+  overheat() { voice({ w: 'sawtooth', f: 160, f2: 40, d: 0.6, v: 0.08, fl: 'lowpass', ff: 1200, ff2: 200 }); voice({ w: 'noise', fl: 'highpass', ff: 3000, d: 0.8, v: 0.06, dl: 0.1 }); },
+  heatBeep(k) { voice({ w: 'square', f: 1400 + k * 400, d: 0.06, v: 0.03, fl: 'lowpass', ff: 3000 }); },
+  vac(k) { voice({ w: 'noise', fl: 'bandpass', ff: rnd(800, 1000), q: 0.7, d: 0.2, v: 0.035 * k, a: 0.04 }); },
+  vacThunk() { voice({ w: 'sine', f: 240, f2: 110, d: 0.08, v: 0.08 }); voice({ w: 'noise', fl: 'bandpass', ff: 1200, d: 0.05, v: 0.05 }); },
+  vacPlop() { voice({ w: 'sine', f: 160, f2: 90, d: 0.07, v: 0.05 }); },
   rumble() { voice({ w: 'noise', fl: 'lowpass', ff: 350, d: 0.55, v: 0.28, a: 0.03 }); for (let i = 0; i < 6; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(800, 2500), q: 3, d: 0.03, v: 0.07, dl: rnd(0, 0.4) }); }
 };
 // play a sound, at most once per `gap` seconds for that sound, and never more than a few dozen voices at once
@@ -2354,7 +2423,7 @@ function makeBag(floorY) {
   bag.baseArea = Math.max(200, Math.abs(polyArea(bag.pts)));
   // remember the pouch's own shape, so it can't get twisted inside out
   { let mx = 0, my = 0; for (const p of bag.pts) { mx += p.x; my += p.y; } mx /= N; my /= N; bag.shape0 = bag.pts.map(p => ({ x: p.x - mx, y: p.y - my })); }
-  bag.growth = 1; bag.count = 0; bag.gold = 0; bag.alpha = 1; bag.insideArea = 0; bag.carry = null; bag.carryAt = null; bag.moved = false; bag.restAngle = -Math.PI / 2 + bag.tilt; bag.calmT = 0; bag.open = 0.35; bag.shake = 0;
+  bag.growth = 1; bag.count = 0; bag.gold = 0; bag.alpha = 1; bag.insideArea = 0; bag.carry = null; bag.carryAt = null; bag.moved = false; bag.restAngle = -Math.PI / 2 + bag.tilt; bag.calmT = 0; bag.open = 0.35; bag.shake = 0; bag.used = 0; bag.pocket = bag.pocket || { em: 0, ru: 0 }; bag.pocketPop = 0;
   // two loose drawstring ends hanging from the knot
   bag.tails = [0, 1].map(s => { const p0 = bag.pts[s ? N - 1 : 0]; return Array.from({ length: 5 }, (_, k) => ({ x: p0.x + (s ? 2 : -2), y: p0.y + k * 3.5, px: p0.x + (s ? 2 : -2), py: p0.y + k * 3.5 })); });
   updateBagInfo();
@@ -2462,7 +2531,7 @@ function stepBag() {
     for (let i = 0; i < N; i++) { const x = P[i].x - cx, y = P[i].y - cy; sc += Q[i].x * x + Q[i].y * y; ss += Q[i].x * y - Q[i].y * x; }
     const th = Math.atan2(ss, sc), c = Math.cos(th), sn = Math.sin(th);
     const scale = Math.sqrt(Math.max(Math.abs(polyArea(P)), bag.baseArea * g * g) / bag.baseArea);
-    const kS = (bag.carry !== null ? 0.02 : 0.035) / (1 + bag.count * 0.3); // a full pouch is mostly held by its load, so it slumps
+    const kS = (bag.carry !== null ? 0.02 : 0.035) / (1 + bag.count * 0.3 * (pouchLv().stiff || 1)); // a full pouch is mostly held by its load, so it slumps (v46: stiff canvas less)
     for (let i = 0; i < N; i++) { const q = Q[i], gx = cx + (q.x * c - q.y * sn) * scale, gy = cy + (q.x * sn + q.y * c) * scale; P[i].x += (gx - P[i].x) * kS; P[i].y += (gy - P[i].y) * kS; }
   }
   // inflation toward the area the contents need
@@ -2476,7 +2545,11 @@ function stepBag() {
     }
   }
   // the pouch stays where it sits: drift is pulled back gently
-  if (bag.carry === null && !bag.moved) { const sx = (bag.bx - bag.cen.x) * 0.02; for (const p of P) { p.x += sx; p.px += sx; } }
+  const offL = bag.carry === null && bag.cen.x > 0 && bag.cen.x < W * 0.5 && bag.bbox ? 3 - (bag.bbox.x0 + 12) : 0;
+  if (bag.carry === null && !bag.moved && !(offL > 0 && bag.cen.x < bag.bx + 1)) { const sx = (bag.bx - bag.cen.x) * 0.02; for (const p of P) { p.x += sx; p.px += sx; } }
+  // v47: a big full sack slumping in the mine is eased back onto the screen instead of spilling off its left edge
+  { const over = offL;
+    if (over > 0) { const sx = Math.min(0.5, over * 0.1); if (!P.some(q => !solidPx(q.x, q.y - 3) && solidPx(q.x + sx + 2, q.y - 3))) { for (const p of P) { p.x += sx; p.px += sx; } for (const r of rocks) if (r.inside) { r.x += sx; r.px += sx; } } } }
   for (let i = 0; i < N; i++) collidePoint(P[i], 0, 0.4);
   // drawstring tails
   bag.tails.forEach((tail, s) => {
@@ -2494,6 +2567,7 @@ function stepBag() {
   updateBagInfo();
 }
 function rockVsBag(r) {
+  if (r.siftT > 0) { r.siftT -= DT; return; } // v46: just fell out through the mesh bottom; it's clear of the sack in a moment
   const R = r.r;
   const b = bag.bbox;
   if (r.x < b.x0 - 4 || r.x > b.x1 + 4 || r.y < b.y0 - 4 || r.y > b.y1 + 4) return;
@@ -2501,7 +2575,7 @@ function rockVsBag(r) {
   const wr = r.held ? 0.3 : 0.6;
   // The opening is just a gap in the mesh: nothing stops a rock that fits through it, either way.
   // Only a full pouch closes it to rocks coming in.
-  const segs = !r.inside && bag.count >= bagMax() ? N : N - 1;
+  const segs = !r.inside && bagFull() && !(r.gem && pouchLv().pocket) ? N : N - 1; // a full sack still takes gems: they go in the pocket
   // a rock you've brought to the opening gets eased in: it stretches the drawstring round itself and slips past the neck
   const coax = !r.inside && r.feed > 0 && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < R + bag.gap + 10;
   if (coax) {
@@ -2561,6 +2635,46 @@ function feedRock(r) {
   else { r.x += ix * 0.9; r.y += iy * 0.9; r.px += (r.x - r.px) * 0.2; r.py += (r.y - r.py) * 0.2; }
 }
 
+// ---------- v46: the gem pocket and the sifting mesh ----------
+// The pocket is a leather patch stitched on the side of the sack (levels 3+). A gem that drops into the sack is tucked
+// into it: it's just a count from then on, so it takes no room and can't pour out. It's banked when you sell.
+function pocketAt() {
+  const P = bag.pts, N = bag.N, a = P[Math.round(N * 0.19)], b = P[Math.round(N * 0.25)], c = bag.cen;
+  const x = (a.x + b.x) / 2 * 0.62 + c.x * 0.38, y = (a.y + b.y) / 2 * 0.62 + c.y * 0.38;
+  return { x, y, ang: Math.atan2(bag.mouth.y - c.y, bag.mouth.x - c.x) + Math.PI / 2 };
+}
+function pocketIn(r) {
+  if (r.ruby) bag.pocket.ru++; else bag.pocket.em++;
+  const q = pocketAt(); bag.pocketPop = 1;
+  spawnSparks(q.x, q.y, 0, -120, 5, true); sfx('pouchIn', 1, 0.05); buzz(8);
+  if ((save.pocketHint || 0) < 2) { save.pocketHint = (save.pocketHint || 0) + 1; persist(); popups.push({ x: q.x, y: Math.max(40, bag.bbox.y0 - 18), text: `${r.ruby ? 'Ruby' : 'Emerald'} into the gem pocket`, t: 0 }); }
+}
+// The mesh bottom (levels 4+): carried by the neck and shaken, the stone lying on the mesh falls out through it, one
+// rock at a time, faster the harder you shake. Only through the mesh patch at the bottom, and only while it's underneath.
+const SIFT_SPAN = 4; // mesh points either side of the bottom point
+function siftStep() {
+  const lv = pouchLv();
+  if (!lv.sift || bag.carry === null || bag.carryIdx != null) { bag.siftHinted = bag.carry !== null && bag.siftHinted; return; }
+  if (!bag.siftHinted && (save.siftHint || 0) < 3) { bag.siftHinted = true; save.siftHint = (save.siftHint || 0) + 1; persist(); popups.push({ x: bag.cen.x, y: Math.max(40, bag.bbox.y0 - 20), text: lv.sift >= 2 ? 'Shake it: stone and dark rock sift out' : 'Shake it to sift out plain stone', t: 0 }); }
+  bag.siftHinted = true;
+  if (bag.shake < 0.3) return;
+  if ((bag.siftT = (bag.siftT || 0) - DT) > 0) return;
+  bag.siftT = 0.1 / Math.min(1.5, bag.shake);
+  const P = bag.pts, N = bag.N, m = N >> 1; let lo = m;
+  for (let i = m - SIFT_SPAN; i <= m + SIFT_SPAN; i++) if (P[i].y > P[lo].y) lo = i;
+  if (P[lo].y < bag.cen.y + 2) return; // the mesh isn't underneath
+  let best = null, bd = 1e9;
+  // a stone lying anywhere on the mesh patch can fall through (the lowest spot is where it comes out)
+  for (const r of rocks) { if (!r.inside || !siftable(r)) continue;
+    for (let i = m - SIFT_SPAN; i <= m + SIFT_SPAN; i++) { if (P[i].y < bag.cen.y) continue; const d = Math.hypot(r.x - P[i].x, r.y - P[i].y) - r.r; if (d < 14 && d < bd) { bd = d; best = r; lo = i; } } }
+  if (!best) return;
+  let nx = P[lo].x - bag.cen.x, ny = P[lo].y - bag.cen.y; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+  const r = best; r.inside = false; r.siftT = 0.45; r.noFeed = 2.5; r.feed = 0; r.held = false;
+  r.x = P[lo].x + nx * (r.r + 2); r.y = P[lo].y + ny * (r.r + 2);
+  r.px = r.x - (bag.vmx || 0) - nx * 50 * DT; r.py = r.y - (bag.vmy || 0) - ny * 50 * DT;
+  spawnDust(r.x, r.y, 0, 60, 3, 'rgb(150,130,110)'); sfx('sift', 1, 0.04); bag.siftFx = 1;
+}
+
 // ---------- input ----------
 let fingerFrom = null, fingerTo = null, fingerCur = null, pickPtr = null;
 // the tool is driven like a trackpad: it follows how your finger MOVES, not where it is, so your hand never covers it
@@ -2588,6 +2702,7 @@ function reinAim() {
   fingerTo = padTarget(sp); if (!fingerFrom) fingerFrom = fingerTo;
 }
 let grabPtr = null, grabAt = null, turnPtr = null, turnA = 0, turnedOnce = false;
+const TURN_GAIN = 2.5; // v45 (Dexter: the chisel took too long to turn): a quarter twist of your fingers turns it more than half way round
 const pointers = new Map();
 let usedPick = false, usedGrab = false;
 const screenPts = new Map();
@@ -2637,7 +2752,7 @@ cvs.addEventListener('pointerdown', e => {
     }
   }
   // v43: with the chisel in hand, a second finger turns it: its angle around the first finger is added to the chisel's
-  if (pickPtr !== null && turnPtr === null && pick.tool === 'chisel' && !dyn.mode) {
+  if (pickPtr !== null && turnPtr === null && (pick.tool === 'chisel' || pick.tool === 'drill') && !dyn.mode) {
     turnPtr = e.pointerId; const s0 = screenPts.get(pickPtr), s1 = screenPts.get(e.pointerId);
     turnA = s0 && s1 ? Math.atan2(s1.y - s0.y, s1.x - s0.x) : 0; e.preventDefault(); return;
   }
@@ -2655,12 +2770,12 @@ cvs.addEventListener('pointerdown', e => {
     padFrom = { x: s.x, y: s.y }; padAim = { x: clamp(g.x - camX, 4, W - 4), y: clamp(g.y, 4, H - 4) };
     pick.held = true; pickPtr = e.pointerId;
     fingerFrom = fingerTo = fingerCur = padTarget(s);
-    if (pick.tool === 'chisel' && !dyn.mode && (save.turnHint || 0) < 3 && !turnedOnce) { save.turnHint = (save.turnHint || 0) + 1; persist(); popups.push({ x: clamp(g.x, 90, camX + W - 90), y: Math.max(40, g.y - 40), text: 'Twist a second finger to turn the chisel', t: 0, life: 2.6 }); }
+    if ((pick.tool === 'chisel' || pick.tool === 'drill') && !dyn.mode && ((pick.tool === 'drill' ? save.drillHint : save.turnHint) || 0) < 3 && !turnedOnce) { if (pick.tool === 'drill') save.drillHint = (save.drillHint || 0) + 1; else save.turnHint = (save.turnHint || 0) + 1; persist(); popups.push({ x: clamp(g.x, 90, camX + W - 90), y: Math.max(40, g.y - 40), text: `Twist a second finger to turn the ${pick.tool}`, t: 0, life: 2.6 }); }
     usedPick = true; hideHintMaybe();
     e.preventDefault();
   }
 });
-cvs.addEventListener('wheel', e => { if (pick.tool !== 'chisel' || dyn.mode) return; e.preventDefault(); pick.aim = wrapA(pick.aim + clamp(e.deltaY, -60, 60) * 0.006); turnedOnce = true; }, { passive: false }); // v43: mouse wheel turns the chisel
+cvs.addEventListener('wheel', e => { if ((pick.tool !== 'chisel' && pick.tool !== 'drill') || dyn.mode) return; e.preventDefault(); pick.aim = wrapA(pick.aim + clamp(e.deltaY, -60, 60) * 0.014); turnedOnce = true; }, { passive: false }); // v43: mouse wheel turns the chisel
 cvs.addEventListener('pointermove', e => {
   if (!pointers.has(e.pointerId)) return;
   const p = toWorld(e);
@@ -2669,7 +2784,7 @@ cvs.addEventListener('pointermove', e => {
   else if (e.pointerId === grabPtr) grabAt = p;
   else if (e.pointerId === turnPtr) {
     const s0 = screenPts.get(pickPtr), s1 = screenPts.get(e.pointerId);
-    if (s0 && s1 && Math.hypot(s1.x - s0.x, s1.y - s0.y) > 24) { const a = Math.atan2(s1.y - s0.y, s1.x - s0.x); pick.aim = wrapA(pick.aim + wrapA(a - turnA)); turnA = a; turnedOnce = true; if (Math.random() < 0.15) sfx('tick', 0.3, 0.05); }
+    if (s0 && s1 && Math.hypot(s1.x - s0.x, s1.y - s0.y) > 24) { const a = Math.atan2(s1.y - s0.y, s1.x - s0.x); pick.aim = wrapA(pick.aim + wrapA(a - turnA) * TURN_GAIN); /* v45: a small twist turns it a lot */ turnA = a; turnedOnce = true; if (Math.random() < 0.15) sfx('tick', 0.3, 0.05); }
   }
   else if (e.pointerId === bag.carry) {
     const c = bag.cv, dt = Math.max(1, e.timeStamp - c.t) / 1000;
@@ -2762,12 +2877,12 @@ function wheelIcon(cv, icon, col) {
   if (icon === 'match') { c.strokeStyle = '#d9b37a'; c.lineWidth = w * 0.07; c.lineCap = 'round'; c.beginPath(); c.moveTo(-w * 0.2, w * 0.2); c.lineTo(w * 0.14, -w * 0.14); c.stroke(); c.fillStyle = '#d23a2a'; c.beginPath(); c.arc(w * 0.17, -w * 0.17, w * 0.08, 0, Math.PI * 2); c.fill(); return; }
   // v43: the same pixel sprites as in the hand
   const sk = typeof pickSkin === 'function' ? pickSkin() : null, hc = sk ? sk.head : lvOf('pick').col;
-  const S = icon === 'pick' ? sprPick(hc, 0) : icon === 'chisel' ? sprChisel(24) : icon === 'shovel' ? sprShovel(100, 62, 88, save.lv.shovel >= 3) : icon === 'fist' ? sprFist() : icon === 'stick' ? sprStick() : null;
+  const S = icon === 'pick' ? sprPick(hc, 0) : icon === 'chisel' ? sprChisel(24) : icon === 'shovel' ? sprShovel(100, 62, 88, save.lv.shovel >= 3) : icon === 'fist' ? sprFist() : icon === 'stick' ? sprStick() : icon === 'drill' ? sprDrill(70, 0, false) : icon === 'vacuum' ? sprVacuum(84) : null;
   if (!S) { treeIcon(c, icon, w * 0.36, col); return; }
   const sc = Math.min(3.4, (w * 0.9) / S.w, (w * 0.9) / S.h), cv2 = sprCanvas(S);
   c.imageSmoothingEnabled = false; c.drawImage(cv2, -S.w * sc / 2, -S.h * sc / 2, S.w * sc, S.h * sc);
 }
-const WHEEL_ICON = { fist: 'fist', chisel: 'chisel', shovel: 'shovel', pick: 'pick' };
+const WHEEL_ICON = { fist: 'fist', chisel: 'chisel', shovel: 'shovel', pick: 'pick', drill: 'drill', vacuum: 'vacuum' };
 let beltBump = null;
 function wheelPick(it) {
   sfx('click', 1, 0.05); buzz(12);
@@ -2779,7 +2894,7 @@ function wheelSet() { }
 function buildWheel() {
   const belt = document.getElementById('belt'); if (!belt) return;
   const items = [];
-  for (const k of ['fist', 'chisel', 'shovel', 'pick']) if (save.owned.includes(k)) items.push({ k, label: toolName(k), icon: WHEEL_ICON[k], on: save.tool === k && !dyn.mode });
+  for (const k of ['fist', 'chisel', 'shovel', 'pick', 'drill', 'vacuum']) if (save.owned.includes(k)) items.push({ k, label: toolName(k), icon: WHEEL_ICON[k], on: save.tool === k && !dyn.mode });
   const n = save.dynamite || 0, st = dyn.stick, waiting = st && st.planted && st.fuse < 0;
   if (n > 0 || waiting) items.push({ k: 'dyn', label: waiting ? 'Match' : 'Dynamite', icon: waiting ? 'match' : 'stick', on: !!dyn.mode, badge: waiting ? undefined : n, match: waiting });
   const sig = JSON.stringify(items);
@@ -2810,7 +2925,9 @@ const TREE_BRANCHES = [
   { k: 'fossil', ang: -3.1, icon: 'bone', from: 'chisel:1' },
   { k: 'sorter', ang: 0.3, icon: 'sorter', from: 'pouch:2' },
   { k: 'trade', ang: 1.9, icon: 'coin', from: 'pouch:2' },
-  { k: 'luck', ang: -0.62, icon: 'clover', from: 'pick:1' }
+  { k: 'luck', ang: -0.62, icon: 'clover', from: 'pick:1' },
+  { k: 'drill', ang: 0.62, icon: 'drill', from: 'pick:2' },
+  { k: 'vacuum', ang: -0.3, icon: 'vacuum', from: 'shovel:2' }
 ];
 function treeBuild() {
   const N = [{ id: 'root', k: null, lv: 0, x: 0, y: 0, icon: 'fist', parent: null }];
@@ -3030,6 +3147,8 @@ function treeIcon(c, icon, r, col) {
   else if (icon === 'sorter') { c.beginPath(); c.moveTo(-11, -9); c.lineTo(11, -9); c.lineTo(3, 1); c.lineTo(3, 6); c.lineTo(-3, 6); c.lineTo(-3, 1); c.closePath(); c.stroke(); for (const [x, y] of [[-8, 12], [0, 12], [8, 12]]) { c.beginPath(); c.arc(x, y, 2.4, 0, Math.PI * 2); c.fill(); } }
   else if (icon === 'coin') { c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.stroke(); c.font = '700 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 0, 1); }
   else if (icon === 'clover') { for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2 + Math.PI / 4); c.beginPath(); c.arc(0, -6, 4.5, 0, Math.PI * 2); c.fill(); c.restore(); } c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(3, 9, 7, 12); c.stroke(); }
+  else if (icon === 'drill') { c.fillRect(-11, -8, 13, 8); c.fillRect(-7, 0, 5, 11); c.lineWidth = 3; c.beginPath(); c.moveTo(2, -4); c.lineTo(13, -4); c.stroke(); c.lineWidth = 1.4; for (let x = 4; x < 13; x += 3) { c.beginPath(); c.moveTo(x, -7); c.lineTo(x + 2, -1); c.stroke(); } }
+  else if (icon === 'vacuum') { c.lineWidth = 4; c.beginPath(); c.moveTo(-8, -11); c.lineTo(4, 5); c.stroke(); c.beginPath(); c.moveTo(1, 7); c.lineTo(12, 1); c.lineTo(13, 10); c.closePath(); c.fill(); c.lineWidth = 2; c.beginPath(); c.moveTo(-8, -11); c.quadraticCurveTo(-16, -2, -12, 10); c.stroke(); }
   else if (icon === 'fist') { c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.stroke(); for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 5 - 2, -6); c.lineTo(i * 5 - 2, -1); c.stroke(); } }
   c.restore();
 }
@@ -3429,7 +3548,7 @@ function muLayout(sp) {
 }
 function muGo(p) {
   p = clamp(p, 0, SPECIES.length - 1); if (p === mu.page && Math.abs(mu.x - p) < 0.01) return;
-  if (p !== mu.page) { mu.sel = null; mu.plaque = null; sfx('tick', p / SPECIES.length, 0.03); }
+  if (p !== mu.page) { mu.sel = null; mu.plaque = null; mu.tray = null; sfx('tick', p / SPECIES.length, 0.03); }
   mu.target = p; mu.page = p; muUi();
 }
 function muUi() {
@@ -3448,7 +3567,7 @@ function muQueue() {
 // is this skeleton up on its pedestal yet? (not while its last piece is still on the way in, or the crate is opening)
 const muShown = sp => save.boneDone[sp.id] === 2 && !(mu.cheer && mu.cheer.sp === sp && mu.cheer.t < 0.7);
 function muStep(dt) {
-  mu.t += dt; mu.selT += dt; if (mu.plaque) mu.plaque.t += dt;
+  mu.t += dt; mu.selT += dt; if (mu.plaque) mu.plaque.t += dt; if (mu.tray) mu.tray.t += dt;
   if (!mu.drag) {
     mu.x += (mu.target - mu.x) * Math.min(1, dt * 9);
     if (Math.abs(mu.target - mu.x) < 0.002) { mu.x = mu.target; if (!mu.fly.length) muQueue(); }
@@ -3483,7 +3602,7 @@ function muStep(dt) {
 function muPt(e) { const r = mu.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 function muDown(e) { const p = muPt(e); mu.drag = { x0: p.x, y0: p.y, sx: mu.x, t0: performance.now(), moved: 0, hist: [{ x: p.x, t: performance.now() }] }; try { mu.cv.setPointerCapture(e.pointerId); } catch (err) { } e.preventDefault(); }
 function muMove(e) {
-  const d = mu.drag; if (!d) return; const p = muPt(e);
+  const d = mu.drag; if (!d) return; if (mu.tray) return; const p = muPt(e);
   d.moved = Math.max(d.moved, Math.abs(p.x - d.x0) + Math.abs(p.y - d.y0));
   let x = d.sx - (p.x - d.x0) / mu.w; const n = SPECIES.length - 1;
   if (x < 0) x *= 0.35; else if (x > n) x = n + (x - n) * 0.35; // a soft edge past the first and last hall
@@ -3499,9 +3618,12 @@ function muUp(e) {
 }
 function muTap(p) {
   if (mu.plaque) { mu.plaque = null; sfx('tick', 0.4, 0.03); return; }
+  if (mu.tray) { muTrayTap(p); return; }
   const sp = SPECIES[mu.page], L = muLayout(sp), pl = L.plaque;
   if (p.x > pl.x0 - 6 && p.x < pl.x0 + pl.w + 6 && p.y > pl.y0 - 6 && p.y < pl.y0 + pl.h + 6) { mu.plaque = { sp, t: 0 }; mu.sel = null; sfx('tick', 0.7, 0.03); return; }
-  if (!muShown(sp)) { mu.sel = null; return; }
+  if (!muShown(sp)) { mu.sel = null; // v45: tap the crate to look inside at the pieces you've found
+    const cr = L.crate; if (sp.P.some(P => save.bones[P.id]) && p.x > cr.x0 - 10 && p.x < cr.x0 + cr.w + 10 && p.y > cr.y0 - 24 && p.y < cr.y0 + cr.h + 6) { mu.tray = { sp, t: 0, sel: null }; sfx('whirr', 0.5, 0.1); sfx('click', 1, 0.05); }
+    return; }
   const x = Math.floor((p.x - L.ox) / L.S), y = Math.floor((p.y - L.oy) / L.S);
   let k = 0;
   if (x >= 0 && y >= 0 && x < sp.w && y < sp.h) { k = sp.g[y * sp.w + x];
@@ -3561,6 +3683,55 @@ function muDraw() {
     if (d.plank) { c.fillStyle = '#8a5a30'; c.fillRect(x - 6, d.y - 2, 12, 4); c.fillStyle = '#5a3a1c'; c.fillRect(x - 6, d.y + 1, 12, 1); } else { c.fillStyle = '#e8dcc0'; c.fillRect(x, d.y, 3, 3); } }
   c.globalAlpha = 1;
   if (mu.plaque) muDrawPlaque(c, mu.plaque.sp, Math.min(1, mu.plaque.t * 6));
+  if (mu.tray) muDrawTray(c, mu.tray.sp, Math.min(1, mu.tray.t * 6));
+}
+// ---- v45 (Dexter: see the bones you've collected so far): the crate opened up, every piece in it laid out on velvet.
+// Until the skeleton is whole the pieces stay "mystery" bones, so the species is still a surprise.
+function muTrayLayout(sp) {
+  const n = sp.P.length, pw = Math.min(mu.w - 24, 680), ph = Math.min(mu.h - 24, 360), x0 = (mu.w - pw) / 2, y0 = (mu.h - ph) / 2, top = 46, pad = 14;
+  const cols2 = Math.min(n, pw > 560 ? 5 : 4), rows2 = Math.ceil(n / cols2), sw = (pw - pad * 2) / cols2, sh = (ph - top - pad) / rows2;
+  return { x0, y0, pw, ph, slots: sp.P.map((P, k) => ({ P, x: x0 + pad + (k % cols2) * sw, y: y0 + top + Math.floor(k / cols2) * sh, w: sw, h: sh })) };
+}
+function muTrayTap(p) {
+  const T = mu.tray, L = muTrayLayout(T.sp);
+  if (p.x < L.x0 || p.x > L.x0 + L.pw || p.y < L.y0 || p.y > L.y0 + L.ph) { mu.tray = null; sfx('tick', 0.4, 0.03); return; }
+  const s = L.slots.find(s => p.x > s.x && p.x < s.x + s.w && p.y > s.y && p.y < s.y + s.h && save.bones[s.P.id]);
+  T.sel = s && T.sel !== s.P ? s.P : null; T.selT = 0; if (s) sfx('tick', 0.6, 0.03);
+}
+// one piece on its own, centred on (cx, cy) at S px a block: lost blocks are grey plaster, like on the skeleton
+function muPieceArt(c, sp, P, cx, cy, S, st) {
+  const w = P.mask[0].length, h = P.mask.length; let n = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; const X = P.x0 + x, Y = P.y0 + y, i = Y * sp.w + X;
+    const kept = st.m[n++] !== '0', v = (hash(X * 3 + sp.w, Y * 7 + 2) - 0.5) * 12, under = Y + 1 >= sp.h || !sp.g[i + sp.w];
+    const B = kept ? (sp.far[i] ? [150, 136, 110] : under ? BONE_D : BONE) : (sp.far[i] ? [110, 110, 108] : [158, 156, 150]);
+    c.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; c.fillRect(Math.round(cx + (x - w / 2) * S), Math.round(cy + (y - h / 2) * S), Math.ceil(S), Math.ceil(S)); }
+}
+function muDrawTray(c, sp, a) {
+  const L = muTrayLayout(sp), T = mu.tray, have = sp.P.filter(P => save.bones[P.id]).length, R = Math.round;
+  c.globalAlpha = a * 0.75; c.fillStyle = '#0c0604'; c.fillRect(0, 0, mu.w, mu.h); c.globalAlpha = a;
+  const x0 = R(L.x0), y0 = R(L.y0 + (1 - a) * 30), pw = R(L.pw), ph = R(L.ph), dy = y0 - R(L.y0);
+  // the crate, opened: plank walls round a velvet bed
+  c.fillStyle = '#3a2412'; c.fillRect(x0 - 8, y0 - 8, pw + 16, ph + 16);
+  for (let yy = y0 - 6; yy < y0 + ph + 6; yy += 14) { c.fillStyle = ((yy - y0) / 14 | 0) % 2 ? '#8a5a30' : '#7c4f29'; c.fillRect(x0 - 6, yy, pw + 12, 12); }
+  c.fillStyle = '#4a0c16'; c.fillRect(x0, y0, pw, ph); c.fillStyle = '#5e121e'; for (let yy = y0; yy < y0 + ph; yy += 6) c.fillRect(x0, yy, pw, 2); // velvet ribs
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x0, y0, pw, 4); c.fillRect(x0, y0, 4, ph);
+  c.font = '700 15px "Space Grotesk", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffe2a0';
+  c.fillText(`In the crate: ${have} of ${sp.P.length} pieces`, mu.w / 2, y0 + 20);
+  c.font = '600 10px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = 'rgba(234,223,206,.7)'; c.fillText('Find them all to see what it is · tap outside to close', mu.w / 2, y0 + 36);
+  for (const s of L.slots) {
+    const st = save.bones[s.P.id], cx = s.x + s.w / 2, cy = s.y + dy + (s.h - 26) / 2 + 2, on = T.sel === s.P;
+    c.fillStyle = on ? 'rgba(255,214,120,.16)' : 'rgba(0,0,0,.22)'; c.fillRect(R(s.x + 3), R(s.y + dy + 3), R(s.w - 6), R(s.h - 6));
+    if (!st) { c.strokeStyle = 'rgba(234,223,206,.25)'; c.setLineDash([4, 4]); c.lineWidth = 1.5; c.strokeRect(R(s.x + 8) + 0.5, R(s.y + dy + 8) + 0.5, R(s.w - 16), R(s.h - 16)); c.setLineDash([]);
+      c.font = '700 20px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = 'rgba(234,223,206,.3)'; c.fillText('?', cx, cy + 4); continue; }
+    const w = s.P.mask[0].length, h = s.P.mask.length, S = Math.max(1, Math.min(6, (s.w - 18) / w, (s.h - 40) / h));
+    c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(cx, cy + h * S / 2 + 3, w * S * 0.45, 3, 0, 0, Math.PI * 2); c.fill();
+    muPieceArt(c, sp, s.P, cx, cy, S, st);
+    if (on) { c.strokeStyle = `rgba(255,214,120,${0.6 + 0.3 * Math.sin(mu.t * 6)})`; c.lineWidth = 2; c.strokeRect(R(s.x + 4) + 0.5, R(s.y + dy + 4) + 0.5, R(s.w - 8), R(s.h - 8)); }
+    c.font = '700 11px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = '#f3e2c4'; c.fillText(pieceLabel(s.P), cx, s.y + dy + s.h - 22);
+    c.font = '600 10px "Space Grotesk", system-ui, sans-serif'; c.fillStyle = st.c >= 0.85 ? '#9fe8a8' : st.c >= 0.6 ? '#eadfce' : '#ffb08a';
+    c.fillText(`${Math.round(st.c * 100)}% kept · depth ${st.d}`, cx, s.y + dy + s.h - 9);
+  }
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.globalAlpha = 1;
 }
 function muPage(c, sp, k) {
   const w = mu.w, h = mu.h, L = muLayout(sp), have = sp.P.filter(P => save.bones[P.id]).length, shown = muShown(sp);
@@ -3601,7 +3772,7 @@ function muPage(c, sp, k) {
   c.font = `700 ${Math.min(13, pl.h * 0.42)}px "Space Grotesk", system-ui, sans-serif`;
   c.fillText(shown ? sp.name : have ? 'Unknown specimen' : 'Empty pedestal', w / 2, pl.y0 + pl.h * 0.38);
   c.font = `600 ${Math.min(9, pl.h * 0.3)}px "Space Grotesk", system-ui, sans-serif`; c.fillStyle = 'rgba(58,34,8,.8)';
-  c.fillText(shown ? 'tap to read' : `${have} of ${sp.P.length} pieces`, w / 2, pl.y0 + pl.h * 0.74);
+  c.fillText(shown ? 'tap to read' : have ? `${have} of ${sp.P.length} · tap the crate` : `${have} of ${sp.P.length} pieces`, w / 2, pl.y0 + pl.h * 0.74);
   // the velvet rope on its gold posts
   const ry = h - 12, py0 = ry - Math.min(46, h * 0.11), pxL = Math.max(18, L.px0 - 30), pxR = Math.min(w - 18, L.px1 + 30);
   c.strokeStyle = '#6e0c18'; c.lineWidth = 5; c.beginPath(); c.moveTo(pxL, py0 + 4); c.quadraticCurveTo(w / 2, py0 + 30, pxR, py0 + 4); c.stroke();
@@ -3784,7 +3955,7 @@ function soUi() {
 function sortClose(sellIt) {
   if (sellIt) {
     const q = soQuote();
-    shop.quote = { stone: 0, hard: 0, gold: 0, gem: q.em, ruby: q.ru, total: q.total, tip: q.tip };
+    shop.quote = { stone: 0, hard: 0, gold: 0, gem: q.em + bag.pocket.em, ruby: q.ru + bag.pocket.ru, total: q.total, tip: q.tip };
     shop.sortedT = 3; shop.sortedMsg = q.tip ? ['Order filled!', `${q.total} coins, ${q.tip} of it the tip.`] : q.clean ? ['A clean table!', `${q.total} coins, with ${q.bonus} extra.`] : [`${q.total} coins,`, `${q.bonus} of it for sorting.`];
     if (!sell()) { shop.quote = null; shop.sortedT = 0; }
   }
@@ -4271,7 +4442,7 @@ function geoDown(e) {
 }
 // the weak spot: a glowing fleck on the shell that shrinks away, then shows up somewhere else
 function geoNewSpot(g, L) {
-  const R = L.R * g.T.size, a = Math.random() * Math.PI * 2, d = R * rnd(0.2, 0.72);
+  const R = L.R * g.T.size, a = Math.random() * Math.PI * 2, d = R * rnd(0.48, 0.78); // v45: out toward the rim, where the cracks start
   g.spot = { x: L.cx + Math.cos(a) * d, y: L.cy + Math.sin(a) * d * 0.94, t: 0, life: 1.9 - g.hits * 0.12 };
 }
 const geoSpotR = sp => Math.max(9, 24 * (1 - sp.t / sp.life) + 6);
@@ -4305,16 +4476,22 @@ function geoHit(x, y, L) {
     }
     if (pts.length > 1) { const lp = pts[pts.length - 1]; if (lp[0] !== cx || lp[1] !== cy) pts.push([cx, cy]); g.cracks.push({ pts, w, t: 0 }); }
     mark(sx, sy, id); return pts; };
-  const inA = Math.atan2(L.cy - hy, L.cx - hx) + (Math.random() - 0.5) * 0.6, main = crack(hx, hy, inA, R * (perfect ? 0.75 : 0.5), perfect ? 2 : 1.6);
+  // v45 (Dexter): a crack starts at the geode's edge, on the side you struck, and runs in past where the pick landed. The
+  // strike knocks a chunk out of the rim there, and the crystal inside shows through the hole in the tier's colour.
+  const ja = g.lump[Math.floor(((a + Math.PI) / (Math.PI * 2)) * 24) % 24], rimR = R * Math.min(0.88, ja * 0.93), ex = L.cx + Math.cos(a) * rimR, ey = L.cy + Math.sin(a) * rimR * 0.94;
+  const inA = Math.atan2(L.cy - ey, L.cx - ex) + (Math.random() - 0.5) * 0.5, main = crack(ex, ey, inA, R * (perfect ? 0.85 : 0.6), perfect ? 2 : 1.6);
+  geoChip(g, L, R, a, ja, perfect);
   for (let f = 0; f < (perfect ? 3 : 1); f++) { if (main.length < 3) break; const q = main[1 + (Math.random() * (main.length - 2) | 0)]; crack(q[0], q[1], inA + (Math.random() < 0.5 ? -1 : 1) * rnd(0.7, 1.4), R * rnd(0.2, 0.4), 1); }
   const sc = g.T.shell;
   for (let n = 0; n < 10 + g.hits * 3; n++) gd.fx.push({ x: hx, y: hy, vx: Math.cos(a) * rnd(60, 260) + (Math.random() - 0.5) * 200, vy: -rnd(120, 360), g: 900, t: 0, life: rnd(0.5, 1), col: rgb(mixc(sc, [200, 190, 170], Math.random() * 0.5)), s: Math.random() < 0.3 ? 6 : 3 });
   for (let n = 0; n < 5; n++) gd.fx.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 80, vy: -20 - Math.random() * 40, t: 0, life: 0.9, smoke: 1, r: 8 + Math.random() * 8 });
-  if (perfect) { for (let n = 0; n < 16; n++) { const aa = Math.random() * Math.PI * 2; gd.fx.push({ x: hx, y: hy, vx: Math.cos(aa) * 260, vy: Math.sin(aa) * 260, g: 200, t: 0, life: 0.5, col: '#fff6d0', s: 3, glow: 1 }); } gd.tag = { text: 'PERFECT!', x: hx, y: hy - 26, t: 0, col: '#fff2c0' }; sfx('perfect', 1, 0.03); }
+  if (perfect) { for (let n = 0; n < 16; n++) { const aa = Math.random() * Math.PI * 2; gd.fx.push({ x: hx, y: hy, vx: Math.cos(aa) * 260, vy: Math.sin(aa) * 260, g: 200, t: 0, life: 0.5, col: '#fff6d0', s: 3, glow: 1 }); } gd.streak = (gd.streak || 0) + 1; gd.tag = { text: gd.streak > 1 ? `PERFECT x${gd.streak}!` : 'PERFECT!', x: hx, y: hy - 26, t: 0, col: gd.streak > 2 ? '#ffd36a' : '#fff2c0', big: 1 + Math.min(4, gd.streak) * 0.12 }; sfx('perfect', gd.streak, 0.03); }
+  else gd.streak = 0;
+  gd.freeze = perfect ? 0.085 : 0.045; // a beat of hit-stop: the world holds still for a few frames as the pick lands
   gd.shake = Math.min(14, (perfect ? 7 : 4) + g.hits * 1.5); buzz((perfect ? 30 : 16) + g.hits * 6);
   sfx('geoHit', k, 0.02);
   if (up) { // up a tier: the light through the cracks turns the new colour with a burst
-    g.tier++; if (C) C.tier = g.tier; g.up = 1; const T2 = GEO_TIERS[g.tier];
+    g.tier++; if (C) C.tier = g.tier; g.up = 1; g.cache = {}; const T2 = GEO_TIERS[g.tier];
     gd.flash = 0.25 + g.tier * 0.08; gd.flashCol = T2.hi;
     for (let n = 0; n < 20 + g.tier * 8; n++) { const aa = Math.random() * Math.PI * 2, v = rnd(120, 380); gd.fx.push({ x: L.cx + Math.cos(aa) * R * 0.5, y: L.cy + Math.sin(aa) * R * 0.5, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v - 60, g: 200, t: 0, life: 0.8, col: rgb(Math.random() < 0.5 ? T2.hi : T2.col), s: 3, glow: 1 }); }
     gd.tier = { text: `${T2.name.toUpperCase()}!`, t: 0, col: `rgb(${T2.hi})` };
@@ -4323,6 +4500,15 @@ function geoHit(x, y, L) {
   g.glow = 0.25 + 0.75 * k; g.pop = 1; persist();
   if (g.hits >= need) { g.phase = 'tense'; g.pt = 0; g.spot = null; g.reward = withRand(C ? C.rs : 1, () => geoReward(g.T, g.tier)); if (g.tier >= 2) sfx('geoTense', g.tier, 0.1); }
   else geoNewSpot(g, L);
+}
+// v45: the strike knocks a chunk out of the rim. The hole is painted into the shell (so it lasts), and the chunk itself
+// tumbles off and clatters on the bench.
+function geoChip(g, L, R, a, ja, perfect) {
+  g.holes = g.holes || [];
+  const rr = (perfect ? 0.2 : 0.145) + g.hits * 0.012, ux = Math.cos(a) * ja * 0.93, uy = Math.sin(a) * ja * 0.93 * 0.94;
+  g.holes.push({ ux, uy, rr, s: Math.random() * 100 | 0, t: 0 }); g.cache = {};
+  const ex = L.cx + ux * R, ey = L.cy + uy * R, sc = g.T.shell;
+  for (let n = 0; n < (perfect ? 7 : 4); n++) gd.fx.push({ x: ex, y: ey, vx: Math.cos(a) * rnd(60, 240) + (Math.random() - 0.5) * 120, vy: -rnd(160, 400), g: 1100, t: 0, life: rnd(1.6, 2.4), col: rgb(mixc(sc, [235, 225, 210], Math.random() * 0.4)), dk: rgb(mixc(sc, [16, 12, 10], 0.55)), s: GSP * (2 + (Math.random() * 3 | 0)), floor: 1, chunk: 1, in: rgb(GEO_TIERS[g.tier].col) });
 }
 function geoCollect() {
   const g = gd.cur, L = geoLayout(); if (!g || g.phase !== 'reveal') return;
@@ -4334,6 +4520,7 @@ function geoCollect() {
 }
 // ---- simulation ----
 function geoStep(dt) {
+  if (gd.freeze > 0) { gd.freeze -= dt; gd.t += dt * 0.2; return; } // v45: hit-stop
   gd.t += dt; gd.flash = Math.max(0, gd.flash - dt * 2.5); gd.shake *= Math.pow(0.001, dt);
   if (gd.msg) { gd.msg.t += dt; if (gd.msg.t > 2.6) gd.msg = null; }
   if (gd.tag) { gd.tag.t += dt; gd.tag.y -= dt * 30; if (gd.tag.t > 0.8) gd.tag = null; }
@@ -4353,7 +4540,7 @@ function geoStep(dt) {
     } else if (g.phase === 'split') { if (g.pt > 0.42) { g.phase = 'reveal'; g.pt = 0; } }
   }
   for (let k = gd.fx.length - 1; k >= 0; k--) { const f = gd.fx[k]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.g || 0) * dt; if (f.smoke) { f.vx *= 0.96; f.vy -= 10 * dt; }
-    if (f.floor && f.y > L.benchY && f.vy > 0) { f.y = L.benchY; f.vy *= -0.35; f.vx *= 0.6; if (Math.abs(f.vy) > 60 && f.coin) sfx('tink', 0.5, 0.03); }
+    if (f.floor && f.y > L.benchY && f.vy > 0) { f.y = L.benchY; f.vy *= -0.35; f.vx *= 0.6; if (Math.abs(f.vy) > 60 && (f.coin || f.chunk)) sfx('tink', f.chunk ? 0.25 : 0.5, 0.03); }
     if (f.t > f.life) gd.fx.splice(k, 1); }
 }
 function geoSplit(g, L) {
@@ -4428,6 +4615,13 @@ function geoPaintShell(c, g, cx, cy, R, side) {
     const a = Math.atan2(y, x), j = g.lump[Math.floor(((a + Math.PI) / (Math.PI * 2)) * 24) % 24], r = Math.hypot(x, y / 0.94) / (n * j);
     if (r > 1) continue;
     if (side) { const cut = g.cut[clamp(Math.floor((y + n) / (2 * n) * 40), 0, 39)] * n; if (side < 0 ? x > cut : x <= cut) continue; }
+    // v45: a chipped-out hole shows the crystal lining in the tier's colour: a pale broken edge, then facets
+    let hole = null; if (g.holes) for (const h of g.holes) { const d = Math.hypot(x / n - h.ux, y / n - h.uy) / (h.rr * (0.82 + 0.36 * hash((x >> 1) + h.s, y >> 1))); if (d < 1) { hole = { d, h }; break; } }
+    if (hole) { const d = hole.d, h = hole.h; let col;
+      if (d > 0.8) col = mixc(sc, [250, 242, 228], 0.45);
+      else if (d > 0.62) col = mixc(T2.hi, [255, 255, 255], 0.25);
+      else { const fa = Math.atan2(y / n - h.uy, x / n - h.ux), f = ((fa / (Math.PI * 2) + 0.5) * 9 + h.s * 0.13) % 1; col = mixc(T2.hi, T2.col, 0.35 + 0.5 * (d / 0.62)); col = f < 0.5 ? mixc(col, [255, 255, 255], 0.18) : mixc(col, [0, 0, 0], 0.22); if (d < 0.22) col = mixc(T2.col, [10, 6, 14], 0.55); if (hash(x * 5 + h.s, y * 3) > 0.94) col = [255, 255, 255]; }
+      c.fillStyle = rgb(col); c.fillRect((ox + x) * GSP, (oy + y) * GSP, GSP, GSP); continue; }
     // a lumpy ball lit from the top left, in five flat steps like pixel art
     const nx = x / (n * j), ny = y / (n * j), nz = Math.sqrt(Math.max(0, 1 - r * r)), bump = (vnoise(x * 0.18 + g.seed, y * 0.18) - 0.5) * 0.5;
     let sh = clamp(-0.5 * nx - 0.6 * ny + 0.62 * nz + bump, 0, 1); sh = Math.round(sh * 4) / 4;
@@ -4463,6 +4657,13 @@ function geoDraw() {
         c.beginPath(); for (let i = 0; i < n; i++) { const [x, y] = cr.pts[i]; i ? c.lineTo(x, y) : c.moveTo(x, y); }
         c.strokeStyle = '#120c0a'; c.lineWidth = GSP * (cr.w + 0.6); c.stroke();
         if (g.glow > 0.05) { c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = `rgba(${T2.col},${0.22 * g.glow})`; c.lineWidth = GSP * (cr.w + 2.5 + g.glow * 2); c.stroke(); c.strokeStyle = `rgba(${T2.col},${Math.min(1, g.glow * 1.3)})`; c.lineWidth = GSP * cr.w * 0.9; c.stroke(); c.strokeStyle = `rgba(${T2.hi},${Math.min(1, g.glow)})`; c.lineWidth = Math.max(1, GSP * cr.w * 0.35); c.stroke(); c.restore(); } }
+      if (g.holes) { // v45: light glinting in the chipped holes, and in the last moment, beams out of them
+        c.save(); c.globalCompositeOperation = 'lighter';
+        for (const h of g.holes) { const hx = L.cx + h.ux * R, hy = L.cy + h.uy * R, ha = Math.atan2(h.uy, h.ux);
+          for (let k = 0; k < 3; k++) { const on = Math.sin(gd.t * (3 + k) + h.s + k * 2); if (on < 0.55) continue; const q = hash(h.s + k, (gd.t * 0.5 | 0)) - 0.5, q2 = hash(k, h.s) - 0.5; c.fillStyle = `rgba(255,255,255,${(on - 0.55) * 2})`; c.fillRect(Math.round((hx + q * h.rr * R) / GSP) * GSP, Math.round((hy + q2 * h.rr * R) / GSP) * GSP, GSP, GSP); }
+          if (g.phase === 'tense') { const len = R * (0.35 + (g.phase === 'tense' ? g.wob * (0.8 + g.tier * 0.25) : 0.1 * g.glow)), w2 = h.rr * R * 0.7, al = g.phase === 'tense' ? 0.25 + g.tier * 0.06 : 0.08;
+            c.fillStyle = `rgba(${T2.hi},${al})`; c.beginPath(); c.moveTo(hx + Math.cos(ha + 1.57) * w2, hy + Math.sin(ha + 1.57) * w2); c.lineTo(hx + Math.cos(ha) * len + Math.cos(ha + 1.57) * w2 * 1.8, hy + Math.sin(ha) * len + Math.sin(ha + 1.57) * w2 * 1.8); c.lineTo(hx + Math.cos(ha) * len - Math.cos(ha + 1.57) * w2 * 1.8, hy + Math.sin(ha) * len - Math.sin(ha + 1.57) * w2 * 1.8); c.lineTo(hx - Math.cos(ha + 1.57) * w2, hy - Math.sin(ha + 1.57) * w2); c.fill(); } }
+        c.restore(); }
       if (g.phase === 'tense' && g.tier >= 2) { // beams breaking out
         c.save(); c.globalCompositeOperation = 'lighter';
         for (let k = 0; k < 3 + g.tier; k++) { const a = hash(k, g.seed) * Math.PI * 2 + gd.t * 0.6, len = R * (1.4 + g.wob * 1.5); c.fillStyle = `rgba(${T2.hi},${0.18 * g.wob})`; c.beginPath(); c.moveTo(L.cx, L.cy); c.lineTo(L.cx + Math.cos(a - 0.08) * len, L.cy + Math.sin(a - 0.08) * len); c.lineTo(L.cx + Math.cos(a + 0.08) * len, L.cy + Math.sin(a + 0.08) * len); c.fill(); }
@@ -4509,7 +4710,7 @@ function geoDraw() {
   geoDrawLuck(c, L);
   geoDrawFx(c, L);
   if (gd.flash > 0 && g) { c.fillStyle = `rgba(${gd.flashCol || GEO_TIERS[g.tier].hi},${Math.min(0.8, gd.flash)})`; c.fillRect(0, 0, W2, H2); }
-  if (gd.tag) geoText(c, gd.tag.text, gd.tag.x, gd.tag.y, 15, gd.tag.col, Math.min(1, (0.8 - gd.tag.t) * 4), true);
+  if (gd.tag) geoText(c, gd.tag.text, gd.tag.x, gd.tag.y, Math.round(15 * (gd.tag.big || 1)), gd.tag.col, Math.min(1, (0.8 - gd.tag.t) * 4), true);
   if (gd.tier && g) { const k = gd.tier.t, sc = 1 + Math.max(0, 0.3 - k) * 2; c.save(); c.translate(L.cx, L.cy - L.R * 0.15); c.scale(sc, sc); geoText(c, gd.tier.text, 0, 0, 26, gd.tier.col, Math.min(1, (1.2 - k) * 3), true); c.restore(); }
   if (gd.msg && !(g && (g.phase === 'reveal' || g.phase === 'split'))) { const a = Math.min(1, gd.msg.t * 5, (2.6 - gd.msg.t) * 2); geoText(c, gd.msg.text, L.cx, Math.min(gd.H - 16, L.benchY + 56), 15, gd.msg.col, a, true); }
 }
@@ -4584,6 +4785,7 @@ function geoDrawFx(c, L) {
     c.globalAlpha = f.coin ? Math.min(1, a * 3) : a;
     if (f.coin) { const w = Math.max(1, Math.abs(Math.cos(gd.t * 9 + f.ph)) * 6); c.fillStyle = '#b8862e'; c.fillRect(f.x - w / 2, f.y - 3, w, 6); c.fillStyle = '#ffe08a'; c.fillRect(f.x - w / 2, f.y - 3, Math.max(1, w - 2), 2); }
     else if (f.glow) continue; // drawn together below
+    else if (f.chunk) { const X = Math.round(f.x / GSP) * GSP, Y = Math.round(f.y / GSP) * GSP; c.fillStyle = f.dk; c.fillRect(X - 1, Y - 1, f.s + 2, f.s + 2); c.fillStyle = f.col; c.fillRect(X, Y, f.s, f.s); c.fillStyle = f.in; c.fillRect(X + f.s - GSP, Y + f.s - GSP, GSP, GSP); }
     else { c.fillStyle = f.col; c.fillRect(Math.round(f.x / GSP) * GSP, Math.round(f.y / GSP) * GSP, f.s, f.s); }
   }
   c.globalCompositeOperation = 'lighter'; // v43: all the glowing sparks in one go (one blend switch, not one per spark)
@@ -4801,8 +5003,14 @@ function stepPick() {
   // v43: the chisel no longer turns itself. It holds the angle you set: twist a second finger around the first one
   // (or use the mouse wheel) to turn it.
   if (pick.tool === 'chisel' && pick.held) {
-    const e = wrapA(pick.aim - pick.th); pick.w += (e * 1500 - pick.w * 70) * DT; // a firm wrist: pulling back doesn't swing it round
+    const e = wrapA(pick.aim - pick.th); pick.w += (e * 2600 - pick.w * 95) * DT; // v45: snappier. A firm wrist: pulling back doesn't swing it round
   }
+  // v45: the drill holds its angle like the chisel: twist a second finger round the first (or use the mouse wheel) to
+  // turn it. (Steering it by pushing was tried: turning the drill moves its grip, which fed back into the steering.)
+  if (pick.tool === 'drill' && pick.held) {
+    const e = wrapA(pick.aim - pick.th); pick.w += (e * 2000 - pick.w * 85) * DT;
+  }
+  if (pick.tool === 'vacuum' && pick.held) pick.w *= Math.exp(-2.5 * DT); // it hangs from your hand, nozzle down, and settles
   // v40: the fist turns its knuckles toward the nearest wall too, a looser wrist than the chisel's
   if (pick.tool === 'fist' && pick.held) {
     const g = wpt(0, 0), gv = pvel(g.rx, g.ry), fs = Math.hypot(gv.x, gv.y);
@@ -4856,8 +5064,8 @@ function stepPick() {
   // v42: never stuck. If the tool has been touching rock while your finger is well away from the grip (in open air) for
   // a moment, it goes ghostly for a fraction of a second and slides straight out toward the finger. The shovel does
   // this almost at once, so it just glides over everything.
-  if (pick.held && fingerCur && !(pick.ghost > 0)) {
-    const g = wpt(0, 0), far = Math.hypot(fingerCur.x - g.x, fingerCur.y - g.y), sc = isScoop(), ch = pick.tool === 'chisel';
+  if (pick.held && fingerCur && !(pick.ghost > 0) && pick.tool !== 'drill') { // (v45: not the drill: it's meant to push into rock, and only its point collides)
+    const g = wpt(0, 0), far = Math.hypot(fingerCur.x - g.x, fingerCur.y - g.y), sc = isScoop() || pick.tool === 'vacuum', ch = pick.tool === 'chisel' || pick.tool === 'drill';
     if (pick.touchAny && far > (sc || ch ? 30 : 40) && !solidPx(fingerCur.x, fingerCur.y)) pick.trapT = (pick.trapT || 0) + DT; else pick.trapT = 0;
     if (pick.trapT > (sc ? 0.12 : ch ? 0.15 : 0.28)) { pick.ghost = sc ? 0.2 : 0.25; pick.trapT = 0; pick.spikePrev = []; }
   }
@@ -4868,6 +5076,7 @@ function stepPick() {
   // --- the spike: the only part that breaks stone. Check its point first, then the rest of its edge.
   let touching = false;
   if (pick.tool === 'chisel') chiselTip(blocks);
+  else if (pick.tool === 'drill') drillTip(blocks);
   for (let j = 0; j < pick.spike.length && !pick.stuck && pick.tool === 'pick'; j++) {
     const loc = pick.spike[j];
     let tip = wpt(loc.a, loc.b);
@@ -5017,7 +5226,7 @@ function shovelRocks() {
     if (r.sh) {
       const up = r.sh.s * ny;
       // over the pouch's opening, what's on the blade slides in
-      if (Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < 45 + r.r && bag.count < bagMax()) { r.feed = 3; r.noFeed = 0; delete r.sh; continue; }
+      if (Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < 45 + r.r && !bagFull()) { r.feed = 3; r.noFeed = 0; delete r.sh; continue; }
       if (!pick.held && Math.random() < 0.05) { delete r.sh; continue; } // let go of the shovel and its load spills // y of the face's normal on the side the rock is on (negative = facing up)
       if (up > -0.3 || r.held || r.inside) { const v = pvel(r.x - pick.cx, r.y - pick.cy); r.px = r.x - v.x * DT; r.py = r.y - v.y * DT; delete r.sh; continue; }
       const p = wpt(r.sh.a, r.sh.b), v = pvel(p.rx, p.ry);
@@ -5034,10 +5243,116 @@ function shovelRocks() {
   }
 }
 
+// ---------- v45: the drill. It bores through anything but bedrock, dark rock included, but it gets hot: the harder the
+// rock, the faster. Past the red line it seizes up and won't turn again until it has cooled down. ----------
+var drill = { heat: 0, jam: false, boring: 0, spin: 0, dark: new Map(), warnT: 0, lastBore: 0 };
+const drillLv = () => lvOf('drill'), drillHeatMul = () => drillLv().heat * (1 - 0.08 * rankSum('drill'));
+const DRILL_HEAT = { 1: 0.1, 3: 0.12, 6: 0.14, 7: 0.16, 8: 0.1, 5: 0.2, 2: 0.3 }; // heat per second of boring, by rock
+function drillTip(blocks) {
+  const D = drill, Lv = drillLv(), loc = pick.tipLoc, tp = pick.spikePrev[0];
+  let tip = wpt(loc.a, loc.b); const ux = Math.cos(pick.th), uy = Math.sin(pick.th);
+  D.boring = 0;
+  if (pick.held && !D.jam) {
+    D.spin += DT * 46;
+    const bx = tip.x + ux * 3, by = tip.y + uy * 3, rad = CS * 0.95, cx = Math.floor(bx / CS), cy = Math.floor(by / CS);
+    const hf = D.heat > 0.7 ? Math.max(0.35, 1 - (D.heat - 0.7) * 1.8) : 1, rate = 5.5 * Lv.speed * hf; // it slows as it gets too hot
+    let hot = 0;
+    for (let gy = cy - 2; gy <= cy + 2; gy++) for (let gx = cx - 2; gx <= cx + 2; gx++) {
+      if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+      const i = gy * cols + gx, m = grid[i]; if (!m || m === 9) continue;
+      if (Math.hypot(gx * CS + CS / 2 - bx, gy * CS + CS / 2 - by) > rad + CS * 0.5) continue;
+      hot = Math.max(hot, DRILL_HEAT[m] || 0.1); D.boring = m === 2 ? 2 : Math.max(D.boring, 1);
+      if (m === 2) { // dark rock: ground away slowly, with sparks
+        const v = (D.dark.get(i) || 0) + rate * 0.42 * DT; D.dark.set(i, v);
+        if (Math.random() < 0.08) spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, -ux * 300, -uy * 300, 1, false);
+        if (v >= 1.4) { D.dark.delete(i); grid[i] = 0; broken++; markDirty(gx, gy); if (Math.random() < 0.3) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -ux * 120 + (Math.random() - 0.5) * 100, -uy * 120 - 80, 2); spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, -ux * 300, -uy * 300, 4, false); }
+      } else damageCell(gx, gy, rate * (m === 5 ? 0.6 : 1) * DT, -ux * 260, -uy * 260);
+    }
+    if (D.boring) {
+      D.heat = Math.min(1, D.heat + hot * drillHeatMul() * DT); D.lastBore = tNow;
+      if (Math.random() < 0.25) { const c = MAT[matAt(bx, by)] ? MAT[matAt(bx, by)].c : [150, 140, 130]; spawnDust(tip.x, tip.y, -ux * 260 + (Math.random() - 0.5) * 200, -uy * 260 - 60, 1, `rgb(${c[0] + 40},${c[1] + 36},${c[2] + 30})`); }
+      shake = Math.max(shake, 1.2 + D.boring * 0.6); if (Math.random() < 0.02) buzz(12);
+      sfx('drill', D.heat, 0.07);
+      if (D.heat >= 1) { // seized
+        D.jam = true; sfx('overheat', 1, 0.3); buzz(160); shake = Math.min(10, shake + 4);
+        spawnSmoke(tip.x, tip.y, 10); spawnSparks(tip.x, tip.y, -ux * 200, -uy * 200, 16, true);
+        popups.push({ x: tip.x, y: Math.max(40, tip.y - 70), text: 'Overheated! Let it cool down', t: 0, big: true });
+      }
+    } else sfx('drillIdle', D.heat, 0.11);
+  }
+  if (!tp) return;
+  const hit = march(tp.x, tp.y, tip.x, tip.y); if (!hit) return;
+  const o = pushOut(hit.sx, hit.sy); if (blocks && !blocks(o.nx, o.ny)) return;
+  if (!solidPx(tp.x, tp.y)) { pick.cx += hit.fx - tip.x; pick.cy += hit.fy - tip.y; tip = wpt(loc.a, loc.b); contact(tip, o.nx, o.ny, 0, 0.02, 0.25); }
+  else contact(tip, o.nx, o.ny, o.depth, 0.02, 0.2);
+  pick.touchAny = true;
+  if (D.jam && pick.held && Math.random() < 0.004) sfx('clang', 0.15, 0.2);
+}
+// cooling: always, a little faster once it's put down, and much faster with the water jacket
+function drillCool(dt) {
+  const D = drill; if (!(save.lv.drill > 0)) return;
+  const working = pick.tool === 'drill' && tNow - D.lastBore < 0.1;
+  if (!working) D.heat = Math.max(0, D.heat - dt * (pick.tool === 'drill' && pick.held ? 0.07 : 0.12) * (D.jam ? 2 : 1) * drillLv().cool); // a seized motor sheds heat faster (it's off)
+  if (D.jam && D.heat < 0.35) { D.jam = false; sfx('click', 1, 0.05); sfx('drillIdle', 0, 0.05); if (pick.tool === 'drill') { const t = wpt(pick.tipLoc.a, 0); popups.push({ x: t.x, y: Math.max(40, t.y - 30), text: 'Cool enough: drill away', t: 0 }); } }
+  if (pick.tool !== 'drill') return;
+  const m = wpt(-pick.Ld * 0.05, -pick.Ld * 0.08 * (Math.cos(pick.th) < 0 ? -1 : 1));
+  if (D.heat > 0.6 && Math.random() < (D.heat - 0.6) * dt * 30) spawnSmoke(m.x, m.y - 4, 1);
+  if (save.lv.drill >= 2 && D.heat > 0.35 && Math.random() < dt * 6 * D.heat) { smoke.push({ x: m.x, y: m.y - 6, vx: (Math.random() - 0.5) * 30, vy: -70 - Math.random() * 40, r: 3, t: 0, life: 0.7, shade: 236 }); if (Math.random() < 0.1) sfx('sizzle', 0.3, 0.3); }
+  if (D.heat > 0.8 && !D.jam && (D.warnT -= dt) <= 0) { D.warnT = 0.42 - (D.heat - 0.8) * 1.2; sfx('heatBeep', D.heat, 0.1); }
+  if (D.jam && Math.random() < dt * 2) sfx('sizzle', 0.4, 0.2);
+  if (!D.jam && !(pick.held && tNow - D.lastBore < 0.1)) D.spin += dt * (pick.held ? 30 : 0);
+}
+// ---------- v45: the vacuum. A nozzle on a hose that runs back into the pouch: loose rocks in front of it are sucked
+// in, thunk along the hose and drop into the pouch. ----------
+const vac = { q: [], t: 0 };
+const vacLv = () => lvOf('vacuum'), vacReach = () => vacLv().R + 12 * rankSum('vacuum');
+function vacuumStep() {
+  // what's in the hose rides along it and comes out at the pouch
+  for (let k = vac.q.length - 1; k >= 0; k--) { const it = vac.q[k]; it.t += DT / it.T; if (it.t < 1) continue;
+    vac.q.splice(k, 1); const r = it.r, M = bag.mouth; r.x = r.px = M.x; r.y = r.py = M.y - 2; r.held = false; delete r.sh; r.feed = 3; r.noFeed = 0; if (rocks.length < MAX_ROCKS) rocks.push(r); sfx('vacPlop', 1, 0.05); }
+  if (pick.tool !== 'vacuum' || !pick.held || dyn.mode) return;
+  const L = pick.Lv, mo = wpt(L + 2, 0), ux = Math.cos(pick.th), uy = Math.sin(pick.th), R = vacReach(), pw = vacLv().pow, filt = vacLv().filter;
+  const room = Math.floor(bagMax() - (bag.used || 0)) - vac.q.length;
+  sfx('vac', room > 0 ? 1 : 0.4, 0.14);
+  if (room <= 0) { if ((vac.t -= DT) <= 0) { vac.t = 1.5; popups.push({ x: mo.x, y: Math.max(40, mo.y - 30), text: 'The pouch is full', t: 0 }); } return; }
+  let took = 0;
+  for (let k = rocks.length - 1; k >= 0; k--) { const r = rocks[k];
+    if (r.inside || r.held || r.sh || r.feed > 0) continue;
+    if (filt && !valuable(r)) continue;
+    const dx = mo.x - r.x, dy = mo.y - r.y, d = Math.hypot(dx, dy) || 1; if (d > R) continue;
+    if (d > 16 && (-dx * ux - dy * uy) / d < 0.25) continue; // only what's in front of the nozzle
+    if (d < 9 + r.r && took < 2 && room - took > 0) { // in it goes
+      rocks.splice(k, 1); took++;
+      const hl = Math.hypot(bag.mouth.x - mo.x, bag.mouth.y - mo.y);
+      vac.q.push({ r, t: 0, T: 0.3 + hl / 1400 }); sfx('vacThunk', 1, 0.04); buzz(6); continue;
+    }
+    const a = pw * (1800 + 4200 * (1 - d / R)) * DT * DT;
+    r.px -= dx / d * a; r.py -= dy / d * a; r.px += (r.x - r.px) * 0.04; r.py += (r.y - r.py) * 0.04; // pulled in, and steadied so it doesn't orbit
+  }
+  // dust and smoke drift in too
+  if (Math.random() < 0.3) { const a = pick.th + (Math.random() - 0.5) * 1.6, dd = R * (0.5 + Math.random() * 0.5); dust.push({ x: mo.x + Math.cos(a) * dd, y: mo.y + Math.sin(a) * dd, vx: -Math.cos(a) * dd * 3, vy: -Math.sin(a) * dd * 3 - 40, t: 0, life: 0.3, size: 2, col: 'rgba(200,190,175,.6)' }); }
+}
+// where the hose runs: from the back of the nozzle, sagging, to the pouch's mouth
+function hosePts() {
+  const a = wpt(-6, 0), b = bag.mouth, d = Math.hypot(b.x - a.x, b.y - a.y), sag = 30 + d * 0.22;
+  const c = { x: (a.x + b.x) / 2, y: Math.max(a.y, b.y) + sag }; return { a, b, c };
+}
+const qAt = (h, t) => { const u = 1 - t; return { x: u * u * h.a.x + 2 * u * t * h.c.x + t * t * h.b.x, y: u * u * h.a.y + 2 * u * t * h.c.y + t * t * h.b.y }; };
+function drawHose() {
+  if (!(save.lv.vacuum > 0) || pick.tool !== 'vacuum' || dyn.mode || !bag.mouth) return;
+  const h = hosePts(); ctx.lineCap = 'round';
+  const path = () => { ctx.beginPath(); ctx.moveTo(h.a.x, h.a.y); ctx.quadraticCurveTo(h.c.x, h.c.y, h.b.x, h.b.y); };
+  path(); ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 9; ctx.stroke();
+  path(); ctx.strokeStyle = '#4a5a52'; ctx.lineWidth = 6; ctx.stroke();
+  path(); ctx.strokeStyle = 'rgba(160,190,175,.5)'; ctx.lineWidth = 6; ctx.setLineDash([2, 5]); ctx.lineDashOffset = -tNow * (pick.held ? 40 : 0); ctx.stroke(); ctx.setLineDash([]);
+  for (const it of vac.q) { const p = qAt(h, it.t), s = it.r.r + 2; ctx.fillStyle = '#1a1410'; ctx.beginPath(); ctx.arc(p.x, p.y, s + 1.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5c6e64'; ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = it.r.col; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(p.x, p.y, s * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+}
 function pickCapsules() {
   const L = (a, b) => wpt(a, b);
   if (pick.tool === 'fist') { const c = L(0, 0); return [[c, c, pick.rf]]; }
   if (pick.tool === 'chisel') return [[L(-6, 0), L(pick.Lc, 0), 3]];
+  if (pick.tool === 'drill') return [[L(-pick.Ld * 0.2, 0), L(pick.Ld, 0), 4]];
+  if (pick.tool === 'vacuum') return [[L(0, 0), L(pick.Lv * 0.8, 0), 4]];
   if (isScoop()) return [[L(-pick.Ls * 0.2, 0), L(pick.blade0, 0), 3], [L(pick.blade0, 0), L(pick.blade1, 0), 2.5]];
   const { Lg, Lb, hf, thk } = pick;
   return [
@@ -5074,7 +5389,7 @@ function stepRocks() {
   if (grabAt && grabPtr !== null && Math.hypot(grabAt.x - bag.mouth.x, grabAt.y - bag.mouth.y) < 26 + bag.gap) {
     for (const r of rocks) if (r.held) { r.held = false; r.feed = 3; r.px = r.x - (r.x - r.px) * 0.3; r.py = r.y - (r.y - r.py) * 0.3; }
   }
-  const magR = save.lv.magnet && bag.cen.x >= 0 && !bag.spill && bag.count < bagMax() && bag.carry === null ? lvOf('magnet').R + 15 * rankSum('magnet') : 0;
+  const magR = save.lv.magnet && bag.cen.x >= 0 && !bag.spill && !bagFull() && bag.carry === null ? lvOf('magnet').R + 15 * rankSum('magnet') : 0;
   for (let k = 0; k < n; k++) {
     const r = rocks[k];
     let vx = (r.x - r.px) * 0.9985, vy = (r.y - r.py) * 0.9985;
@@ -5091,8 +5406,9 @@ function stepRocks() {
     }
     if (!r.inside && !r.held) {
       if (r.noFeed > 0) r.noFeed -= DT;
-      else if (!bag.spill && bag.count < bagMax() && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap + 4) r.feed = Math.max(r.feed || 0, 1.5);
-      if (r.feed > 0 && !bag.spill && bag.count < bagMax()) { r.feed -= DT; feedRock(r); } else if (bag.count >= bagMax()) r.feed = 0;
+      else if (!bag.spill && (!bagFull() || (r.gem && pouchLv().pocket)) && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap + 4) r.feed = Math.max(r.feed || 0, 1.5);
+      const fits = !bagFull() || (r.gem && pouchLv().pocket);
+      if (r.feed > 0 && !bag.spill && fits) { r.feed -= DT; feedRock(r); } else if (!fits) r.feed = 0;
     }
     r.ix = r.x; r.iy = r.y; r.touch = false; r.floor = false;
   }
@@ -5125,7 +5441,8 @@ function stepRocks() {
   }
   // the pickaxe's handle passes through loose rocks; only the head shoves them, so swings don't snag on rubble
   const caps = pick.tool === 'pick' ? pickCapsules().slice(1) : pickCapsules();
-  let count = 0, gold = 0, gems = 0, rubies = 0, fos = 0, area = 0;
+  let count = 0, gold = 0, gems = 0, rubies = 0, fos = 0, area = 0, used = 0;
+  const pack = pouchLv().pack || 1, pocket = pouchLv().pocket;
   for (let k = 0; k < n; k++) {
     const r = rocks[k];
     const bx0 = r.x, by0 = r.y;
@@ -5145,8 +5462,12 @@ function stepRocks() {
       if (r.floor && !r.inside && vx * vx + vy * vy < 0.02) { vx = 0; vy = Math.min(vy, 0); }
       r.px = r.x - vx; r.py = r.y - vy;
     }
+    // v46: in the sack rocks pack down a little (more with each level); out of it they ease back to full size
+    { const r0 = r.r0 || (r.r0 = r.r), want = r.inside ? r0 * pack : r0;
+      if (Math.abs(r.r - want) > 0.01) { const nr = r.r + (want - r.r) * 0.08, f = nr / r.r; r.r = nr; for (let j = 0; j < r.shape.length; j++) r.shape[j] *= f; } }
+    if (r.inside && r.gem && pocket && !r.pocketed) { r.pocketed = true; pocketIn(r); }
     if (r.inside) {
-      count++; area += r.r * r.r * 3.4; if (r.ore) gold++; if (r.gem && !r.ruby) gems++; if (r.ruby) rubies++;
+      count++; area += r.r * r.r * 3.4; used += roomOf(r); if (r.ore) gold++; if (r.gem && !r.ruby) gems++; if (r.ruby) rubies++;
       // inside a soft pouch a rock can't rattle around fast; cap its speed relative to the pouch
       if (bag.vmx !== undefined) {
         const rx = r.x - r.px - bag.vmx, ry = r.y - r.py - bag.vmy, rv = Math.hypot(rx, ry), RC = 260 * DT;
@@ -5156,6 +5477,7 @@ function stepRocks() {
   }
   for (let k = rocks.length - 1; k >= 0; k--) {
     const r = rocks[k];
+    if (r.pocketed && r.inside) { rocks.splice(k, 1); continue; } // tucked into the gem pocket
     if (!isFinite(r.x) || !isFinite(r.y) || r.y > H + 60) { rocks.splice(k, 1); continue; }
     // the lava pit takes anything that isn't in the pouch
     if (!r.inside && !r.held && r.x < 0 && inLava(r.x, r.y + r.r)) {
@@ -5163,7 +5485,7 @@ function stepRocks() {
       spawnSmoke(r.x, r.y - 2, 3); spawnSparks(r.x, r.y, 0, -300, 6, true); buzz(6); lavaBubble(r.x, true); sfx('sploosh', 0.45 + r.r / 14, 0.05);
     }
   }
-  bag.count = count; bag.gold = gold; bag.gems = gems; bag.rubies = rubies;
+  bag.count = count; bag.gold = gold; bag.gems = gems; bag.rubies = rubies; bag.used = used;
   bag.insideArea = area;
   const target = clamp(Math.sqrt(1 + area * 1.15 / bag.baseArea), 1, 4.5);
   bag.growth += (target - bag.growth) * 0.01;
@@ -5200,8 +5522,10 @@ function step() {
   if (!dyn.mode) stepPick();
   stepItems();
   stepBag();
+  siftStep();
   stepRocks();
   shovelRocks();
+  vacuumStep();
 }
 
 // ---------- dynamite ----------
@@ -5435,8 +5759,24 @@ function drawTool() {
   const G0 = wpt(0, 0);
   if (pick.tool === 'fist') drawSprite(ctx, sprGet('fist', sprFist), G0.x, G0.y, pick.th, Math.max(TAP, Math.round(pick.rf * 2.4 / 14 * 2) / 2));
   else if (pick.tool === 'chisel') { const L = Math.round(pick.Lc / TAP); drawSprite(ctx, sprGet('chisel:' + L, () => sprChisel(L)), G0.x, G0.y, pick.th); }
+  else if (pick.tool === 'drill') { const fl = Math.cos(pick.th) < 0, hq = Math.round(drill.heat * 10) / 10, ph = Math.floor(drill.spin) % 3, L = Math.round(pick.Ld);
+    drawSprite(ctx, sprGet(`drill:${L}:${hq}:${fl}:${ph}`, () => sprDrill(L, hq, fl, ph)), G0.x, G0.y, pick.th);
+    if (drill.heat > 0.45) { const t = wpt(pick.Ld * 0.8, 0), k = (drill.heat - 0.45) / 0.55, r = 8 + k * 18, rg = ctx.createRadialGradient(t.x, t.y, 1, t.x, t.y, r); rg.addColorStop(0, `rgba(255,${120 + (1 - k) * 60 | 0},40,${k * 0.55})`); rg.addColorStop(1, 'rgba(255,80,20,0)'); ctx.fillStyle = rg; ctx.fillRect(t.x - r, t.y - r, r * 2, r * 2); }
+    drawDrillGauge(); }
+  else if (pick.tool === 'vacuum') { const L = Math.round(pick.Lv); drawSprite(ctx, sprGet('vac:' + L, () => sprVacuum(L)), G0.x, G0.y, pick.th);
+    if (pick.held) { const m = wpt(L, 0), R = vacReach(); ctx.strokeStyle = 'rgba(220,235,230,.10)'; ctx.lineWidth = 1; ctx.setLineDash([3, 6]); for (const da of [-0.6, 0, 0.6]) { const a = pick.th + da; ctx.lineDashOffset = tNow * 60; ctx.beginPath(); ctx.moveTo(m.x + Math.cos(a) * R, m.y + Math.sin(a) * R); ctx.lineTo(m.x + Math.cos(a) * 8, m.y + Math.sin(a) * 8); ctx.stroke(); } ctx.setLineDash([]); } }
   else if (isScoop()) { const sv = pick.tool === 'sieve'; drawSprite(ctx, sprGet('shovel:' + Math.round(pick.Ls) + sv, () => sprShovel(pick.Ls, pick.blade0, pick.blade1, sv)), G0.x, G0.y, pick.th); }
   fingerGuide();
+}
+// v45: the drill's heat gauge, over the drill: green, then amber, then red past the line where it starts to slow
+function drawDrillGauge() {
+  const D = drill; if (!pick.held && D.heat < 0.05) return;
+  const g = wpt(pick.Ld * 0.2, 0), w = 44, h = 6, x = Math.round(g.x - w / 2), y = Math.round(Math.max(14, g.y - pick.Ld * 0.42 - 16));
+  ctx.fillStyle = 'rgba(12,8,6,.85)'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+  const k = D.heat, col = D.jam ? (Math.sin(tNow * 14) > 0 ? '#ff3a20' : '#7a1408') : k < 0.5 ? '#7ad06a' : k < 0.8 ? '#f0b440' : '#ff5a2a';
+  ctx.fillStyle = '#3a2a20'; ctx.fillRect(x, y, w, h); ctx.fillStyle = col; ctx.fillRect(x, y, Math.round(w * k), h);
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x + Math.round(w * 0.8), y - 2, 1, h + 4);
+  if (D.jam || k > 0.8) { ctx.font = '700 10px "Space Grotesk", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = D.jam ? '#ff8a6a' : '#ffd08a'; ctx.fillText(D.jam ? 'TOO HOT' : 'HOT', x + w / 2, y - 3); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; }
 }
 function drawPick() {
   const ux = Math.cos(pick.th), uy = Math.sin(pick.th), nx = -uy, ny = ux;
@@ -5497,77 +5837,161 @@ function bagPath() {
   for (let i = 0; i < N; i++) { const a = P[i], b = P[(i + 1) % N]; ctx.quadraticCurveTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2); }
   ctx.closePath();
 }
-function drawBagBack() { bagPath(); ctx.fillStyle = 'rgb(26,18,12)'; ctx.fill(); }
-function drawBagFront() {
-  const P = bag.pts, N = bag.N, a = bag.alpha, b = bag.bbox;
-  // cloth
-  ctx.save();
-  ctx.globalAlpha = a * 0.92;
-  bagPath();
-  const gr = ctx.createRadialGradient(bag.cen.x - (b.x1 - b.x0) * 0.15, bag.cen.y - (b.y1 - b.y0) * 0.2, 2, bag.cen.x, bag.cen.y, Math.max(10, (b.x1 - b.x0) * 0.7));
-  const ps = pouchSkin(); gr.addColorStop(0, ps ? ps.a : '#a5845a'); gr.addColorStop(1, ps ? ps.b : '#5e4329');
-  ctx.fillStyle = gr; ctx.fill();
-  if (ps && (ps.stars || ps.scales || ps.stripes || ps.patches || ps.lava)) { ctx.save(); bagPath(); ctx.clip();
-    if (ps.stripes) { ctx.strokeStyle = ps.cord; ctx.lineWidth = 1.4; for (let x = b.x0 - 40; x < b.x1 + 40; x += 6) { ctx.beginPath(); ctx.moveTo(x, b.y0); ctx.lineTo(x + 30, b.y1); ctx.stroke(); } }
-    if (ps.patches) for (let i = 0; i < 3; i++) { const x = b.x0 + hash(i, 71) * (b.x1 - b.x0) * 0.7, y = b.y0 + (0.3 + hash(i, 72) * 0.5) * (b.y1 - b.y0), w = 6 + hash(i, 73) * 5; ctx.fillStyle = ['#8a5a3a', '#5a6e8a', '#9a8a5a'][i]; ctx.fillRect(x, y, w, w * 0.8); ctx.strokeStyle = 'rgba(40,30,20,.6)'; ctx.setLineDash([1.5, 1.5]); ctx.strokeRect(x, y, w, w * 0.8); ctx.setLineDash([]); }
-    if (ps.lava) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,${110 + 40 * Math.sin(tNow * 3) | 0},30,${0.55 + 0.25 * Math.sin(tNow * 2)})`; ctx.lineWidth = 1.3; for (let i = 0; i < 6; i++) { const x = b.x0 + hash(i, 81) * (b.x1 - b.x0), y = b.y0 + hash(i, 82) * (b.y1 - b.y0); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 5 - hash(i, 83) * 10, y + 4); ctx.lineTo(x + 2, y + 9); ctx.stroke(); } ctx.restore(); } // v41 skins: twinkling stars, or scales
-    if (ps.stars) for (let i = 0; i < 14; i++) { const x = b.x0 + hash(i, 61) * (b.x1 - b.x0), y = b.y0 + hash(i, 62) * (b.y1 - b.y0), tw = Math.max(0, Math.sin(tNow * 2 + i * 1.7)); ctx.fillStyle = `rgba(255,240,190,${0.3 + 0.7 * tw})`; ctx.fillRect(x, y, 1.6, 1.6); if (tw > 0.9) { ctx.fillRect(x - 2, y + 0.3, 5.6, 1); ctx.fillRect(x + 0.3, y - 2, 1, 5.6); } }
-    if (ps.scales) { ctx.strokeStyle = 'rgba(10,40,16,.45)'; ctx.lineWidth = 1; for (let y = b.y0; y < b.y1; y += 5) for (let x = b.x0 + ((y / 5 | 0) % 2) * 3; x < b.x1; x += 6) { ctx.beginPath(); ctx.arc(x, y, 3, 0.2, Math.PI - 0.2); ctx.stroke(); } }
-    ctx.restore(); }
-  ctx.restore();
-  // the mesh: cords run between points of the loop, so every cell stretches with the pouch
-  ctx.save();
-  bagPath(); ctx.clip();
-  ctx.globalAlpha = Math.max(0.55, a);
-  ctx.strokeStyle = ps && ps.cord ? ps.cord : 'rgba(48,32,18,.7)'; ctx.lineWidth = 0.9;
-  ctx.beginPath();
-  for (let i = 1; i < N / 2; i++) {
-    const p = P[i], q = P[N - 1 - i], p2 = P[i + 1], q2 = P[N - 2 - i];
-    ctx.moveTo(p.x, p.y); ctx.lineTo(q2.x, q2.y);
-    ctx.moveTo(q.x, q.y); ctx.lineTo(p2.x, p2.y);
+// ---------- v47: the sack as pixel art ----------
+// Every frame the soft mesh is rasterized onto a grid of BAGP-px blocks that stays square to the screen (like the tools):
+// a back layer (the dark inside), a cloth layer (2-3 leather shades, dithered, cords, skin pattern; mesh gaps left
+// open so the stone shows through) and a line layer (outline, rope, pocket, rivets, hoop, drawstring ends), which stays
+// solid while the cloth goes see-through under your finger. The physics underneath is unchanged.
+const BAGP = 3;
+const bagBufs = { back: null, cloth: null, line: null, w: 0, h: 0 };
+const rgbOf = (c, f) => { const m = /^#/.test(c) ? hx(c) : c.match(/[\d.]+/g).slice(0, 3).map(Number); return f ? mixc(m, f[0], f[1]) : m; };
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function bagBuf(k, w, h) {
+  let B = bagBufs[k];
+  if (!B || B.cv.width < w || B.cv.height < h) { const cv = document.createElement('canvas'); cv.width = Math.max(w, B ? B.cv.width : 0); cv.height = Math.max(h, B ? B.cv.height : 0); B = bagBufs[k] = { cv, c: cv.getContext('2d') }; B.img = B.c.createImageData(cv.width, cv.height); }
+  B.img.data.fill(0); return B;
+}
+let bagPix = null; // this frame's raster: { x0, y0, w, h }
+function bagRaster() {
+  const P = bag.pts, N = bag.N, ap = BAGP, lv = pouchLv(), ps = pouchSkin();
+  let mx0 = 1e9, my0 = 1e9, mx1 = -1e9, my1 = -1e9;
+  for (const q of P) { mx0 = Math.min(mx0, q.x); my0 = Math.min(my0, q.y); mx1 = Math.max(mx1, q.x); my1 = Math.max(my1, q.y); }
+  for (const t of bag.tails) for (const q of t) { mx0 = Math.min(mx0, q.x); my0 = Math.min(my0, q.y); mx1 = Math.max(mx1, q.x); my1 = Math.max(my1, q.y); }
+  const x0 = Math.floor((mx0 - 10) / ap), y0 = Math.floor((my0 - 14) / ap), w = Math.ceil((mx1 + 10) / ap) - x0 + 1, h = Math.ceil((my1 + 10) / ap) - y0 + 1;
+  if (w > 260 || h > 260 || !isFinite(w + h)) { bagPix = null; return; }
+  const Bk = bagBuf('back', w, h), Bc = bagBuf('cloth', w, h), Bl = bagBuf('line', w, h), W2 = Bk.cv.width;
+  const Dk = Bk.img.data, Dc = Bc.img.data, Dl = Bl.img.data;
+  const ins = new Uint8Array(w * h), patch = new Uint8Array(w * h), cord = new Uint8Array(w * h);
+  // scanline fill of a polygon into a mask
+  const fillPoly = (Q, M) => { for (let j = 0; j < h; j++) { const y = (y0 + j + 0.5) * ap, xs = [];
+      for (let k = 0, n = Q.length; k < n; k++) { const a = Q[k], b = Q[(k + 1) % n]; if ((a.y > y) !== (b.y > y)) xs.push(a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x)); }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) { const i0 = Math.max(0, Math.ceil(xs[k] / ap - 0.5 - x0)), i1 = Math.min(w - 1, Math.floor(xs[k + 1] / ap - 0.5 - x0)); for (let i = i0; i <= i1; i++) M[j * w + i] = 1; } } };
+  fillPoly(P, ins);
+  const c = bag.cen, m = N >> 1;
+  if (lv.sift) { const Q = []; for (let k = m - SIFT_SPAN; k <= m + SIFT_SPAN; k++) Q.push(P[k]); for (let k = m + SIFT_SPAN; k >= m - SIFT_SPAN; k--) Q.push({ x: P[k].x + (c.x - P[k].x) * 0.45, y: P[k].y + (c.y - P[k].y) * 0.45 }); fillPoly(Q, patch); }
+  const line = (ax, ay, bx, by, M, v = 1) => { let i = Math.floor(ax / ap) - x0, j = Math.floor(ay / ap) - y0; const ie = Math.floor(bx / ap) - x0, je = Math.floor(by / ap) - y0, di = Math.abs(ie - i), dj = -Math.abs(je - j), si = i < ie ? 1 : -1, sj = j < je ? 1 : -1; let e = di + dj;
+    for (let n = 0; n < 400; n++) { if (i >= 0 && j >= 0 && i < w && j < h) M[j * w + i] = v; if (i === ie && j === je) break; const e2 = 2 * e; if (e2 >= dj) { e += dj; i += si; } if (e2 <= di) { e += di; j += sj; } } };
+  // the cords between points of the loop, so every cell visibly stretches
+  for (let k = 1; k < N / 2; k++) { line(P[k].x, P[k].y, P[N - 2 - k].x, P[N - 2 - k].y, cord); line(P[N - 1 - k].x, P[N - 1 - k].y, P[k + 1].x, P[k + 1].y, cord); }
+  const A = ps ? rgbOf(ps.a) : [165, 132, 90], Bb = ps ? rgbOf(ps.b) : [94, 67, 41];
+  const ramp = [mixc(Bb, [0, 0, 0], 0.15), mixc(A, Bb, 0.55), A, mixc(A, [255, 240, 210], 0.28)]; // shadow, low, mid, lit
+  const OL = mixc(Bb, [12, 8, 6], 0.65), CORD = ps && ps.cord ? rgbOf(ps.cord) : mixc(Bb, [20, 12, 6], 0.45), ROPE = ps ? rgbOf(ps.rope) : [197, 157, 99];
+  const set = (D, i, j, col, al = 255) => { if (i < 0 || j < 0 || i >= w || j >= h) return; const d = (j * W2 + i) * 4; D[d] = col[0]; D[d + 1] = col[1]; D[d + 2] = col[2]; D[d + 3] = al; };
+  const I = (i, j) => i >= 0 && j >= 0 && i < w && j < h && ins[j * w + i];
+  // light from the upper left of the sack, three bands with a dither between them
+  const bw = Math.max(8, (mx1 - mx0) / ap), bh = Math.max(8, (my1 - my0) / ap), lx = (c.x - (mx1 - mx0) * 0.2) / ap - x0, ly = (c.y - (my1 - my0) * 0.25) / ap - y0;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!ins[j * w + i]) continue;
+    set(Dk, i, j, [26, 18, 12]);
+    if (!I(i - 1, j) || !I(i + 1, j) || !I(i, j - 1) || !I(i, j + 1)) { set(Dl, i, j, OL); continue; }
+    const gi = i + x0, gj = j + y0;
+    if (patch[j * w + i]) { // the wire mesh: a square grid of iron, open in between
+      const sp = lv.sift >= 2 ? 4 : 3, on = ((gi + gj) % sp + sp) % sp === 0 || ((gi - gj) % sp + sp) % sp === 0;
+      if (on) set(Dl, i, j, lv.sift >= 2 ? [112, 116, 124] : [168, 174, 182]);
+      else if (!patch[j * w + i - 1] || !patch[j * w + i + 1] || !patch[(j - 1) * w + i] || !patch[(j + 1) * w + i]) set(Dl, i, j, (gi + gj) & 1 ? [228, 212, 176] : OL); // the seam
+      continue;
+    }
+    const d = Math.hypot((i - lx) / bw, (j - ly) / bh) * 2.4 + (BAYER[(gj & 3) * 4 + (gi & 3)] / 16 - 0.5) * 0.35;
+    let col = !I(i, j - 2) || !I(i - 2, j) ? ramp[3] : !I(i, j + 2) || !I(i + 2, j) ? ramp[0] : d < 0.55 ? ramp[3] : d < 1.05 ? ramp[2] : d < 1.5 ? ramp[1] : ramp[0];
+    if (cord[j * w + i]) col = mixc(col, CORD, 0.55);
+    if (ps) {
+      if (ps.stripes && ((gi + gj) & 3) === 0) col = mixc(col, CORD, 0.6);
+      if (ps.scales && (gj % 3 === 0) && ((gi + ((gj / 3 | 0) & 1) * 2) & 3) < 2) col = mixc(col, [10, 40, 16], 0.4);
+      if (ps.stars) { const hv = hash(gi, gj); if (hv > 0.975) { const tw = Math.max(0, Math.sin(tNow * 2 + hv * 300)); col = mixc(col, [255, 240, 190], 0.3 + 0.7 * tw); } }
+      if (ps.lava && hash(gi * 3, gj) > 0.95) col = mixc(col, [255, 120 + 40 * Math.sin(tNow * 3 + gi) | 0, 30], 0.75);
+      if (ps.patches) { const pk = (Math.floor((i - bw * 0.2) / 6) + 7 * Math.floor((j - bh * 0.3) / 5)); if (pk >= 0 && pk < 3 && hash(pk, 71) > 0.2 && (i - bw * 0.2) >= 0 && (j - bh * 0.3) >= 0) col = mixc(col, [[138, 90, 58], [90, 110, 138], [154, 138, 90]][pk], 0.7); }
+    }
+    set(Dc, i, j, col);
   }
-  ctx.stroke();
-  ctx.restore();
-  ctx.save(); ctx.globalAlpha = Math.max(a, 0.7);
-  bagPath(); ctx.strokeStyle = '#3b2716'; ctx.lineWidth = 1.6; ctx.stroke();
   // knots where the cords meet the edge
-  ctx.fillStyle = '#3b2716';
-  for (let i = 2; i < N - 2; i += 2) { ctx.beginPath(); ctx.arc(P[i].x, P[i].y, 1.1, 0, Math.PI * 2); ctx.fill(); }
-  // the opening and the rope tied round it
-  const L = P[0], R = P[N - 1], mx = (L.x + R.x) / 2, my = (L.y + R.y) / 2, ang = Math.atan2(R.y - L.y, R.x - L.x), half = Math.hypot(R.x - L.x, R.y - L.y) / 2;
-  ctx.save(); ctx.translate(mx, my); ctx.rotate(ang);
-  ctx.fillStyle = '#140d08'; ctx.beginPath(); ctx.ellipse(0, 0, half + 1.5, 2 + half * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.lineWidth = 3.6; ctx.strokeStyle = '#4b3018';
-  ctx.beginPath(); ctx.ellipse(0, 0, half + 3, 3.5 + half * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.lineWidth = 1.8; ctx.strokeStyle = ps ? ps.rope : '#c59d63'; ctx.setLineDash([2.5, 2]); ctx.stroke(); ctx.setLineDash([]);
-  ctx.restore();
-  // drawstring ends
-  ctx.lineCap = 'round';
-  for (const tail of bag.tails) {
-    ctx.beginPath(); ctx.moveTo(tail[0].x, tail[0].y); for (const p of tail) ctx.lineTo(p.x, p.y);
-    ctx.strokeStyle = '#4b3018'; ctx.lineWidth = 2.6; ctx.stroke();
-    ctx.strokeStyle = '#c59d63'; ctx.lineWidth = 1.2; ctx.stroke();
+  for (let k = 2; k < N - 2; k += 2) set(Dl, Math.floor(P[k].x / ap) - x0, Math.floor(P[k].y / ap) - y0, OL);
+  // brass rivets
+  if (lv.half) for (let k = 3; k < N - 3; k += 3) { if (lv.sift && Math.abs(k - m) <= SIFT_SPAN) continue;
+    const q = P[k], i = Math.floor((q.x + (c.x - q.x) * 0.16) / ap) - x0, j = Math.floor((q.y + (c.y - q.y) * 0.16) / ap) - y0;
+    set(Dl, i, j, [236, 196, 96]); set(Dl, i + 1, j + 1, [90, 58, 18]); }
+  // the gem pocket
+  if (lv.pocket) {
+    const q = pocketAt(), s = clamp(Math.max(20, b2w()) * 0.26, 12, 19) * (1 + 0.25 * bag.pocketPop), pw = Math.round(s / ap), ph = Math.round(s * 0.85 / ap), cs = Math.cos(q.ang), sn = Math.sin(q.ang), qi = q.x / ap - x0, qj = q.y / ap - y0;
+    bag.pocketPop = Math.max(0, bag.pocketPop - 0.05);
+    const PK = ps ? mixc(rgbOf(ps.b), [0, 0, 0], 0.15) : [74, 46, 24], R = Math.ceil(Math.max(pw, ph));
+    for (let j = Math.floor(qj - R); j <= qj + R; j++) for (let i = Math.floor(qi - R); i <= qi + R; i++) {
+      const dx = i + 0.5 - qi, dy = j + 0.5 - qj, u = dx * cs + dy * sn, v = -dx * sn + dy * cs;
+      if (Math.abs(u) > pw / 2 || Math.abs(v) > ph / 2) continue;
+      const edge = Math.abs(u) > pw / 2 - 1 || Math.abs(v) > ph / 2 - 1, inner = !edge && (Math.abs(u) > pw / 2 - 2 || Math.abs(v) > ph / 2 - 2);
+      set(Dl, i, j, edge ? [36, 22, 12] : v < -ph / 2 + 2 ? mixc(PK, [255, 255, 255], 0.18) : inner && ((i + j + x0 + y0) & 1) ? ROPE : PK);
+    }
+    const n = Math.min(6, bag.pocket.em + bag.pocket.ru);
+    for (let k = 0; k < n; k++) { const ruby = k < bag.pocket.ru, u = (n > 1 ? k / (n - 1) - 0.5 : 0) * (pw - 3), v = -ph / 2 - 1 - (k & 1);
+      const i = Math.round(qi + u * cs - v * sn), j = Math.round(qj + u * sn + v * cs), col = ruby ? [224, 64, 94] : [79, 208, 142];
+      set(Dl, i, j, col); set(Dl, i, j - 1, mixc(col, [255, 255, 255], 0.55)); set(Dl, i - 1, j, mixc(col, [0, 0, 0], 0.3)); set(Dl, i + 1, j, mixc(col, [0, 0, 0], 0.3)); }
   }
-  ctx.fillStyle = '#6b4625'; ctx.beginPath(); ctx.arc(L.x, L.y, 2.4, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  // the opening: a dark hole with the rope tied round it (and the ore sack's iron hoop)
+  { const L = P[0], R = P[N - 1], mx = (L.x + R.x) / 2 / ap - x0, my = (L.y + R.y) / 2 / ap - y0, ang = Math.atan2(R.y - L.y, R.x - L.x), half = Math.hypot(R.x - L.x, R.y - L.y) / 2 / ap;
+    const cs = Math.cos(ang), sn = Math.sin(ang), ex = half + 3 / ap * 1.2, ey = (3.5 + half * ap * 0.35) / ap + 0.6, rope = 1.25, hoop = lv.sift >= 2;
+    for (let j = Math.floor(my - ey - 3); j <= my + ey + 3; j++) for (let i = Math.floor(mx - ex - 3); i <= mx + ex + 3; i++) {
+      const dx = i + 0.5 - mx, dy = j + 0.5 - my, u = dx * cs + dy * sn, v = -dx * sn + dy * cs, e = Math.hypot(u / ex, v / ey), er = Math.hypot(u / (ex + rope), v / (ey + rope));
+      if (hoop && er >= 1 && Math.hypot(u / (ex + rope + 1), v / (ey + rope + 1)) < 1 && v < 0) { set(Dl, i, j, (i + j) & 1 ? [140, 147, 156] : [200, 206, 214]); continue; }
+      if (er >= 1) continue;
+      if (e < 0.72) set(Dl, i, j, [20, 13, 8]);
+      else set(Dl, i, j, ((Math.atan2(v, u) * 4 / Math.PI + 8) | 0) & 1 ? ROPE : [75, 48, 24]);
+    } }
+  // the drawstring ends
+  for (const tail of bag.tails) { const M = new Uint8Array(w * h); for (let k = 0; k + 1 < tail.length; k++) line(tail[k].x, tail[k].y, tail[k + 1].x, tail[k + 1].y, M);
+    for (let n = 0; n < w * h; n++) if (M[n]) set(Dl, n % w, n / w | 0, ROPE); }
+  for (const B of [Bk, Bc, Bl]) B.c.putImageData(B.img, 0, 0, 0, 0, w, h);
+  bagPix = { x0, y0, w, h };
+}
+function blitBag(k, alpha) {
+  if (!bagPix) return; const B = bagBufs[k], { x0, y0, w, h } = bagPix, ap = BAGP;
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; const ga = ctx.globalAlpha; ctx.globalAlpha = ga * alpha;
+  ctx.drawImage(B.cv, 0, 0, w, h, x0 * ap, y0 * ap, w * ap, h * ap); ctx.globalAlpha = ga; ctx.imageSmoothingEnabled = sm;
+}
+function drawBagBack() { bagRaster(); blitBag('back', 1); }
+const b2w = () => bag.bbox ? Math.min(bag.bbox.x1 - bag.bbox.x0, bag.bbox.y1 - bag.bbox.y0) - 24 : 30;
+function drawBagFront() {
+  const a = bag.alpha, b = bag.bbox;
+  blitBag('cloth', a * 0.94); blitBag('line', Math.max(a, 0.7));
+  if (bag.siftFx > 0) bag.siftFx = Math.max(0, bag.siftFx - 0.08);
   ctx.font = '600 12px "Space Grotesk", system-ui, sans-serif';
   ctx.textBaseline = 'bottom';
   ctx.fillStyle = 'rgba(234,223,206,.85)';
   if (shop.quote && shop.quoteT > 0.5) return; // on the bench, the golem's already reading it out
-  const label = bag.count >= bagMax() ? `FULL (${bag.count})` : `${bag.count} rock${bag.count === 1 ? '' : 's'}`, lx = Math.max(camX + 6, b.x0), ly = b.y0 - 4;
+  // v46: how much ROOM is used (gems in the pocket take none, flat gold half), out of the sack's room
+  const used = Math.ceil(bag.used || 0), cap = bagMax(), full = bagFull();
+  const label = full ? `FULL ${used}/${cap}` : `${used}/${cap}`, lx = Math.max(camX + 6, b.x0), ly = b.y0 - 4;
+  if (full) ctx.fillStyle = '#ffd37a';
   ctx.fillText(label, lx, ly);
   let w = ctx.measureText(label + '  ').width;
+  const em = bag.gems + bag.pocket.em, ru = bag.rubies + bag.pocket.ru;
   if (bag.gold) { ctx.fillStyle = '#f3c25a'; ctx.fillText(`${bag.gold} gold`, lx + w, ly); w += ctx.measureText(`${bag.gold} gold  `).width; }
-  if (bag.gems) { ctx.fillStyle = '#7dffb8'; ctx.fillText(`${bag.gems} emerald${bag.gems > 1 ? 's' : ''}`, lx + w, ly); w += ctx.measureText(`${bag.gems} emeralds  `).width; }
-  if (bag.rubies) { ctx.fillStyle = '#ff8aa0'; ctx.fillText(`${bag.rubies} rub${bag.rubies > 1 ? 'ies' : 'y'}`, lx + w, ly); w += ctx.measureText(`${bag.rubies} rubies  `).width; }
+  if (em) { ctx.fillStyle = '#7dffb8'; ctx.fillText(`${em} emerald${em > 1 ? 's' : ''}`, lx + w, ly); w += ctx.measureText(`${em} emeralds  `).width; }
+  if (ru) { ctx.fillStyle = '#ff8aa0'; ctx.fillText(`${ru} rub${ru > 1 ? 'ies' : 'y'}`, lx + w, ly); w += ctx.measureText(`${ru} rubies  `).width; }
+}
+// v47: loose rocks are little pixel sprites (2 px blocks, like the tools): outline, a lit top-left edge, a shaded
+// bottom-right, made once per rock (again only when packing changes its size) and drawn on the pixel grid
+const ROCKP = 2;
+function rockSprite(r) {
+  const key = Math.round(r.r * 2);
+  if (r.spr && r.sprK === key) return r.spr;
+  const s = r.shape, n = Math.ceil(r.r * 1.25 / ROCKP) + 1, w = n * 2 + 1, cv = r.spr && r.spr.width === w ? r.spr : document.createElement('canvas');
+  cv.width = cv.height = w; const c = cv.getContext('2d'), img = c.createImageData(w, w), D = img.data;
+  const Q = []; for (let k = 0; k < s.length; k += 2) Q.push({ x: s[k], y: s[k + 1] });
+  const ins = (i, j) => i >= 0 && j >= 0 && i < w && j < w && inPoly(Q, (i - n) * ROCKP, (j - n) * ROCKP);
+  const base = rgbOf(r.col), dark = rgbOf(r.shade), lit = mixc(base, [255, 250, 235], r.gem ? 0.45 : 0.3), low = mixc(base, dark, 0.45);
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+    if (!ins(i, j)) continue;
+    const col = !ins(i - 1, j) || !ins(i + 1, j) || !ins(i, j - 1) || !ins(i, j + 1) ? dark : !ins(i - 1, j - 1) ? lit : !ins(i + 1, j + 1) ? low : base;
+    const d = (j * w + i) * 4; D[d] = col[0]; D[d + 1] = col[1]; D[d + 2] = col[2]; D[d + 3] = 255;
+  }
+  if (r.gem) { const d = ((n - 1) * w + n - 1) * 4; if (D[d + 3]) { D[d] = 255; D[d + 1] = 250; D[d + 2] = 245; } } // a bright facet
+  c.putImageData(img, 0, 0); r.spr = cv; r.sprK = key; r.sprN = n;
+  return cv;
 }
 function drawRock(r) {
-  const s = r.shape;
-  ctx.beginPath(); ctx.moveTo(r.x + s[0], r.y + s[1]);
-  for (let k = 2; k < s.length; k += 2) ctx.lineTo(r.x + s[k], r.y + s[k + 1]);
-  ctx.closePath();
-  ctx.fillStyle = r.col; ctx.fill();
-  ctx.strokeStyle = r.shade; ctx.lineWidth = 1; ctx.stroke();
+  const cv = rockSprite(r), n = r.sprN, sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cv, Math.round(r.x / ROCKP - n - 0.5) * ROCKP, Math.round(r.y / ROCKP - n - 0.5) * ROCKP, cv.width * ROCKP, cv.height * ROCKP);
+  ctx.imageSmoothingEnabled = sm;
   if (r.gem && !r.inside) gemRays(r.x, r.y, 28, r.ph, 1, r.ruby);
   if (r.gem) { // emeralds catch the light: a bright facet and a soft glow
     ctx.fillStyle = r.ruby ? 'rgba(255,215,225,.55)' : 'rgba(210,255,230,.55)'; ctx.fillRect(r.x - r.r * 0.35, r.y - r.r * 0.4, r.r * 0.45, r.r * 0.3);
@@ -5638,7 +6062,7 @@ const PRICE = { stone: 1, hard: 3, gold: 10, gem: 40 };
 // sorting pays 10% more (15% for a clean table), and the sorting machine upgrade does it for you on every sale.
 const SORT_BONUS = 0.10, CLEAN_BONUS = 0.15;
 const autoSortRate = () => (save.lv.sorter || 0) >= 2 ? CLEAN_BONUS : (save.lv.sorter || 0) >= 1 ? SORT_BONUS : 0;
-const canSort = () => bag.count >= bagMax() || !!save.order;
+const canSort = () => bagFull() || !!save.order;
 // now and then a buyer leaves an order on the stall: so much gold, sorted, for a tip
 function maybeNewOrder() {
   save.sells = (save.sells || 0) + 1;
@@ -5655,7 +6079,7 @@ function sell() {
   persist(); sfx('sell', bag.count, 0.3);
   const k = shop.keeperBox;
   for (let i = rocks.length - 1; i >= 0; i--) { const r = rocks[i]; if (!r.inside) continue; if (Math.random() < 0.5) spawnSparks(r.x, r.y, (k.x0 - r.x) * 2, -200, 1, true); rocks.splice(i, 1); }
-  bag.count = 0; bag.gold = 0; bag.gems = 0; bag.rubies = 0; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
+  bag.count = 0; bag.gold = 0; bag.gems = 0; bag.rubies = 0; bag.used = 0; bag.pocket = { em: 0, ru: 0 }; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
   if (q.tip && !shop.sortedT) { shop.sortedT = 3; shop.sortedMsg = ['The buyer is pleased:', `${q.tip} coins tip.`]; }
   buzz(40); updateHud();
   return true;
@@ -5672,6 +6096,7 @@ function updateQuote(dt) {
   if (onBench) {
     let stone = 0, hard = 0, gold = 0, gem = 0, ruby = 0;
     for (const r of rocks) if (r.inside) { if (r.ruby) ruby++; else if (r.gem) gem++; else if (r.ore) gold++; else if (r.mat === 2) hard++; else stone++; }
+    gem += bag.pocket.em; ruby += bag.pocket.ru; // v46: and whatever's in the gem pocket
     shop.quoteT = Math.min(1, shop.quoteT + dt * 3);
     // gems aren't sold: you keep them to pay for the big upgrades. The sorting machine adds its cut, and fills orders.
     const base = Math.round((stone * PRICE.stone + hard * PRICE.hard + gold * PRICE.gold) * tradeMul()), rate = autoSortRate();
@@ -6084,7 +6509,7 @@ function render() {
   drawFractures();
   if (camX > -SW + 0.5 && !depthSlide) drawFossilMarks();
   drawFx(); drawGeoFly();
-  if (!dyn.mode) drawTool();
+  if (!dyn.mode) { drawHose(); drawTool(); }
   drawItems();
   if (!pick.held && !dyn.mode) {
     const g = wpt(0, 0), pr = 11 + Math.sin(tNow * 4) * 2.5;
@@ -6096,7 +6521,7 @@ function render() {
     ctx.strokeStyle = 'rgba(234,223,206,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
   }
   // a full pouch: a glowing arrow points back to the shop
-  if (bag.count >= bagMax() && camTarget === 0) {
+  if (bagFull() && camTarget === 0) {
     const p = 0.5 + 0.5 * Math.sin(tNow * 5), x = 16 - p * 5, y = H * 0.3;
     ctx.save(); ctx.shadowColor = '#ffc44d'; ctx.shadowBlur = 10 + p * 14;
     ctx.fillStyle = `rgba(255,${196 + p * 40 | 0},90,${0.75 + p * 0.25})`;
@@ -6142,12 +6567,40 @@ function updateFx(dt) {
     if (solidPx(s.x, s.y)) { s.vx *= -0.3; s.vy *= -0.3; s.x += s.vx * dt * 2; s.y += s.vy * dt * 2; }
   }
 }
-function drawFx() {
-  for (const s of smoke) {
-    const k = s.t / s.life, a = (1 - k) * (k < 0.15 ? k / 0.15 : 1) * 0.32, r = s.r + k * 16;
-    ctx.fillStyle = `rgba(${s.shade},${s.shade - 8},${s.shade - 16},${a})`;
-    ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
+// v47: pixel smoke. Every puff adds a soft blob of density into one coarse grid (SMP px cells) over the view; the
+// grid is then shaded like a lit volume: thin parts dithered, thick parts more solid, cells whose upper-left neighbour is
+// thinner catch the light and the undersides go darker. Puffs that overlap merge into one billow. One small
+// putImageData per frame, no blur, no gradients.
+const SMP = 4, smk = { cv: null, c: null, img: null, d: null, sh: null, w: 0, h: 0 };
+function drawSmoke() {
+  if (!smoke.length) return;
+  const gw = Math.ceil(W / SMP) + 2, gh = Math.ceil(H / SMP) + 2, ox = Math.floor(camX / SMP) - 1;
+  if (smk.w !== gw || smk.h !== gh) { smk.cv = document.createElement('canvas'); smk.cv.width = gw; smk.cv.height = gh; smk.c = smk.cv.getContext('2d'); smk.img = smk.c.createImageData(gw, gh); smk.d = new Float32Array(gw * gh); smk.sh = new Float32Array(gw * gh); smk.w = gw; smk.h = gh; }
+  const D = smk.d, S = smk.sh; D.fill(0); S.fill(0);
+  let i0 = gw, j0 = gh, i1 = -1, j1 = -1;
+  for (const p of smoke) {
+    const k = p.t / p.life, a = (1 - k) * (k < 0.15 ? k / 0.15 : 1), R = (p.r + k * 16) / SMP, ci = p.x / SMP - ox, cj = p.y / SMP;
+    const a0 = Math.max(1, Math.floor(ci - R)), a1 = Math.min(gw - 2, Math.ceil(ci + R)), b0 = Math.max(1, Math.floor(cj - R)), b1 = Math.min(gh - 2, Math.ceil(cj + R));
+    if (a0 > a1 || b0 > b1) continue;
+    i0 = Math.min(i0, a0); i1 = Math.max(i1, a1); j0 = Math.min(j0, b0); j1 = Math.max(j1, b1);
+    const R2 = R * R;
+    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const dx = i + 0.5 - ci, dy = j + 0.5 - cj, q = 1 - (dx * dx + dy * dy) / R2; if (q <= 0) continue; const v = q * q * a; D[j * gw + i] += v; S[j * gw + i] += v * p.shade; }
   }
+  if (i1 < 0) return;
+  const P = smk.img.data; P.fill(0);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const n = j * gw + i, d = D[n]; if (d < 0.05) continue;
+    const th = d + (BAYER[(j & 3) * 4 + ((i + ox) & 3)] / 16 - 0.5) * 0.18; if (th < 0.12) continue;
+    const al = th < 0.3 ? 0.26 : th < 0.6 ? 0.44 : 0.6, sh = S[n] / d, l = d - D[n - gw - 1], u = D[n + gw] - d;
+    const t = l > 0.06 ? 46 : u < -0.08 ? -34 : 0, o = n * 4;
+    P[o] = clamp(sh + t, 0, 255); P[o + 1] = clamp(sh - 8 + t, 0, 255); P[o + 2] = clamp(sh - 16 + t, 0, 255); P[o + 3] = al * 255;
+  }
+  smk.c.clearRect(0, 0, gw, gh); smk.c.putImageData(smk.img, 0, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1);
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(smk.cv, ox * SMP, 0, gw * SMP, gh * SMP); ctx.imageSmoothingEnabled = sm;
+}
+function drawFx() {
+  drawSmoke();
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const s of sparks) {
     const a = 1 - s.t / s.life;
@@ -6287,7 +6740,7 @@ function tick(now) {
   else if (!depthSlide && camTarget === 0 && holeY !== null && !pick.held && pickPtr === null) { const g = wpt(0, 0); if (g.x > W - 10 && Math.abs(g.y - holeY) < 40 && bag.bbox) { const b = bag.bbox; moveBag(W - (b.x1 - b.x0) / 2 - 6 - bag.cen.x + (bag.cen.x - (b.x0 + b.x1) / 2), Math.min(holeY, bag.floorY - (b.y1 - b.y0) / 2) - bag.cen.y); setDepth(depth + 1, true, true); } }
   // is there a way through the boulder yet? (checked a few times a second)
   if ((holeT -= dt) <= 0) { holeT = 0.25; holeY = findHole(); }
-  pick.heat = Math.max(0, pick.heat - dt * 0.05);
+  pick.heat = Math.max(0, pick.heat - dt * 0.05); drillCool(dt);
   if (pick.tool === 'pick' && pick.heat > 0.9 && Math.random() < (pick.heat - 0.9) * 0.5) { const h = wpt(pick.Lg, 0); spawnSmoke(h.x, h.y - 3, 1); }
   shake *= Math.pow(0.0005, dt); hurtT = Math.max(0, hurtT - dt);
   if (dirty.size) {
@@ -6369,6 +6822,13 @@ window.__pit = {
   wallGems: () => ({ em: goldCells.filter(g => g.gem && !g.ruby && grid[g.i]).length, ru: goldCells.filter(g => g.ruby && grid[g.i]).length }),
   quote: () => shop.quote,
   fossils: () => fossils.map(f => ({ id: f.F.id, x: f.x, y: f.y, w: f.F.mask[0].length, h: f.F.mask.length, seen: f.seen, done: f.done, cond: +f.cond.toFixed(2), loose: +f.loose.toFixed(2), cells: f.cells.filter(i => grid[i] === 8).length, n0: f.cells.length })),
+  pouch: () => { const B = bag.bbox; return { lv: save.lv.pouch, cap: bagMax(), used: +(bag.used || 0).toFixed(1), count: bag.count, full: bagFull(), pocket: Object.assign({}, bag.pocket), w: Math.round(B.x1 - B.x0 - 24), h: Math.round(B.y1 - B.y0 - 24), x0: Math.round(B.x0 + 12), shake: +bag.shake.toFixed(2), carry: bag.carry, idx: bag.carryIdx }; },
+  fillMix: (n) => { for (let k = 0; k < n; k++) setTimeout(() => { const g = k % 3 === 0; chiselling = g; spawnRock(bag.cen.x + (Math.random() - 0.5) * 6, bag.cen.y, 0, 0, g ? 3 : k % 3 === 1 ? 2 : 1); chiselling = false; }, k * 40); },
+  treeOpen: () => treeOpen(),
+  drawSmokeOnly: () => drawSmoke(),
+  smokeFill: (n, x = 300, y = 120, w = 300, h = 200) => { for (let k = 0; k < n; k++) smoke.push({ x: x + Math.random() * w, y: y + Math.random() * h, vx: 0, vy: -10, r: 3 + Math.random() * 4, t: Math.random() * 0.8, life: 5, shade: 140 }); return smoke.length; },
+  insideKinds: () => rocks.filter(r => r.inside).map(r => r.ore ? 'gold' : r.gem ? 'gem' : r.mat === 2 ? 'dark' : 'stone'),
+  muTray: (on) => { if (on) { const sp = SPECIES[mu.page]; mu.tray = { sp, t: 1, sel: null }; } else mu.tray = null; return !!mu.tray; },
   bones: () => ({ bones: save.bones, fresh: save.boneNew, done: save.boneDone }), pieceIds: () => PIECES.map(P => P.id), museum: () => ({ open: mu.open, page: mu.page, x: +mu.x.toFixed(3), sel: mu.sel && mu.sel.id, fly: mu.fly.length, hide: [...mu.hide], cheer: !!mu.cheer, plaque: !!mu.plaque }), museumOpen: (p) => museumOpen(p), museumLayout: (k) => { const sp = SPECIES[k == null ? mu.page : k], L = muLayout(sp); return { S: L.S, ox: L.ox, oy: L.oy, plaque: L.plaque, P: sp.P.map(P => ({ id: P.id, x: L.ox + (P.x0 + P.mask[0].length / 2) * L.S, y: L.oy + (P.y0 + P.mask.length / 2) * L.S })) }; }, givePiece: (id, cond, keep) => { const P = PIECE_BY[id]; return bankPiece(P, cond, keep || '1'.repeat(P.n), depth); }, sortOpen: () => sortOpen(), sortState: () => ({ open: so.open, n: so.items.length, where: so.items.reduce((a, it) => { const k = it.where || 'table'; a[k] = (a[k] || 0) + 1; return a; }, {}), q: so.open ? soQuote() : null }), sortAuto: (wrong) => { const L = soLayout(); for (const it of so.items) if (!it.where) soDrop(it, it.kind === 'stone' ? (wrong ? 'gold' : 'lava') : it.kind, L); }, sortItems: () => so.items.filter(it => !it.where).map(it => ({ kind: it.kind, x: +it.x.toFixed(1), y: +it.y.toFixed(1), r: +it.r.toFixed(1) })), sortLayout: () => soLayout(), sortClose: (s) => sortClose(s), clearBones: () => { save.bones = {}; save.boneNew = []; save.boneDone = {}; persist(); },
   setLv: (k, n) => { save.lv[k] = n; persist(); updateHud(); },
   chiselCell: (gx, gy, k) => { chiselHit(gx * CS + CS / 2, gy * CS + CS / 2, 300, 0, 130 + k * 1000, matAt(gx * CS + CS / 2, gy * CS + CS / 2)); },
@@ -6404,6 +6864,9 @@ window.__pit = {
   keeperBox: () => { const k = shop.keeperBox; return { cx: (k.x0 + k.x1) / 2, cy: (k.y0 + k.y1) / 2 }; },
   matAt: (x, y) => matAt(x, y),
   chiselAt: (x, y, sp) => { const b0 = broken; chiselHit(x, y, sp, 0, sp, matAt(x, y)); return broken - b0; },
+  darkShare: () => { let h = 0, t = 0; for (let i = 0; i < grid.length; i++) { const m = grid[i]; if (m && m !== 9 && m !== 5) { t++; if (m === 2) h++; } } return +(h / t).toFixed(3); },
+  drillState: () => ({ heat: +drill.heat.toFixed(3), jam: drill.jam, boring: drill.boring, aim: +(pick.aim || 0).toFixed(2), th: +pick.th.toFixed(2) }), setDrillHeat: (h) => { drill.heat = h; },
+  vacState: () => ({ q: vac.q.length, R: vacReach(), bag: bag.count }),
   hardCount: () => grid.reduce((n, m) => n + (m === 2), 0),
   tipBag: (d) => { const c = Math.cos(d), sn = Math.sin(d), ox = bag.cen.x, oy = bag.cen.y; bag.moved = true;
     const rot = (o) => { const x = o.x - ox, y = o.y - oy; o.x = ox + x * c - y * sn; o.y = oy + x * sn + y * c; const px = o.px - ox, py = o.py - oy; o.px = ox + px * c - py * sn; o.py = oy + px * sn + py * c; };
