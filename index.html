@@ -195,7 +195,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v47</div>
+  <div id="ver">v48</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -5926,21 +5926,56 @@ function bagRaster() {
       const i = Math.round(qi + u * cs - v * sn), j = Math.round(qj + u * sn + v * cs), col = ruby ? [224, 64, 94] : [79, 208, 142];
       set(Dl, i, j, col); set(Dl, i, j - 1, mixc(col, [255, 255, 255], 0.55)); set(Dl, i - 1, j, mixc(col, [0, 0, 0], 0.3)); set(Dl, i + 1, j, mixc(col, [0, 0, 0], 0.3)); }
   }
-  // the opening: a dark hole with the rope tied round it (and the ore sack's iron hoop)
-  { const L = P[0], R = P[N - 1], mx = (L.x + R.x) / 2 / ap - x0, my = (L.y + R.y) / 2 / ap - y0, ang = Math.atan2(R.y - L.y, R.x - L.x), half = Math.hypot(R.x - L.x, R.y - L.y) / 2 / ap;
-    const cs = Math.cos(ang), sn = Math.sin(ang), ex = half + 3 / ap * 1.2, ey = (3.5 + half * ap * 0.35) / ap + 0.6, rope = 1.25, hoop = lv.sift >= 2;
-    for (let j = Math.floor(my - ey - 3); j <= my + ey + 3; j++) for (let i = Math.floor(mx - ex - 3); i <= mx + ex + 3; i++) {
-      const dx = i + 0.5 - mx, dy = j + 0.5 - my, u = dx * cs + dy * sn, v = -dx * sn + dy * cs, e = Math.hypot(u / ex, v / ey), er = Math.hypot(u / (ex + rope), v / (ey + rope));
-      if (hoop && er >= 1 && Math.hypot(u / (ex + rope + 1), v / (ey + rope + 1)) < 1 && v < 0) { set(Dl, i, j, (i + j) & 1 ? [140, 147, 156] : [200, 206, 214]); continue; }
-      if (er >= 1) continue;
-      if (e < 0.72) set(Dl, i, j, [20, 13, 8]);
-      else set(Dl, i, j, ((Math.atan2(v, u) * 4 / Math.PI + 8) | 0) & 1 ? ROPE : [75, 48, 24]);
-    } }
-  // the drawstring ends
-  for (const tail of bag.tails) { const M = new Uint8Array(w * h); for (let k = 0; k + 1 < tail.length; k++) line(tail[k].x, tail[k].y, tail[k + 1].x, tail[k + 1].y, M);
-    for (let n = 0; n < w * h; n++) if (M[n]) set(Dl, n % w, n / w | 0, ROPE); }
   for (const B of [Bk, Bc, Bl]) B.c.putImageData(B.img, 0, 0, 0, 0, w, h);
   bagPix = { x0, y0, w, h };
+  mouthRaster(lv, ROPE);
+}
+// v48 (Dexter: the drawstring at the hole was too blocky and read wrong at 3 px): the opening, the rope round it, the
+// knot and the two loose ends are drawn on their own 1 px grid, three times finer than the cloth. The rope is twisted
+// (light and dark strands slanting round it), the cloth puckers into it in short folds, and the loose ends are 2 px cords.
+let mouthPix = null;
+function mouthRaster(lv, ROPE) {
+  const P = bag.pts, N = bag.N, L = P[0], R = P[N - 1], mx = (L.x + R.x) / 2, my = (L.y + R.y) / 2;
+  const ang = Math.atan2(R.y - L.y, R.x - L.x), half = Math.hypot(R.x - L.x, R.y - L.y) / 2, cs = Math.cos(ang), sn = Math.sin(ang);
+  const hx = half + 0.5, hy = 1.6 + half * 0.38, rw = 3.2, ox = hx + rw, oy = hy + rw, hoop = lv.sift >= 2;
+  let x0 = mx - ox - 6, y0 = my - ox - 6, x1 = mx + ox + 6, y1 = my + ox + 6;
+  for (const t of bag.tails) for (const q of t) { x0 = Math.min(x0, q.x - 3); y0 = Math.min(y0, q.y - 3); x1 = Math.max(x1, q.x + 3); y1 = Math.max(y1, q.y + 3); }
+  x0 = Math.floor(x0); y0 = Math.floor(y0); const w = Math.ceil(x1) - x0 + 1, h = Math.ceil(y1) - y0 + 1;
+  if (w > 200 || h > 200 || !isFinite(w + h)) { mouthPix = null; return; }
+  const B = bagBuf('mouth', w, h), D = B.img.data, W2 = B.cv.width;
+  const set = (i, j, col, al = 255) => { if (i < 0 || j < 0 || i >= w || j >= h) return; const d = (j * W2 + i) * 4; D[d] = col[0]; D[d + 1] = col[1]; D[d + 2] = col[2]; D[d + 3] = al; };
+  const RL = mixc(ROPE, [255, 248, 230], 0.3), RD = mixc(ROPE, [40, 24, 10], 0.45), OLc = [44, 28, 14], HOLE = [18, 12, 8], LIP = [52, 36, 22];
+  // loose ends first, so the ring sits on top of where they leave it
+  for (const tail of bag.tails) for (let k = 0; k + 1 < tail.length; k++) {
+    const a = tail[k], b = tail[k + 1], ex = b.x - a.x, ey = b.y - a.y, l2 = ex * ex + ey * ey || 1;
+    for (let j = Math.floor(Math.min(a.y, b.y) - 2 - y0); j <= Math.max(a.y, b.y) + 2 - y0; j++) for (let i = Math.floor(Math.min(a.x, b.x) - 2 - x0); i <= Math.max(a.x, b.x) + 2 - x0; i++) {
+      const px = i + x0 + 0.5, py = j + y0 + 0.5; let t = ((px - a.x) * ex + (py - a.y) * ey) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(px - a.x - ex * t, py - a.y - ey * t); if (d > 1.6) continue;
+      const along = (k + t) * 3.5; set(i, j, d > 1.05 ? OLc : ((along * 0.8 + d) | 0) & 1 ? ROPE : RL);
+    }
+    const e = tail[tail.length - 1]; set(Math.floor(e.x - x0), Math.floor(e.y - y0), RD); // a frayed tip
+  }
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const dx = i + x0 + 0.5 - mx, dy = j + y0 + 0.5 - my, u = dx * cs + dy * sn, v = -dx * sn + dy * cs;
+    const eh = Math.hypot(u / hx, v / hy), eo = Math.hypot(u / ox, v / oy);
+    if (hoop && v < 0 && eo >= 1 && Math.hypot(u / (ox + 1.6), v / (oy + 1.6)) < 1) { set(i, j, v < -oy * 0.7 ? [214, 220, 228] : [128, 135, 144]); continue; }
+    if (eo >= 1) {
+      // the cloth gathered into the drawstring: short dark folds just outside the rope
+      const er = Math.hypot(u / (ox + 3), v / (oy + 3)); if (er < 1 && v > -oy * 0.3) { const th = Math.atan2(v / oy, u / ox); if ((Math.round(th * 7 / Math.PI) & 1) && Math.abs(Math.sin(th * 7)) > 0.85) set(i, j, OLc, 170); }
+      continue;
+    }
+    if (eh < 1) { set(i, j, v < -hy * 0.35 && eh > 0.55 ? LIP : HOLE); continue; } // the hole, with the far lip catching a little light
+    // the rope: outlined, with light and dark strands slanting round it
+    const band = (eo - hx / ox) / (1 - hx / ox);
+    if (band > 0.86) { set(i, j, OLc); continue; }
+    if (band < 0.1) { set(i, j, RD); continue; }
+    const th = Math.atan2(v / oy, u / ox), s = th * (ox + oy) * 0.5 / 2.2 + band * 2;
+    set(i, j, (Math.floor(s) % 3 === 0) ? RD : (v < 0 && band < 0.55 ? RL : ROPE));
+  }
+  // the knot where the ends come out
+  { const kx = L.x - x0, ky = L.y - y0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const d = Math.hypot(i, j); if (d > 2.4) continue; set(Math.floor(kx + i), Math.floor(ky + j), d > 1.6 ? OLc : (i + j) & 1 ? ROPE : RL); } }
+  B.c.putImageData(B.img, 0, 0, 0, 0, w, h);
+  mouthPix = { x0, y0, w, h };
 }
 function blitBag(k, alpha) {
   if (!bagPix) return; const B = bagBufs[k], { x0, y0, w, h } = bagPix, ap = BAGP;
@@ -5952,6 +5987,8 @@ const b2w = () => bag.bbox ? Math.min(bag.bbox.x1 - bag.bbox.x0, bag.bbox.y1 - b
 function drawBagFront() {
   const a = bag.alpha, b = bag.bbox;
   blitBag('cloth', a * 0.94); blitBag('line', Math.max(a, 0.7));
+  if (mouthPix) { const M = bagBufs.mouth, { x0, y0, w, h } = mouthPix, sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.max(a, 0.8);
+    ctx.drawImage(M.cv, 0, 0, w, h, x0, y0, w, h); ctx.globalAlpha = ga; ctx.imageSmoothingEnabled = sm; }
   if (bag.siftFx > 0) bag.siftFx = Math.max(0, bag.siftFx - 0.08);
   ctx.font = '600 12px "Space Grotesk", system-ui, sans-serif';
   ctx.textBaseline = 'bottom';
