@@ -194,7 +194,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v45</div>
+  <div id="ver">v46</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -702,11 +702,16 @@ const LADDERS = {
     { name: 'Steel pick', price: 650, ru: 2, info: 'Hits 80% harder and charges in three quarters of a turn.', mul: 1.8, spin: 0.75, col: [[78, 94, 116], [196, 214, 232], [112, 130, 152]] },
     { name: 'Diamond pick', price: 1500, em: 4, ru: 4, info: 'Hits 2.4 times harder and charges in half a turn.', mul: 2.4, spin: 0.5, col: [[40, 120, 140], [170, 245, 255], [80, 175, 195]] },
     { name: 'Obsidian pick', price: 3200, em: 6, ru: 6, info: 'Hits 3 times harder and charges in under half a turn.', mul: 3, spin: 0.4, col: [[26, 18, 34], [132, 98, 176], [62, 44, 84]] }],
+  // v46: the pouch keeps pace with the rest of the game. Early levels just hold more; later ones change WHAT takes up the
+  // room, so a late trip is mostly gold and gems instead of 1-coin stone. Every level also packs its load a little tighter
+  // (pack = rock size inside), so a 100-rock sack is about the size the old 60-rock one was instead of a blob off the screen.
   pouch: [
-    { name: 'Pouch', price: 0, info: 'Holds 40 rocks.', cap: 40 },
-    { name: 'Big pouch', price: 70, info: 'Holds 50 rocks.', cap: 50 },
-    { name: 'Sack', price: 260, ru: 1, info: 'Holds 60 rocks.', cap: 60 },
-    { name: 'Hauling sack', price: 650, em: 3, ru: 2, info: 'Holds 72 rocks.', cap: 72 }],
+    { name: 'Pouch', price: 0, info: 'A cloth drawstring pouch. Room for 40 rocks.', cap: 40, pack: 1 },
+    { name: 'Big pouch', price: 70, info: 'Room for 50 rocks.', cap: 50, pack: 1 },
+    { name: 'Leather sack', price: 260, ru: 1, info: 'Room for 60, and a gem pocket stitched on the side: emeralds and rubies go in there, take no room and never pour out.', cap: 60, pack: 0.95, pocket: true },
+    { name: 'Sifting sack', price: 650, em: 3, ru: 2, info: 'Room for 72, with a wire-mesh bottom: carry it by the neck and shake it, and plain stone falls out through the mesh. Gold, gems and dark rock stay in.', cap: 72, pack: 0.9, pocket: true, sift: 1 },
+    { name: 'Hauling sack', price: 1500, em: 4, ru: 4, info: 'Room for 86, in stiff riveted canvas that keeps its shape when full, and gold nuggets lie flat: each one takes only half a space.', cap: 86, pack: 0.84, pocket: true, sift: 1, half: true, stiff: 0.45 },
+    { name: 'Ore sack', price: 3200, em: 6, ru: 6, info: 'Room for 100, and a coarser mesh: shaking it sifts out dark rock too, so only gold and gems ride home.', cap: 100, pack: 0.78, pocket: true, sift: 2, half: true, stiff: 0.35 }],
   sorter: [ // off the pouch: the sorting chore done for you
     { name: 'Sorting machine', price: 380, em: 1, info: 'A clanking sorter beside the stall. Every sale counts as sorted (+10%), and it fills buyers\' orders without the table.' },
     { name: 'Steam sorter', price: 1100, ru: 2, info: 'Sorts like a perfectly clean table: +15% on every sale.' }],
@@ -869,7 +874,7 @@ if (save.owned.includes('sieve')) { save.lv.shovel = 3; if (!save.owned.includes
 const lvOf = k => LADDERS[k][Math.max(0, (save.lv[k] || 1) - 1)];
 // Every hexagon has its own ranks: after unlocking a level you can top it up a few times, cheaper than the next level,
 // each rank a small step. Ranks along a branch add up.
-const RANK = { pick: { n: 3, txt: '+8% hitting power', tot: r => `+${8 * r}% hitting power` }, pouch: { n: 3, txt: '+4 rocks', tot: r => `+${4 * r} rocks of room` },
+const RANK = { pick: { n: 3, txt: '+8% hitting power', tot: r => `+${8 * r}% hitting power` }, pouch: { n: 3, txt: '+2 rocks of room', tot: r => `+${2 * r} rocks of room` },
   belt: { n: 2, txt: 'blasts 6 px wider', tot: r => `blasts ${6 * r} px wider` }, magnet: { n: 3, txt: 'pulls 15 px further', tot: r => `pulls ${15 * r} px further` },
   trade: { n: 3, txt: '+2% on every sale', tot: r => `+${2 * r}% on every sale` }, luck: { n: 3, txt: 'cracks start 25% more often', tot: r => `cracks start ${25 * r}% more often` },
   shovel: { n: 2, txt: '+4 rocks per scoop', tot: r => `+${4 * r} rocks per scoop` },
@@ -880,7 +885,11 @@ const rankSum = k => { let a = 0; for (const id in (save.rk || {})) if (id.split
 const rankCost = n => { const d = LADDERS[n.k][n.lv - 1]; return { name: d.name, price: Math.max(20, Math.round((d.price || 70) * 0.35 * rankOf(n))) }; };
 const tradeMul = () => 1 + ((save.lv.trade ? lvOf('trade').pct : 0) + 2 * rankSum('trade')) / 100;
 const luckMul = () => (save.lv.luck ? lvOf('luck').m : 1) + 0.25 * rankSum('luck');
-const bagMax = () => lvOf('pouch').cap + 4 * rankSum('pouch'), dynMax = () => lvOf('belt').slots;
+const bagMax = () => lvOf('pouch').cap + 2 * rankSum('pouch'), dynMax = () => lvOf('belt').slots;
+// v46: room is counted, not rocks: gems in the pocket take none, gold in a hauling sack half a space
+const pouchLv = () => lvOf('pouch'), roomOf = r => r.gem && pouchLv().pocket ? 0 : r.ore && pouchLv().half ? 0.5 : 1;
+const bagFull = () => (bag.used || 0) > bagMax() - 0.75;
+const siftable = r => !r.ore && !r.gem && (r.mat !== 2 || pouchLv().sift >= 2); // plain stone (and dark rock with the coarse mesh)
 const toolName = k => LADDERS[k] ? lvOf(k).name : TOOLS[k].name;
 function persist() { try { localStorage.setItem('pickaxe-pit-save', JSON.stringify(save)); } catch (e) { } }
 function inertiaOf(parts) { // parts: [{m, a, b, k}] point masses with a little spread k
@@ -2413,7 +2422,7 @@ function makeBag(floorY) {
   bag.baseArea = Math.max(200, Math.abs(polyArea(bag.pts)));
   // remember the pouch's own shape, so it can't get twisted inside out
   { let mx = 0, my = 0; for (const p of bag.pts) { mx += p.x; my += p.y; } mx /= N; my /= N; bag.shape0 = bag.pts.map(p => ({ x: p.x - mx, y: p.y - my })); }
-  bag.growth = 1; bag.count = 0; bag.gold = 0; bag.alpha = 1; bag.insideArea = 0; bag.carry = null; bag.carryAt = null; bag.moved = false; bag.restAngle = -Math.PI / 2 + bag.tilt; bag.calmT = 0; bag.open = 0.35; bag.shake = 0;
+  bag.growth = 1; bag.count = 0; bag.gold = 0; bag.alpha = 1; bag.insideArea = 0; bag.carry = null; bag.carryAt = null; bag.moved = false; bag.restAngle = -Math.PI / 2 + bag.tilt; bag.calmT = 0; bag.open = 0.35; bag.shake = 0; bag.used = 0; bag.pocket = bag.pocket || { em: 0, ru: 0 }; bag.pocketPop = 0;
   // two loose drawstring ends hanging from the knot
   bag.tails = [0, 1].map(s => { const p0 = bag.pts[s ? N - 1 : 0]; return Array.from({ length: 5 }, (_, k) => ({ x: p0.x + (s ? 2 : -2), y: p0.y + k * 3.5, px: p0.x + (s ? 2 : -2), py: p0.y + k * 3.5 })); });
   updateBagInfo();
@@ -2521,7 +2530,7 @@ function stepBag() {
     for (let i = 0; i < N; i++) { const x = P[i].x - cx, y = P[i].y - cy; sc += Q[i].x * x + Q[i].y * y; ss += Q[i].x * y - Q[i].y * x; }
     const th = Math.atan2(ss, sc), c = Math.cos(th), sn = Math.sin(th);
     const scale = Math.sqrt(Math.max(Math.abs(polyArea(P)), bag.baseArea * g * g) / bag.baseArea);
-    const kS = (bag.carry !== null ? 0.02 : 0.035) / (1 + bag.count * 0.3); // a full pouch is mostly held by its load, so it slumps
+    const kS = (bag.carry !== null ? 0.02 : 0.035) / (1 + bag.count * 0.3 * (pouchLv().stiff || 1)); // a full pouch is mostly held by its load, so it slumps (v46: stiff canvas less)
     for (let i = 0; i < N; i++) { const q = Q[i], gx = cx + (q.x * c - q.y * sn) * scale, gy = cy + (q.x * sn + q.y * c) * scale; P[i].x += (gx - P[i].x) * kS; P[i].y += (gy - P[i].y) * kS; }
   }
   // inflation toward the area the contents need
@@ -2553,6 +2562,7 @@ function stepBag() {
   updateBagInfo();
 }
 function rockVsBag(r) {
+  if (r.siftT > 0) { r.siftT -= DT; return; } // v46: just fell out through the mesh bottom; it's clear of the sack in a moment
   const R = r.r;
   const b = bag.bbox;
   if (r.x < b.x0 - 4 || r.x > b.x1 + 4 || r.y < b.y0 - 4 || r.y > b.y1 + 4) return;
@@ -2560,7 +2570,7 @@ function rockVsBag(r) {
   const wr = r.held ? 0.3 : 0.6;
   // The opening is just a gap in the mesh: nothing stops a rock that fits through it, either way.
   // Only a full pouch closes it to rocks coming in.
-  const segs = !r.inside && bag.count >= bagMax() ? N : N - 1;
+  const segs = !r.inside && bagFull() && !(r.gem && pouchLv().pocket) ? N : N - 1; // a full sack still takes gems: they go in the pocket
   // a rock you've brought to the opening gets eased in: it stretches the drawstring round itself and slips past the neck
   const coax = !r.inside && r.feed > 0 && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < R + bag.gap + 10;
   if (coax) {
@@ -2618,6 +2628,46 @@ function feedRock(r) {
   // a rock being fed is carried to the opening (its weight cancelled, so it doesn't just drop beside the pouch)
   if (d > r.r * 0.6 + 2) { const a = 1600 * DT * DT; r.px -= dx / d * a; r.py -= dy / d * a - G * DT * DT; r.px += (r.x - r.px) * 0.05; r.py += (r.y - r.py) * 0.05; }
   else { r.x += ix * 0.9; r.y += iy * 0.9; r.px += (r.x - r.px) * 0.2; r.py += (r.y - r.py) * 0.2; }
+}
+
+// ---------- v46: the gem pocket and the sifting mesh ----------
+// The pocket is a leather patch stitched on the side of the sack (levels 3+). A gem that drops into the sack is tucked
+// into it: it's just a count from then on, so it takes no room and can't pour out. It's banked when you sell.
+function pocketAt() {
+  const P = bag.pts, N = bag.N, a = P[Math.round(N * 0.19)], b = P[Math.round(N * 0.25)], c = bag.cen;
+  const x = (a.x + b.x) / 2 * 0.62 + c.x * 0.38, y = (a.y + b.y) / 2 * 0.62 + c.y * 0.38;
+  return { x, y, ang: Math.atan2(bag.mouth.y - c.y, bag.mouth.x - c.x) + Math.PI / 2 };
+}
+function pocketIn(r) {
+  if (r.ruby) bag.pocket.ru++; else bag.pocket.em++;
+  const q = pocketAt(); bag.pocketPop = 1;
+  spawnSparks(q.x, q.y, 0, -120, 5, true); sfx('pouchIn', 1, 0.05); buzz(8);
+  if ((save.pocketHint || 0) < 2) { save.pocketHint = (save.pocketHint || 0) + 1; persist(); popups.push({ x: q.x, y: Math.max(40, bag.bbox.y0 - 18), text: `${r.ruby ? 'Ruby' : 'Emerald'} into the gem pocket`, t: 0 }); }
+}
+// The mesh bottom (levels 4+): carried by the neck and shaken, the stone lying on the mesh falls out through it, one
+// rock at a time, faster the harder you shake. Only through the mesh patch at the bottom, and only while it's underneath.
+const SIFT_SPAN = 4; // mesh points either side of the bottom point
+function siftStep() {
+  const lv = pouchLv();
+  if (!lv.sift || bag.carry === null || bag.carryIdx != null) { bag.siftHinted = bag.carry !== null && bag.siftHinted; return; }
+  if (!bag.siftHinted && (save.siftHint || 0) < 3) { bag.siftHinted = true; save.siftHint = (save.siftHint || 0) + 1; persist(); popups.push({ x: bag.cen.x, y: Math.max(40, bag.bbox.y0 - 20), text: lv.sift >= 2 ? 'Shake it: stone and dark rock sift out' : 'Shake it to sift out plain stone', t: 0 }); }
+  bag.siftHinted = true;
+  if (bag.shake < 0.3) return;
+  if ((bag.siftT = (bag.siftT || 0) - DT) > 0) return;
+  bag.siftT = 0.1 / Math.min(1.5, bag.shake);
+  const P = bag.pts, N = bag.N, m = N >> 1; let lo = m;
+  for (let i = m - SIFT_SPAN; i <= m + SIFT_SPAN; i++) if (P[i].y > P[lo].y) lo = i;
+  if (P[lo].y < bag.cen.y + 2) return; // the mesh isn't underneath
+  let best = null, bd = 1e9;
+  // a stone lying anywhere on the mesh patch can fall through (the lowest spot is where it comes out)
+  for (const r of rocks) { if (!r.inside || !siftable(r)) continue;
+    for (let i = m - SIFT_SPAN; i <= m + SIFT_SPAN; i++) { if (P[i].y < bag.cen.y) continue; const d = Math.hypot(r.x - P[i].x, r.y - P[i].y) - r.r; if (d < 14 && d < bd) { bd = d; best = r; lo = i; } } }
+  if (!best) return;
+  let nx = P[lo].x - bag.cen.x, ny = P[lo].y - bag.cen.y; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+  const r = best; r.inside = false; r.siftT = 0.45; r.noFeed = 2.5; r.feed = 0; r.held = false;
+  r.x = P[lo].x + nx * (r.r + 2); r.y = P[lo].y + ny * (r.r + 2);
+  r.px = r.x - (bag.vmx || 0) - nx * 50 * DT; r.py = r.y - (bag.vmy || 0) - ny * 50 * DT;
+  spawnDust(r.x, r.y, 0, 60, 3, 'rgb(150,130,110)'); sfx('sift', 1, 0.04); bag.siftFx = 1;
 }
 
 // ---------- input ----------
@@ -3900,7 +3950,7 @@ function soUi() {
 function sortClose(sellIt) {
   if (sellIt) {
     const q = soQuote();
-    shop.quote = { stone: 0, hard: 0, gold: 0, gem: q.em, ruby: q.ru, total: q.total, tip: q.tip };
+    shop.quote = { stone: 0, hard: 0, gold: 0, gem: q.em + bag.pocket.em, ruby: q.ru + bag.pocket.ru, total: q.total, tip: q.tip };
     shop.sortedT = 3; shop.sortedMsg = q.tip ? ['Order filled!', `${q.total} coins, ${q.tip} of it the tip.`] : q.clean ? ['A clean table!', `${q.total} coins, with ${q.bonus} extra.`] : [`${q.total} coins,`, `${q.bonus} of it for sorting.`];
     if (!sell()) { shop.quote = null; shop.sortedT = 0; }
   }
@@ -5171,7 +5221,7 @@ function shovelRocks() {
     if (r.sh) {
       const up = r.sh.s * ny;
       // over the pouch's opening, what's on the blade slides in
-      if (Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < 45 + r.r && bag.count < bagMax()) { r.feed = 3; r.noFeed = 0; delete r.sh; continue; }
+      if (Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < 45 + r.r && !bagFull()) { r.feed = 3; r.noFeed = 0; delete r.sh; continue; }
       if (!pick.held && Math.random() < 0.05) { delete r.sh; continue; } // let go of the shovel and its load spills // y of the face's normal on the side the rock is on (negative = facing up)
       if (up > -0.3 || r.held || r.inside) { const v = pvel(r.x - pick.cx, r.y - pick.cy); r.px = r.x - v.x * DT; r.py = r.y - v.y * DT; delete r.sh; continue; }
       const p = wpt(r.sh.a, r.sh.b), v = pvel(p.rx, p.ry);
@@ -5257,7 +5307,7 @@ function vacuumStep() {
     vac.q.splice(k, 1); const r = it.r, M = bag.mouth; r.x = r.px = M.x; r.y = r.py = M.y - 2; r.held = false; delete r.sh; r.feed = 3; r.noFeed = 0; if (rocks.length < MAX_ROCKS) rocks.push(r); sfx('vacPlop', 1, 0.05); }
   if (pick.tool !== 'vacuum' || !pick.held || dyn.mode) return;
   const L = pick.Lv, mo = wpt(L + 2, 0), ux = Math.cos(pick.th), uy = Math.sin(pick.th), R = vacReach(), pw = vacLv().pow, filt = vacLv().filter;
-  const room = bagMax() - bag.count - vac.q.length;
+  const room = Math.floor(bagMax() - (bag.used || 0)) - vac.q.length;
   sfx('vac', room > 0 ? 1 : 0.4, 0.14);
   if (room <= 0) { if ((vac.t -= DT) <= 0) { vac.t = 1.5; popups.push({ x: mo.x, y: Math.max(40, mo.y - 30), text: 'The pouch is full', t: 0 }); } return; }
   let took = 0;
@@ -5334,7 +5384,7 @@ function stepRocks() {
   if (grabAt && grabPtr !== null && Math.hypot(grabAt.x - bag.mouth.x, grabAt.y - bag.mouth.y) < 26 + bag.gap) {
     for (const r of rocks) if (r.held) { r.held = false; r.feed = 3; r.px = r.x - (r.x - r.px) * 0.3; r.py = r.y - (r.y - r.py) * 0.3; }
   }
-  const magR = save.lv.magnet && bag.cen.x >= 0 && !bag.spill && bag.count < bagMax() && bag.carry === null ? lvOf('magnet').R + 15 * rankSum('magnet') : 0;
+  const magR = save.lv.magnet && bag.cen.x >= 0 && !bag.spill && !bagFull() && bag.carry === null ? lvOf('magnet').R + 15 * rankSum('magnet') : 0;
   for (let k = 0; k < n; k++) {
     const r = rocks[k];
     let vx = (r.x - r.px) * 0.9985, vy = (r.y - r.py) * 0.9985;
@@ -5351,8 +5401,9 @@ function stepRocks() {
     }
     if (!r.inside && !r.held) {
       if (r.noFeed > 0) r.noFeed -= DT;
-      else if (!bag.spill && bag.count < bagMax() && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap + 4) r.feed = Math.max(r.feed || 0, 1.5);
-      if (r.feed > 0 && !bag.spill && bag.count < bagMax()) { r.feed -= DT; feedRock(r); } else if (bag.count >= bagMax()) r.feed = 0;
+      else if (!bag.spill && (!bagFull() || (r.gem && pouchLv().pocket)) && Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < r.r + bag.gap + 4) r.feed = Math.max(r.feed || 0, 1.5);
+      const fits = !bagFull() || (r.gem && pouchLv().pocket);
+      if (r.feed > 0 && !bag.spill && fits) { r.feed -= DT; feedRock(r); } else if (!fits) r.feed = 0;
     }
     r.ix = r.x; r.iy = r.y; r.touch = false; r.floor = false;
   }
@@ -5385,7 +5436,8 @@ function stepRocks() {
   }
   // the pickaxe's handle passes through loose rocks; only the head shoves them, so swings don't snag on rubble
   const caps = pick.tool === 'pick' ? pickCapsules().slice(1) : pickCapsules();
-  let count = 0, gold = 0, gems = 0, rubies = 0, fos = 0, area = 0;
+  let count = 0, gold = 0, gems = 0, rubies = 0, fos = 0, area = 0, used = 0;
+  const pack = pouchLv().pack || 1, pocket = pouchLv().pocket;
   for (let k = 0; k < n; k++) {
     const r = rocks[k];
     const bx0 = r.x, by0 = r.y;
@@ -5405,8 +5457,12 @@ function stepRocks() {
       if (r.floor && !r.inside && vx * vx + vy * vy < 0.02) { vx = 0; vy = Math.min(vy, 0); }
       r.px = r.x - vx; r.py = r.y - vy;
     }
+    // v46: in the sack rocks pack down a little (more with each level); out of it they ease back to full size
+    { const r0 = r.r0 || (r.r0 = r.r), want = r.inside ? r0 * pack : r0;
+      if (Math.abs(r.r - want) > 0.01) { const nr = r.r + (want - r.r) * 0.08, f = nr / r.r; r.r = nr; for (let j = 0; j < r.shape.length; j++) r.shape[j] *= f; } }
+    if (r.inside && r.gem && pocket && !r.pocketed) { r.pocketed = true; pocketIn(r); }
     if (r.inside) {
-      count++; area += r.r * r.r * 3.4; if (r.ore) gold++; if (r.gem && !r.ruby) gems++; if (r.ruby) rubies++;
+      count++; area += r.r * r.r * 3.4; used += roomOf(r); if (r.ore) gold++; if (r.gem && !r.ruby) gems++; if (r.ruby) rubies++;
       // inside a soft pouch a rock can't rattle around fast; cap its speed relative to the pouch
       if (bag.vmx !== undefined) {
         const rx = r.x - r.px - bag.vmx, ry = r.y - r.py - bag.vmy, rv = Math.hypot(rx, ry), RC = 260 * DT;
@@ -5416,6 +5472,7 @@ function stepRocks() {
   }
   for (let k = rocks.length - 1; k >= 0; k--) {
     const r = rocks[k];
+    if (r.pocketed && r.inside) { rocks.splice(k, 1); continue; } // tucked into the gem pocket
     if (!isFinite(r.x) || !isFinite(r.y) || r.y > H + 60) { rocks.splice(k, 1); continue; }
     // the lava pit takes anything that isn't in the pouch
     if (!r.inside && !r.held && r.x < 0 && inLava(r.x, r.y + r.r)) {
@@ -5423,7 +5480,7 @@ function stepRocks() {
       spawnSmoke(r.x, r.y - 2, 3); spawnSparks(r.x, r.y, 0, -300, 6, true); buzz(6); lavaBubble(r.x, true); sfx('sploosh', 0.45 + r.r / 14, 0.05);
     }
   }
-  bag.count = count; bag.gold = gold; bag.gems = gems; bag.rubies = rubies;
+  bag.count = count; bag.gold = gold; bag.gems = gems; bag.rubies = rubies; bag.used = used;
   bag.insideArea = area;
   const target = clamp(Math.sqrt(1 + area * 1.15 / bag.baseArea), 1, 4.5);
   bag.growth += (target - bag.growth) * 0.01;
@@ -5460,6 +5517,7 @@ function step() {
   if (!dyn.mode) stepPick();
   stepItems();
   stepBag();
+  siftStep();
   stepRocks();
   shovelRocks();
   vacuumStep();
@@ -5810,6 +5868,7 @@ function drawBagFront() {
   // knots where the cords meet the edge
   ctx.fillStyle = '#3b2716';
   for (let i = 2; i < N - 2; i += 2) { ctx.beginPath(); ctx.arc(P[i].x, P[i].y, 1.1, 0, Math.PI * 2); ctx.fill(); }
+  drawSackParts(P, N, ps);
   // the opening and the rope tied round it
   const L = P[0], R = P[N - 1], mx = (L.x + R.x) / 2, my = (L.y + R.y) / 2, ang = Math.atan2(R.y - L.y, R.x - L.x), half = Math.hypot(R.x - L.x, R.y - L.y) / 2;
   ctx.save(); ctx.translate(mx, my); ctx.rotate(ang);
@@ -5817,6 +5876,7 @@ function drawBagFront() {
   ctx.lineWidth = 3.6; ctx.strokeStyle = '#4b3018';
   ctx.beginPath(); ctx.ellipse(0, 0, half + 3, 3.5 + half * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.lineWidth = 1.8; ctx.strokeStyle = ps ? ps.rope : '#c59d63'; ctx.setLineDash([2.5, 2]); ctx.stroke(); ctx.setLineDash([]);
+  if (pouchLv().sift >= 2) { ctx.lineWidth = 1.4; ctx.strokeStyle = '#8c939c'; ctx.beginPath(); ctx.ellipse(0, 0, half + 4.6, 4.8 + half * 0.35, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); } // v46: an iron hoop round the ore sack's mouth
   ctx.restore();
   // drawstring ends
   ctx.lineCap = 'round';
@@ -5831,13 +5891,64 @@ function drawBagFront() {
   ctx.textBaseline = 'bottom';
   ctx.fillStyle = 'rgba(234,223,206,.85)';
   if (shop.quote && shop.quoteT > 0.5) return; // on the bench, the golem's already reading it out
-  const label = bag.count >= bagMax() ? `FULL (${bag.count})` : `${bag.count} rock${bag.count === 1 ? '' : 's'}`, lx = Math.max(camX + 6, b.x0), ly = b.y0 - 4;
+  // v46: how much ROOM is used (gems in the pocket take none, flat gold half), out of the sack's room
+  const used = Math.ceil(bag.used || 0), cap = bagMax(), full = bagFull();
+  const label = full ? `FULL ${used}/${cap}` : `${used}/${cap}`, lx = Math.max(camX + 6, b.x0), ly = b.y0 - 4;
+  if (full) ctx.fillStyle = '#ffd37a';
   ctx.fillText(label, lx, ly);
   let w = ctx.measureText(label + '  ').width;
+  const em = bag.gems + bag.pocket.em, ru = bag.rubies + bag.pocket.ru;
   if (bag.gold) { ctx.fillStyle = '#f3c25a'; ctx.fillText(`${bag.gold} gold`, lx + w, ly); w += ctx.measureText(`${bag.gold} gold  `).width; }
-  if (bag.gems) { ctx.fillStyle = '#7dffb8'; ctx.fillText(`${bag.gems} emerald${bag.gems > 1 ? 's' : ''}`, lx + w, ly); w += ctx.measureText(`${bag.gems} emeralds  `).width; }
-  if (bag.rubies) { ctx.fillStyle = '#ff8aa0'; ctx.fillText(`${bag.rubies} rub${bag.rubies > 1 ? 'ies' : 'y'}`, lx + w, ly); w += ctx.measureText(`${bag.rubies} rubies  `).width; }
+  if (em) { ctx.fillStyle = '#7dffb8'; ctx.fillText(`${em} emerald${em > 1 ? 's' : ''}`, lx + w, ly); w += ctx.measureText(`${em} emeralds  `).width; }
+  if (ru) { ctx.fillStyle = '#ff8aa0'; ctx.fillText(`${ru} rub${ru > 1 ? 'ies' : 'y'}`, lx + w, ly); w += ctx.measureText(`${ru} rubies  `).width; }
 }
+// v46: what each level of sack adds to the look: a wire-mesh bottom you can see the stone through, brass rivets, an
+// iron hoop at the mouth, and the gem pocket with whatever's in it peeking out of the top
+function drawSackParts(P, N, ps) {
+  const lv = pouchLv(), m = N >> 1, c = bag.cen, up = Math.atan2(bag.mouth.y - c.y, bag.mouth.x - c.x);
+  if (lv.sift) {
+    ctx.save(); bagPath(); ctx.clip();
+    ctx.beginPath();
+    for (let i = m - SIFT_SPAN; i <= m + SIFT_SPAN; i++) ctx.lineTo(P[i].x, P[i].y);
+    for (let i = m + SIFT_SPAN; i >= m - SIFT_SPAN; i--) ctx.lineTo(P[i].x + (c.x - P[i].x) * 0.45, P[i].y + (c.y - P[i].y) * 0.45);
+    ctx.closePath(); ctx.fillStyle = 'rgb(22,16,12)'; ctx.fill(); ctx.clip();
+    // the stone on the mesh shows through it
+    for (const r of rocks) if (r.inside) drawRock(r);
+    const coarse = lv.sift >= 2, sp = coarse ? 5 : 3.4, ca = Math.cos(up), sa = Math.sin(up), R = Math.max(b2w(), 20);
+    ctx.strokeStyle = coarse ? 'rgba(120,124,132,.95)' : 'rgba(176,182,190,.85)'; ctx.lineWidth = coarse ? 1 : 0.7;
+    ctx.beginPath();
+    for (let k = -R; k <= R; k += sp) for (const [ux, uy] of [[ca + sa, sa - ca], [ca - sa, sa + ca]]) {
+      const l = Math.hypot(ux, uy), vx = ux / l, vy = uy / l, ox = c.x - vy * k, oy = c.y + vx * k;
+      ctx.moveTo(ox - vx * R, oy - vy * R); ctx.lineTo(ox + vx * R, oy + vy * R);
+    }
+    ctx.stroke(); ctx.restore();
+    // the seam where the mesh is sewn to the cloth
+    ctx.save(); ctx.setLineDash([2, 1.6]); ctx.strokeStyle = 'rgba(230,214,180,.7)'; ctx.lineWidth = 0.9; ctx.beginPath();
+    for (let i = m - SIFT_SPAN; i <= m + SIFT_SPAN; i++) ctx.lineTo(P[i].x + (c.x - P[i].x) * 0.45, P[i].y + (c.y - P[i].y) * 0.45);
+    ctx.stroke(); ctx.restore();
+    if (bag.siftFx > 0) bag.siftFx = Math.max(0, bag.siftFx - 0.08);
+  }
+  if (lv.half) for (let i = 3; i < N - 3; i += 3) { if (lv.sift && Math.abs(i - m) <= SIFT_SPAN) continue;
+    const q = P[i], x = q.x + (c.x - q.x) * 0.12, y = q.y + (c.y - q.y) * 0.12;
+    ctx.fillStyle = '#5a3a12'; ctx.beginPath(); ctx.arc(x, y, 1.9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8c060'; ctx.beginPath(); ctx.arc(x - 0.4, y - 0.4, 1.2, 0, Math.PI * 2); ctx.fill(); }
+  if (lv.pocket) {
+    const q = pocketAt(), bw = Math.max(20, b2w()), s = clamp(bw * 0.24, 11, 17) * (1 + 0.25 * bag.pocketPop), w = s, h = s * 0.85;
+    bag.pocketPop = Math.max(0, bag.pocketPop - 0.05);
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.ang);
+    // gems peeking out of the top
+    const n = Math.min(6, bag.pocket.em + bag.pocket.ru);
+    for (let k = 0; k < n; k++) { const ruby = k < bag.pocket.ru, x = -w * 0.38 + (n > 1 ? k / (n - 1) : 0.5) * w * 0.76, y = -h / 2 - 1.2 - (k % 2) * 1.2;
+      ctx.fillStyle = ruby ? '#e0405e' : '#4fd08e'; ctx.beginPath(); ctx.moveTo(x, y - 2.6); ctx.lineTo(x + 2, y); ctx.lineTo(x, y + 2); ctx.lineTo(x - 2, y); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x - 0.8, y - 1.6, 1, 1); }
+    ctx.fillStyle = ps ? ps.b : '#4a2e18'; rr(-w / 2, -h / 2, w, h, 2.5); ctx.fill();
+    ctx.strokeStyle = '#24160c'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.setLineDash([1.4, 1.2]); ctx.strokeStyle = ps ? ps.rope : '#d8b07a'; ctx.lineWidth = 0.7; rr(-w / 2 + 1.6, -h / 2 + 1.6, w - 3.2, h - 3.2, 1.6); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(-w / 2 + 2, -h / 2 + 1, w - 4, 1.2); // the lip
+    ctx.restore();
+  }
+}
+const b2w = () => bag.bbox ? Math.min(bag.bbox.x1 - bag.bbox.x0, bag.bbox.y1 - bag.bbox.y0) - 24 : 30;
 function drawRock(r) {
   const s = r.shape;
   ctx.beginPath(); ctx.moveTo(r.x + s[0], r.y + s[1]);
@@ -5915,7 +6026,7 @@ const PRICE = { stone: 1, hard: 3, gold: 10, gem: 40 };
 // sorting pays 10% more (15% for a clean table), and the sorting machine upgrade does it for you on every sale.
 const SORT_BONUS = 0.10, CLEAN_BONUS = 0.15;
 const autoSortRate = () => (save.lv.sorter || 0) >= 2 ? CLEAN_BONUS : (save.lv.sorter || 0) >= 1 ? SORT_BONUS : 0;
-const canSort = () => bag.count >= bagMax() || !!save.order;
+const canSort = () => bagFull() || !!save.order;
 // now and then a buyer leaves an order on the stall: so much gold, sorted, for a tip
 function maybeNewOrder() {
   save.sells = (save.sells || 0) + 1;
@@ -5932,7 +6043,7 @@ function sell() {
   persist(); sfx('sell', bag.count, 0.3);
   const k = shop.keeperBox;
   for (let i = rocks.length - 1; i >= 0; i--) { const r = rocks[i]; if (!r.inside) continue; if (Math.random() < 0.5) spawnSparks(r.x, r.y, (k.x0 - r.x) * 2, -200, 1, true); rocks.splice(i, 1); }
-  bag.count = 0; bag.gold = 0; bag.gems = 0; bag.rubies = 0; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
+  bag.count = 0; bag.gold = 0; bag.gems = 0; bag.rubies = 0; bag.used = 0; bag.pocket = { em: 0, ru: 0 }; bag.insideArea = 0; shop.quote = null; shop.quoteT = 0; shop.thanksT = 2.5; coinPop = 1;
   if (q.tip && !shop.sortedT) { shop.sortedT = 3; shop.sortedMsg = ['The buyer is pleased:', `${q.tip} coins tip.`]; }
   buzz(40); updateHud();
   return true;
@@ -5949,6 +6060,7 @@ function updateQuote(dt) {
   if (onBench) {
     let stone = 0, hard = 0, gold = 0, gem = 0, ruby = 0;
     for (const r of rocks) if (r.inside) { if (r.ruby) ruby++; else if (r.gem) gem++; else if (r.ore) gold++; else if (r.mat === 2) hard++; else stone++; }
+    gem += bag.pocket.em; ruby += bag.pocket.ru; // v46: and whatever's in the gem pocket
     shop.quoteT = Math.min(1, shop.quoteT + dt * 3);
     // gems aren't sold: you keep them to pay for the big upgrades. The sorting machine adds its cut, and fills orders.
     const base = Math.round((stone * PRICE.stone + hard * PRICE.hard + gold * PRICE.gold) * tradeMul()), rate = autoSortRate();
@@ -6373,7 +6485,7 @@ function render() {
     ctx.strokeStyle = 'rgba(234,223,206,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
   }
   // a full pouch: a glowing arrow points back to the shop
-  if (bag.count >= bagMax() && camTarget === 0) {
+  if (bagFull() && camTarget === 0) {
     const p = 0.5 + 0.5 * Math.sin(tNow * 5), x = 16 - p * 5, y = H * 0.3;
     ctx.save(); ctx.shadowColor = '#ffc44d'; ctx.shadowBlur = 10 + p * 14;
     ctx.fillStyle = `rgba(255,${196 + p * 40 | 0},90,${0.75 + p * 0.25})`;
@@ -6646,6 +6758,10 @@ window.__pit = {
   wallGems: () => ({ em: goldCells.filter(g => g.gem && !g.ruby && grid[g.i]).length, ru: goldCells.filter(g => g.ruby && grid[g.i]).length }),
   quote: () => shop.quote,
   fossils: () => fossils.map(f => ({ id: f.F.id, x: f.x, y: f.y, w: f.F.mask[0].length, h: f.F.mask.length, seen: f.seen, done: f.done, cond: +f.cond.toFixed(2), loose: +f.loose.toFixed(2), cells: f.cells.filter(i => grid[i] === 8).length, n0: f.cells.length })),
+  pouch: () => { const B = bag.bbox; return { lv: save.lv.pouch, cap: bagMax(), used: +(bag.used || 0).toFixed(1), count: bag.count, full: bagFull(), pocket: Object.assign({}, bag.pocket), w: Math.round(B.x1 - B.x0 - 24), h: Math.round(B.y1 - B.y0 - 24), x0: Math.round(B.x0 + 12), shake: +bag.shake.toFixed(2), carry: bag.carry, idx: bag.carryIdx }; },
+  fillMix: (n) => { for (let k = 0; k < n; k++) setTimeout(() => { const g = k % 3 === 0; chiselling = g; spawnRock(bag.cen.x + (Math.random() - 0.5) * 6, bag.cen.y, 0, 0, g ? 3 : k % 3 === 1 ? 2 : 1); chiselling = false; }, k * 40); },
+  treeOpen: () => treeOpen(),
+  insideKinds: () => rocks.filter(r => r.inside).map(r => r.ore ? 'gold' : r.gem ? 'gem' : r.mat === 2 ? 'dark' : 'stone'),
   muTray: (on) => { if (on) { const sp = SPECIES[mu.page]; mu.tray = { sp, t: 1, sel: null }; } else mu.tray = null; return !!mu.tray; },
   bones: () => ({ bones: save.bones, fresh: save.boneNew, done: save.boneDone }), pieceIds: () => PIECES.map(P => P.id), museum: () => ({ open: mu.open, page: mu.page, x: +mu.x.toFixed(3), sel: mu.sel && mu.sel.id, fly: mu.fly.length, hide: [...mu.hide], cheer: !!mu.cheer, plaque: !!mu.plaque }), museumOpen: (p) => museumOpen(p), museumLayout: (k) => { const sp = SPECIES[k == null ? mu.page : k], L = muLayout(sp); return { S: L.S, ox: L.ox, oy: L.oy, plaque: L.plaque, P: sp.P.map(P => ({ id: P.id, x: L.ox + (P.x0 + P.mask[0].length / 2) * L.S, y: L.oy + (P.y0 + P.mask.length / 2) * L.S })) }; }, givePiece: (id, cond, keep) => { const P = PIECE_BY[id]; return bankPiece(P, cond, keep || '1'.repeat(P.n), depth); }, sortOpen: () => sortOpen(), sortState: () => ({ open: so.open, n: so.items.length, where: so.items.reduce((a, it) => { const k = it.where || 'table'; a[k] = (a[k] || 0) + 1; return a; }, {}), q: so.open ? soQuote() : null }), sortAuto: (wrong) => { const L = soLayout(); for (const it of so.items) if (!it.where) soDrop(it, it.kind === 'stone' ? (wrong ? 'gold' : 'lava') : it.kind, L); }, sortItems: () => so.items.filter(it => !it.where).map(it => ({ kind: it.kind, x: +it.x.toFixed(1), y: +it.y.toFixed(1), r: +it.r.toFixed(1) })), sortLayout: () => soLayout(), sortClose: (s) => sortClose(s), clearBones: () => { save.bones = {}; save.boneNew = []; save.boneDone = {}; persist(); },
   setLv: (k, n) => { save.lv[k] = n; persist(); updateHud(); },
