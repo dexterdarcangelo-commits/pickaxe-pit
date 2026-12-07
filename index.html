@@ -195,7 +195,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v46</div>
+  <div id="ver">v47</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -2545,7 +2545,11 @@ function stepBag() {
     }
   }
   // the pouch stays where it sits: drift is pulled back gently
-  if (bag.carry === null && !bag.moved) { const sx = (bag.bx - bag.cen.x) * 0.02; for (const p of P) { p.x += sx; p.px += sx; } }
+  const offL = bag.carry === null && bag.cen.x > 0 && bag.cen.x < W * 0.5 && bag.bbox ? 3 - (bag.bbox.x0 + 12) : 0;
+  if (bag.carry === null && !bag.moved && !(offL > 0 && bag.cen.x < bag.bx + 1)) { const sx = (bag.bx - bag.cen.x) * 0.02; for (const p of P) { p.x += sx; p.px += sx; } }
+  // v47: a big full sack slumping in the mine is eased back onto the screen instead of spilling off its left edge
+  { const over = offL;
+    if (over > 0) { const sx = Math.min(0.5, over * 0.1); if (!P.some(q => !solidPx(q.x, q.y - 3) && solidPx(q.x + sx + 2, q.y - 3))) { for (const p of P) { p.x += sx; p.px += sx; } for (const r of rocks) if (r.inside) { r.x += sx; r.px += sx; } } } }
   for (let i = 0; i < N; i++) collidePoint(P[i], 0, 0.4);
   // drawstring tails
   bag.tails.forEach((tail, s) => {
@@ -5833,61 +5837,122 @@ function bagPath() {
   for (let i = 0; i < N; i++) { const a = P[i], b = P[(i + 1) % N]; ctx.quadraticCurveTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2); }
   ctx.closePath();
 }
-function drawBagBack() { bagPath(); ctx.fillStyle = 'rgb(26,18,12)'; ctx.fill(); }
-function drawBagFront() {
-  const P = bag.pts, N = bag.N, a = bag.alpha, b = bag.bbox;
-  // cloth
-  ctx.save();
-  ctx.globalAlpha = a * 0.92;
-  bagPath();
-  const gr = ctx.createRadialGradient(bag.cen.x - (b.x1 - b.x0) * 0.15, bag.cen.y - (b.y1 - b.y0) * 0.2, 2, bag.cen.x, bag.cen.y, Math.max(10, (b.x1 - b.x0) * 0.7));
-  const ps = pouchSkin(); gr.addColorStop(0, ps ? ps.a : '#a5845a'); gr.addColorStop(1, ps ? ps.b : '#5e4329');
-  ctx.fillStyle = gr; ctx.fill();
-  if (ps && (ps.stars || ps.scales || ps.stripes || ps.patches || ps.lava)) { ctx.save(); bagPath(); ctx.clip();
-    if (ps.stripes) { ctx.strokeStyle = ps.cord; ctx.lineWidth = 1.4; for (let x = b.x0 - 40; x < b.x1 + 40; x += 6) { ctx.beginPath(); ctx.moveTo(x, b.y0); ctx.lineTo(x + 30, b.y1); ctx.stroke(); } }
-    if (ps.patches) for (let i = 0; i < 3; i++) { const x = b.x0 + hash(i, 71) * (b.x1 - b.x0) * 0.7, y = b.y0 + (0.3 + hash(i, 72) * 0.5) * (b.y1 - b.y0), w = 6 + hash(i, 73) * 5; ctx.fillStyle = ['#8a5a3a', '#5a6e8a', '#9a8a5a'][i]; ctx.fillRect(x, y, w, w * 0.8); ctx.strokeStyle = 'rgba(40,30,20,.6)'; ctx.setLineDash([1.5, 1.5]); ctx.strokeRect(x, y, w, w * 0.8); ctx.setLineDash([]); }
-    if (ps.lava) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,${110 + 40 * Math.sin(tNow * 3) | 0},30,${0.55 + 0.25 * Math.sin(tNow * 2)})`; ctx.lineWidth = 1.3; for (let i = 0; i < 6; i++) { const x = b.x0 + hash(i, 81) * (b.x1 - b.x0), y = b.y0 + hash(i, 82) * (b.y1 - b.y0); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 5 - hash(i, 83) * 10, y + 4); ctx.lineTo(x + 2, y + 9); ctx.stroke(); } ctx.restore(); } // v41 skins: twinkling stars, or scales
-    if (ps.stars) for (let i = 0; i < 14; i++) { const x = b.x0 + hash(i, 61) * (b.x1 - b.x0), y = b.y0 + hash(i, 62) * (b.y1 - b.y0), tw = Math.max(0, Math.sin(tNow * 2 + i * 1.7)); ctx.fillStyle = `rgba(255,240,190,${0.3 + 0.7 * tw})`; ctx.fillRect(x, y, 1.6, 1.6); if (tw > 0.9) { ctx.fillRect(x - 2, y + 0.3, 5.6, 1); ctx.fillRect(x + 0.3, y - 2, 1, 5.6); } }
-    if (ps.scales) { ctx.strokeStyle = 'rgba(10,40,16,.45)'; ctx.lineWidth = 1; for (let y = b.y0; y < b.y1; y += 5) for (let x = b.x0 + ((y / 5 | 0) % 2) * 3; x < b.x1; x += 6) { ctx.beginPath(); ctx.arc(x, y, 3, 0.2, Math.PI - 0.2); ctx.stroke(); } }
-    ctx.restore(); }
-  ctx.restore();
-  // the mesh: cords run between points of the loop, so every cell stretches with the pouch
-  ctx.save();
-  bagPath(); ctx.clip();
-  ctx.globalAlpha = Math.max(0.55, a);
-  ctx.strokeStyle = ps && ps.cord ? ps.cord : 'rgba(48,32,18,.7)'; ctx.lineWidth = 0.9;
-  ctx.beginPath();
-  for (let i = 1; i < N / 2; i++) {
-    const p = P[i], q = P[N - 1 - i], p2 = P[i + 1], q2 = P[N - 2 - i];
-    ctx.moveTo(p.x, p.y); ctx.lineTo(q2.x, q2.y);
-    ctx.moveTo(q.x, q.y); ctx.lineTo(p2.x, p2.y);
+// ---------- v47: the sack as pixel art ----------
+// Every frame the soft mesh is rasterized onto a grid of BAGP-px blocks that stays square to the screen (like the tools):
+// a back layer (the dark inside), a cloth layer (2-3 leather shades, dithered, cords, skin pattern; mesh gaps left
+// open so the stone shows through) and a line layer (outline, rope, pocket, rivets, hoop, drawstring ends), which stays
+// solid while the cloth goes see-through under your finger. The physics underneath is unchanged.
+const BAGP = 3;
+const bagBufs = { back: null, cloth: null, line: null, w: 0, h: 0 };
+const rgbOf = (c, f) => { const m = /^#/.test(c) ? hx(c) : c.match(/[\d.]+/g).slice(0, 3).map(Number); return f ? mixc(m, f[0], f[1]) : m; };
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function bagBuf(k, w, h) {
+  let B = bagBufs[k];
+  if (!B || B.cv.width < w || B.cv.height < h) { const cv = document.createElement('canvas'); cv.width = Math.max(w, B ? B.cv.width : 0); cv.height = Math.max(h, B ? B.cv.height : 0); B = bagBufs[k] = { cv, c: cv.getContext('2d') }; B.img = B.c.createImageData(cv.width, cv.height); }
+  B.img.data.fill(0); return B;
+}
+let bagPix = null; // this frame's raster: { x0, y0, w, h }
+function bagRaster() {
+  const P = bag.pts, N = bag.N, ap = BAGP, lv = pouchLv(), ps = pouchSkin();
+  let mx0 = 1e9, my0 = 1e9, mx1 = -1e9, my1 = -1e9;
+  for (const q of P) { mx0 = Math.min(mx0, q.x); my0 = Math.min(my0, q.y); mx1 = Math.max(mx1, q.x); my1 = Math.max(my1, q.y); }
+  for (const t of bag.tails) for (const q of t) { mx0 = Math.min(mx0, q.x); my0 = Math.min(my0, q.y); mx1 = Math.max(mx1, q.x); my1 = Math.max(my1, q.y); }
+  const x0 = Math.floor((mx0 - 10) / ap), y0 = Math.floor((my0 - 14) / ap), w = Math.ceil((mx1 + 10) / ap) - x0 + 1, h = Math.ceil((my1 + 10) / ap) - y0 + 1;
+  if (w > 260 || h > 260 || !isFinite(w + h)) { bagPix = null; return; }
+  const Bk = bagBuf('back', w, h), Bc = bagBuf('cloth', w, h), Bl = bagBuf('line', w, h), W2 = Bk.cv.width;
+  const Dk = Bk.img.data, Dc = Bc.img.data, Dl = Bl.img.data;
+  const ins = new Uint8Array(w * h), patch = new Uint8Array(w * h), cord = new Uint8Array(w * h);
+  // scanline fill of a polygon into a mask
+  const fillPoly = (Q, M) => { for (let j = 0; j < h; j++) { const y = (y0 + j + 0.5) * ap, xs = [];
+      for (let k = 0, n = Q.length; k < n; k++) { const a = Q[k], b = Q[(k + 1) % n]; if ((a.y > y) !== (b.y > y)) xs.push(a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x)); }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) { const i0 = Math.max(0, Math.ceil(xs[k] / ap - 0.5 - x0)), i1 = Math.min(w - 1, Math.floor(xs[k + 1] / ap - 0.5 - x0)); for (let i = i0; i <= i1; i++) M[j * w + i] = 1; } } };
+  fillPoly(P, ins);
+  const c = bag.cen, m = N >> 1;
+  if (lv.sift) { const Q = []; for (let k = m - SIFT_SPAN; k <= m + SIFT_SPAN; k++) Q.push(P[k]); for (let k = m + SIFT_SPAN; k >= m - SIFT_SPAN; k--) Q.push({ x: P[k].x + (c.x - P[k].x) * 0.45, y: P[k].y + (c.y - P[k].y) * 0.45 }); fillPoly(Q, patch); }
+  const line = (ax, ay, bx, by, M, v = 1) => { let i = Math.floor(ax / ap) - x0, j = Math.floor(ay / ap) - y0; const ie = Math.floor(bx / ap) - x0, je = Math.floor(by / ap) - y0, di = Math.abs(ie - i), dj = -Math.abs(je - j), si = i < ie ? 1 : -1, sj = j < je ? 1 : -1; let e = di + dj;
+    for (let n = 0; n < 400; n++) { if (i >= 0 && j >= 0 && i < w && j < h) M[j * w + i] = v; if (i === ie && j === je) break; const e2 = 2 * e; if (e2 >= dj) { e += dj; i += si; } if (e2 <= di) { e += di; j += sj; } } };
+  // the cords between points of the loop, so every cell visibly stretches
+  for (let k = 1; k < N / 2; k++) { line(P[k].x, P[k].y, P[N - 2 - k].x, P[N - 2 - k].y, cord); line(P[N - 1 - k].x, P[N - 1 - k].y, P[k + 1].x, P[k + 1].y, cord); }
+  const A = ps ? rgbOf(ps.a) : [165, 132, 90], Bb = ps ? rgbOf(ps.b) : [94, 67, 41];
+  const ramp = [mixc(Bb, [0, 0, 0], 0.15), mixc(A, Bb, 0.55), A, mixc(A, [255, 240, 210], 0.28)]; // shadow, low, mid, lit
+  const OL = mixc(Bb, [12, 8, 6], 0.65), CORD = ps && ps.cord ? rgbOf(ps.cord) : mixc(Bb, [20, 12, 6], 0.45), ROPE = ps ? rgbOf(ps.rope) : [197, 157, 99];
+  const set = (D, i, j, col, al = 255) => { if (i < 0 || j < 0 || i >= w || j >= h) return; const d = (j * W2 + i) * 4; D[d] = col[0]; D[d + 1] = col[1]; D[d + 2] = col[2]; D[d + 3] = al; };
+  const I = (i, j) => i >= 0 && j >= 0 && i < w && j < h && ins[j * w + i];
+  // light from the upper left of the sack, three bands with a dither between them
+  const bw = Math.max(8, (mx1 - mx0) / ap), bh = Math.max(8, (my1 - my0) / ap), lx = (c.x - (mx1 - mx0) * 0.2) / ap - x0, ly = (c.y - (my1 - my0) * 0.25) / ap - y0;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!ins[j * w + i]) continue;
+    set(Dk, i, j, [26, 18, 12]);
+    if (!I(i - 1, j) || !I(i + 1, j) || !I(i, j - 1) || !I(i, j + 1)) { set(Dl, i, j, OL); continue; }
+    const gi = i + x0, gj = j + y0;
+    if (patch[j * w + i]) { // the wire mesh: a square grid of iron, open in between
+      const sp = lv.sift >= 2 ? 4 : 3, on = ((gi + gj) % sp + sp) % sp === 0 || ((gi - gj) % sp + sp) % sp === 0;
+      if (on) set(Dl, i, j, lv.sift >= 2 ? [112, 116, 124] : [168, 174, 182]);
+      else if (!patch[j * w + i - 1] || !patch[j * w + i + 1] || !patch[(j - 1) * w + i] || !patch[(j + 1) * w + i]) set(Dl, i, j, (gi + gj) & 1 ? [228, 212, 176] : OL); // the seam
+      continue;
+    }
+    const d = Math.hypot((i - lx) / bw, (j - ly) / bh) * 2.4 + (BAYER[(gj & 3) * 4 + (gi & 3)] / 16 - 0.5) * 0.35;
+    let col = !I(i, j - 2) || !I(i - 2, j) ? ramp[3] : !I(i, j + 2) || !I(i + 2, j) ? ramp[0] : d < 0.55 ? ramp[3] : d < 1.05 ? ramp[2] : d < 1.5 ? ramp[1] : ramp[0];
+    if (cord[j * w + i]) col = mixc(col, CORD, 0.55);
+    if (ps) {
+      if (ps.stripes && ((gi + gj) & 3) === 0) col = mixc(col, CORD, 0.6);
+      if (ps.scales && (gj % 3 === 0) && ((gi + ((gj / 3 | 0) & 1) * 2) & 3) < 2) col = mixc(col, [10, 40, 16], 0.4);
+      if (ps.stars) { const hv = hash(gi, gj); if (hv > 0.975) { const tw = Math.max(0, Math.sin(tNow * 2 + hv * 300)); col = mixc(col, [255, 240, 190], 0.3 + 0.7 * tw); } }
+      if (ps.lava && hash(gi * 3, gj) > 0.95) col = mixc(col, [255, 120 + 40 * Math.sin(tNow * 3 + gi) | 0, 30], 0.75);
+      if (ps.patches) { const pk = (Math.floor((i - bw * 0.2) / 6) + 7 * Math.floor((j - bh * 0.3) / 5)); if (pk >= 0 && pk < 3 && hash(pk, 71) > 0.2 && (i - bw * 0.2) >= 0 && (j - bh * 0.3) >= 0) col = mixc(col, [[138, 90, 58], [90, 110, 138], [154, 138, 90]][pk], 0.7); }
+    }
+    set(Dc, i, j, col);
   }
-  ctx.stroke();
-  ctx.restore();
-  ctx.save(); ctx.globalAlpha = Math.max(a, 0.7);
-  bagPath(); ctx.strokeStyle = '#3b2716'; ctx.lineWidth = 1.6; ctx.stroke();
   // knots where the cords meet the edge
-  ctx.fillStyle = '#3b2716';
-  for (let i = 2; i < N - 2; i += 2) { ctx.beginPath(); ctx.arc(P[i].x, P[i].y, 1.1, 0, Math.PI * 2); ctx.fill(); }
-  drawSackParts(P, N, ps);
-  // the opening and the rope tied round it
-  const L = P[0], R = P[N - 1], mx = (L.x + R.x) / 2, my = (L.y + R.y) / 2, ang = Math.atan2(R.y - L.y, R.x - L.x), half = Math.hypot(R.x - L.x, R.y - L.y) / 2;
-  ctx.save(); ctx.translate(mx, my); ctx.rotate(ang);
-  ctx.fillStyle = '#140d08'; ctx.beginPath(); ctx.ellipse(0, 0, half + 1.5, 2 + half * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.lineWidth = 3.6; ctx.strokeStyle = '#4b3018';
-  ctx.beginPath(); ctx.ellipse(0, 0, half + 3, 3.5 + half * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.lineWidth = 1.8; ctx.strokeStyle = ps ? ps.rope : '#c59d63'; ctx.setLineDash([2.5, 2]); ctx.stroke(); ctx.setLineDash([]);
-  if (pouchLv().sift >= 2) { ctx.lineWidth = 1.4; ctx.strokeStyle = '#8c939c'; ctx.beginPath(); ctx.ellipse(0, 0, half + 4.6, 4.8 + half * 0.35, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); } // v46: an iron hoop round the ore sack's mouth
-  ctx.restore();
-  // drawstring ends
-  ctx.lineCap = 'round';
-  for (const tail of bag.tails) {
-    ctx.beginPath(); ctx.moveTo(tail[0].x, tail[0].y); for (const p of tail) ctx.lineTo(p.x, p.y);
-    ctx.strokeStyle = '#4b3018'; ctx.lineWidth = 2.6; ctx.stroke();
-    ctx.strokeStyle = '#c59d63'; ctx.lineWidth = 1.2; ctx.stroke();
+  for (let k = 2; k < N - 2; k += 2) set(Dl, Math.floor(P[k].x / ap) - x0, Math.floor(P[k].y / ap) - y0, OL);
+  // brass rivets
+  if (lv.half) for (let k = 3; k < N - 3; k += 3) { if (lv.sift && Math.abs(k - m) <= SIFT_SPAN) continue;
+    const q = P[k], i = Math.floor((q.x + (c.x - q.x) * 0.16) / ap) - x0, j = Math.floor((q.y + (c.y - q.y) * 0.16) / ap) - y0;
+    set(Dl, i, j, [236, 196, 96]); set(Dl, i + 1, j + 1, [90, 58, 18]); }
+  // the gem pocket
+  if (lv.pocket) {
+    const q = pocketAt(), s = clamp(Math.max(20, b2w()) * 0.26, 12, 19) * (1 + 0.25 * bag.pocketPop), pw = Math.round(s / ap), ph = Math.round(s * 0.85 / ap), cs = Math.cos(q.ang), sn = Math.sin(q.ang), qi = q.x / ap - x0, qj = q.y / ap - y0;
+    bag.pocketPop = Math.max(0, bag.pocketPop - 0.05);
+    const PK = ps ? mixc(rgbOf(ps.b), [0, 0, 0], 0.15) : [74, 46, 24], R = Math.ceil(Math.max(pw, ph));
+    for (let j = Math.floor(qj - R); j <= qj + R; j++) for (let i = Math.floor(qi - R); i <= qi + R; i++) {
+      const dx = i + 0.5 - qi, dy = j + 0.5 - qj, u = dx * cs + dy * sn, v = -dx * sn + dy * cs;
+      if (Math.abs(u) > pw / 2 || Math.abs(v) > ph / 2) continue;
+      const edge = Math.abs(u) > pw / 2 - 1 || Math.abs(v) > ph / 2 - 1, inner = !edge && (Math.abs(u) > pw / 2 - 2 || Math.abs(v) > ph / 2 - 2);
+      set(Dl, i, j, edge ? [36, 22, 12] : v < -ph / 2 + 2 ? mixc(PK, [255, 255, 255], 0.18) : inner && ((i + j + x0 + y0) & 1) ? ROPE : PK);
+    }
+    const n = Math.min(6, bag.pocket.em + bag.pocket.ru);
+    for (let k = 0; k < n; k++) { const ruby = k < bag.pocket.ru, u = (n > 1 ? k / (n - 1) - 0.5 : 0) * (pw - 3), v = -ph / 2 - 1 - (k & 1);
+      const i = Math.round(qi + u * cs - v * sn), j = Math.round(qj + u * sn + v * cs), col = ruby ? [224, 64, 94] : [79, 208, 142];
+      set(Dl, i, j, col); set(Dl, i, j - 1, mixc(col, [255, 255, 255], 0.55)); set(Dl, i - 1, j, mixc(col, [0, 0, 0], 0.3)); set(Dl, i + 1, j, mixc(col, [0, 0, 0], 0.3)); }
   }
-  ctx.fillStyle = '#6b4625'; ctx.beginPath(); ctx.arc(L.x, L.y, 2.4, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  // the opening: a dark hole with the rope tied round it (and the ore sack's iron hoop)
+  { const L = P[0], R = P[N - 1], mx = (L.x + R.x) / 2 / ap - x0, my = (L.y + R.y) / 2 / ap - y0, ang = Math.atan2(R.y - L.y, R.x - L.x), half = Math.hypot(R.x - L.x, R.y - L.y) / 2 / ap;
+    const cs = Math.cos(ang), sn = Math.sin(ang), ex = half + 3 / ap * 1.2, ey = (3.5 + half * ap * 0.35) / ap + 0.6, rope = 1.25, hoop = lv.sift >= 2;
+    for (let j = Math.floor(my - ey - 3); j <= my + ey + 3; j++) for (let i = Math.floor(mx - ex - 3); i <= mx + ex + 3; i++) {
+      const dx = i + 0.5 - mx, dy = j + 0.5 - my, u = dx * cs + dy * sn, v = -dx * sn + dy * cs, e = Math.hypot(u / ex, v / ey), er = Math.hypot(u / (ex + rope), v / (ey + rope));
+      if (hoop && er >= 1 && Math.hypot(u / (ex + rope + 1), v / (ey + rope + 1)) < 1 && v < 0) { set(Dl, i, j, (i + j) & 1 ? [140, 147, 156] : [200, 206, 214]); continue; }
+      if (er >= 1) continue;
+      if (e < 0.72) set(Dl, i, j, [20, 13, 8]);
+      else set(Dl, i, j, ((Math.atan2(v, u) * 4 / Math.PI + 8) | 0) & 1 ? ROPE : [75, 48, 24]);
+    } }
+  // the drawstring ends
+  for (const tail of bag.tails) { const M = new Uint8Array(w * h); for (let k = 0; k + 1 < tail.length; k++) line(tail[k].x, tail[k].y, tail[k + 1].x, tail[k + 1].y, M);
+    for (let n = 0; n < w * h; n++) if (M[n]) set(Dl, n % w, n / w | 0, ROPE); }
+  for (const B of [Bk, Bc, Bl]) B.c.putImageData(B.img, 0, 0, 0, 0, w, h);
+  bagPix = { x0, y0, w, h };
+}
+function blitBag(k, alpha) {
+  if (!bagPix) return; const B = bagBufs[k], { x0, y0, w, h } = bagPix, ap = BAGP;
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; const ga = ctx.globalAlpha; ctx.globalAlpha = ga * alpha;
+  ctx.drawImage(B.cv, 0, 0, w, h, x0 * ap, y0 * ap, w * ap, h * ap); ctx.globalAlpha = ga; ctx.imageSmoothingEnabled = sm;
+}
+function drawBagBack() { bagRaster(); blitBag('back', 1); }
+const b2w = () => bag.bbox ? Math.min(bag.bbox.x1 - bag.bbox.x0, bag.bbox.y1 - bag.bbox.y0) - 24 : 30;
+function drawBagFront() {
+  const a = bag.alpha, b = bag.bbox;
+  blitBag('cloth', a * 0.94); blitBag('line', Math.max(a, 0.7));
+  if (bag.siftFx > 0) bag.siftFx = Math.max(0, bag.siftFx - 0.08);
   ctx.font = '600 12px "Space Grotesk", system-ui, sans-serif';
   ctx.textBaseline = 'bottom';
   ctx.fillStyle = 'rgba(234,223,206,.85)';
@@ -5903,60 +5968,30 @@ function drawBagFront() {
   if (em) { ctx.fillStyle = '#7dffb8'; ctx.fillText(`${em} emerald${em > 1 ? 's' : ''}`, lx + w, ly); w += ctx.measureText(`${em} emeralds  `).width; }
   if (ru) { ctx.fillStyle = '#ff8aa0'; ctx.fillText(`${ru} rub${ru > 1 ? 'ies' : 'y'}`, lx + w, ly); w += ctx.measureText(`${ru} rubies  `).width; }
 }
-// v46: what each level of sack adds to the look: a wire-mesh bottom you can see the stone through, brass rivets, an
-// iron hoop at the mouth, and the gem pocket with whatever's in it peeking out of the top
-function drawSackParts(P, N, ps) {
-  const lv = pouchLv(), m = N >> 1, c = bag.cen, up = Math.atan2(bag.mouth.y - c.y, bag.mouth.x - c.x);
-  if (lv.sift) {
-    ctx.save(); bagPath(); ctx.clip();
-    ctx.beginPath();
-    for (let i = m - SIFT_SPAN; i <= m + SIFT_SPAN; i++) ctx.lineTo(P[i].x, P[i].y);
-    for (let i = m + SIFT_SPAN; i >= m - SIFT_SPAN; i--) ctx.lineTo(P[i].x + (c.x - P[i].x) * 0.45, P[i].y + (c.y - P[i].y) * 0.45);
-    ctx.closePath(); ctx.fillStyle = 'rgb(22,16,12)'; ctx.fill(); ctx.clip();
-    // the stone on the mesh shows through it
-    for (const r of rocks) if (r.inside) drawRock(r);
-    const coarse = lv.sift >= 2, sp = coarse ? 5 : 3.4, ca = Math.cos(up), sa = Math.sin(up), R = Math.max(b2w(), 20);
-    ctx.strokeStyle = coarse ? 'rgba(120,124,132,.95)' : 'rgba(176,182,190,.85)'; ctx.lineWidth = coarse ? 1 : 0.7;
-    ctx.beginPath();
-    for (let k = -R; k <= R; k += sp) for (const [ux, uy] of [[ca + sa, sa - ca], [ca - sa, sa + ca]]) {
-      const l = Math.hypot(ux, uy), vx = ux / l, vy = uy / l, ox = c.x - vy * k, oy = c.y + vx * k;
-      ctx.moveTo(ox - vx * R, oy - vy * R); ctx.lineTo(ox + vx * R, oy + vy * R);
-    }
-    ctx.stroke(); ctx.restore();
-    // the seam where the mesh is sewn to the cloth
-    ctx.save(); ctx.setLineDash([2, 1.6]); ctx.strokeStyle = 'rgba(230,214,180,.7)'; ctx.lineWidth = 0.9; ctx.beginPath();
-    for (let i = m - SIFT_SPAN; i <= m + SIFT_SPAN; i++) ctx.lineTo(P[i].x + (c.x - P[i].x) * 0.45, P[i].y + (c.y - P[i].y) * 0.45);
-    ctx.stroke(); ctx.restore();
-    if (bag.siftFx > 0) bag.siftFx = Math.max(0, bag.siftFx - 0.08);
+// v47: loose rocks are little pixel sprites (2 px blocks, like the tools): outline, a lit top-left edge, a shaded
+// bottom-right, made once per rock (again only when packing changes its size) and drawn on the pixel grid
+const ROCKP = 2;
+function rockSprite(r) {
+  const key = Math.round(r.r * 2);
+  if (r.spr && r.sprK === key) return r.spr;
+  const s = r.shape, n = Math.ceil(r.r * 1.25 / ROCKP) + 1, w = n * 2 + 1, cv = r.spr && r.spr.width === w ? r.spr : document.createElement('canvas');
+  cv.width = cv.height = w; const c = cv.getContext('2d'), img = c.createImageData(w, w), D = img.data;
+  const Q = []; for (let k = 0; k < s.length; k += 2) Q.push({ x: s[k], y: s[k + 1] });
+  const ins = (i, j) => i >= 0 && j >= 0 && i < w && j < w && inPoly(Q, (i - n) * ROCKP, (j - n) * ROCKP);
+  const base = rgbOf(r.col), dark = rgbOf(r.shade), lit = mixc(base, [255, 250, 235], r.gem ? 0.45 : 0.3), low = mixc(base, dark, 0.45);
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+    if (!ins(i, j)) continue;
+    const col = !ins(i - 1, j) || !ins(i + 1, j) || !ins(i, j - 1) || !ins(i, j + 1) ? dark : !ins(i - 1, j - 1) ? lit : !ins(i + 1, j + 1) ? low : base;
+    const d = (j * w + i) * 4; D[d] = col[0]; D[d + 1] = col[1]; D[d + 2] = col[2]; D[d + 3] = 255;
   }
-  if (lv.half) for (let i = 3; i < N - 3; i += 3) { if (lv.sift && Math.abs(i - m) <= SIFT_SPAN) continue;
-    const q = P[i], x = q.x + (c.x - q.x) * 0.12, y = q.y + (c.y - q.y) * 0.12;
-    ctx.fillStyle = '#5a3a12'; ctx.beginPath(); ctx.arc(x, y, 1.9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e8c060'; ctx.beginPath(); ctx.arc(x - 0.4, y - 0.4, 1.2, 0, Math.PI * 2); ctx.fill(); }
-  if (lv.pocket) {
-    const q = pocketAt(), bw = Math.max(20, b2w()), s = clamp(bw * 0.24, 11, 17) * (1 + 0.25 * bag.pocketPop), w = s, h = s * 0.85;
-    bag.pocketPop = Math.max(0, bag.pocketPop - 0.05);
-    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.ang);
-    // gems peeking out of the top
-    const n = Math.min(6, bag.pocket.em + bag.pocket.ru);
-    for (let k = 0; k < n; k++) { const ruby = k < bag.pocket.ru, x = -w * 0.38 + (n > 1 ? k / (n - 1) : 0.5) * w * 0.76, y = -h / 2 - 1.2 - (k % 2) * 1.2;
-      ctx.fillStyle = ruby ? '#e0405e' : '#4fd08e'; ctx.beginPath(); ctx.moveTo(x, y - 2.6); ctx.lineTo(x + 2, y); ctx.lineTo(x, y + 2); ctx.lineTo(x - 2, y); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x - 0.8, y - 1.6, 1, 1); }
-    ctx.fillStyle = ps ? ps.b : '#4a2e18'; rr(-w / 2, -h / 2, w, h, 2.5); ctx.fill();
-    ctx.strokeStyle = '#24160c'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.setLineDash([1.4, 1.2]); ctx.strokeStyle = ps ? ps.rope : '#d8b07a'; ctx.lineWidth = 0.7; rr(-w / 2 + 1.6, -h / 2 + 1.6, w - 3.2, h - 3.2, 1.6); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(-w / 2 + 2, -h / 2 + 1, w - 4, 1.2); // the lip
-    ctx.restore();
-  }
+  if (r.gem) { const d = ((n - 1) * w + n - 1) * 4; if (D[d + 3]) { D[d] = 255; D[d + 1] = 250; D[d + 2] = 245; } } // a bright facet
+  c.putImageData(img, 0, 0); r.spr = cv; r.sprK = key; r.sprN = n;
+  return cv;
 }
-const b2w = () => bag.bbox ? Math.min(bag.bbox.x1 - bag.bbox.x0, bag.bbox.y1 - bag.bbox.y0) - 24 : 30;
 function drawRock(r) {
-  const s = r.shape;
-  ctx.beginPath(); ctx.moveTo(r.x + s[0], r.y + s[1]);
-  for (let k = 2; k < s.length; k += 2) ctx.lineTo(r.x + s[k], r.y + s[k + 1]);
-  ctx.closePath();
-  ctx.fillStyle = r.col; ctx.fill();
-  ctx.strokeStyle = r.shade; ctx.lineWidth = 1; ctx.stroke();
+  const cv = rockSprite(r), n = r.sprN, sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cv, Math.round(r.x / ROCKP - n - 0.5) * ROCKP, Math.round(r.y / ROCKP - n - 0.5) * ROCKP, cv.width * ROCKP, cv.height * ROCKP);
+  ctx.imageSmoothingEnabled = sm;
   if (r.gem && !r.inside) gemRays(r.x, r.y, 28, r.ph, 1, r.ruby);
   if (r.gem) { // emeralds catch the light: a bright facet and a soft glow
     ctx.fillStyle = r.ruby ? 'rgba(255,215,225,.55)' : 'rgba(210,255,230,.55)'; ctx.fillRect(r.x - r.r * 0.35, r.y - r.r * 0.4, r.r * 0.45, r.r * 0.3);
@@ -6532,12 +6567,40 @@ function updateFx(dt) {
     if (solidPx(s.x, s.y)) { s.vx *= -0.3; s.vy *= -0.3; s.x += s.vx * dt * 2; s.y += s.vy * dt * 2; }
   }
 }
-function drawFx() {
-  for (const s of smoke) {
-    const k = s.t / s.life, a = (1 - k) * (k < 0.15 ? k / 0.15 : 1) * 0.32, r = s.r + k * 16;
-    ctx.fillStyle = `rgba(${s.shade},${s.shade - 8},${s.shade - 16},${a})`;
-    ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
+// v47: pixel smoke. Every puff adds a soft blob of density into one coarse grid (SMP px cells) over the view; the
+// grid is then shaded like a lit volume: thin parts dithered, thick parts more solid, cells whose upper-left neighbour is
+// thinner catch the light and the undersides go darker. Puffs that overlap merge into one billow. One small
+// putImageData per frame, no blur, no gradients.
+const SMP = 4, smk = { cv: null, c: null, img: null, d: null, sh: null, w: 0, h: 0 };
+function drawSmoke() {
+  if (!smoke.length) return;
+  const gw = Math.ceil(W / SMP) + 2, gh = Math.ceil(H / SMP) + 2, ox = Math.floor(camX / SMP) - 1;
+  if (smk.w !== gw || smk.h !== gh) { smk.cv = document.createElement('canvas'); smk.cv.width = gw; smk.cv.height = gh; smk.c = smk.cv.getContext('2d'); smk.img = smk.c.createImageData(gw, gh); smk.d = new Float32Array(gw * gh); smk.sh = new Float32Array(gw * gh); smk.w = gw; smk.h = gh; }
+  const D = smk.d, S = smk.sh; D.fill(0); S.fill(0);
+  let i0 = gw, j0 = gh, i1 = -1, j1 = -1;
+  for (const p of smoke) {
+    const k = p.t / p.life, a = (1 - k) * (k < 0.15 ? k / 0.15 : 1), R = (p.r + k * 16) / SMP, ci = p.x / SMP - ox, cj = p.y / SMP;
+    const a0 = Math.max(1, Math.floor(ci - R)), a1 = Math.min(gw - 2, Math.ceil(ci + R)), b0 = Math.max(1, Math.floor(cj - R)), b1 = Math.min(gh - 2, Math.ceil(cj + R));
+    if (a0 > a1 || b0 > b1) continue;
+    i0 = Math.min(i0, a0); i1 = Math.max(i1, a1); j0 = Math.min(j0, b0); j1 = Math.max(j1, b1);
+    const R2 = R * R;
+    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const dx = i + 0.5 - ci, dy = j + 0.5 - cj, q = 1 - (dx * dx + dy * dy) / R2; if (q <= 0) continue; const v = q * q * a; D[j * gw + i] += v; S[j * gw + i] += v * p.shade; }
   }
+  if (i1 < 0) return;
+  const P = smk.img.data; P.fill(0);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const n = j * gw + i, d = D[n]; if (d < 0.05) continue;
+    const th = d + (BAYER[(j & 3) * 4 + ((i + ox) & 3)] / 16 - 0.5) * 0.18; if (th < 0.12) continue;
+    const al = th < 0.3 ? 0.26 : th < 0.6 ? 0.44 : 0.6, sh = S[n] / d, l = d - D[n - gw - 1], u = D[n + gw] - d;
+    const t = l > 0.06 ? 46 : u < -0.08 ? -34 : 0, o = n * 4;
+    P[o] = clamp(sh + t, 0, 255); P[o + 1] = clamp(sh - 8 + t, 0, 255); P[o + 2] = clamp(sh - 16 + t, 0, 255); P[o + 3] = al * 255;
+  }
+  smk.c.clearRect(0, 0, gw, gh); smk.c.putImageData(smk.img, 0, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1);
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(smk.cv, ox * SMP, 0, gw * SMP, gh * SMP); ctx.imageSmoothingEnabled = sm;
+}
+function drawFx() {
+  drawSmoke();
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const s of sparks) {
     const a = 1 - s.t / s.life;
@@ -6762,6 +6825,8 @@ window.__pit = {
   pouch: () => { const B = bag.bbox; return { lv: save.lv.pouch, cap: bagMax(), used: +(bag.used || 0).toFixed(1), count: bag.count, full: bagFull(), pocket: Object.assign({}, bag.pocket), w: Math.round(B.x1 - B.x0 - 24), h: Math.round(B.y1 - B.y0 - 24), x0: Math.round(B.x0 + 12), shake: +bag.shake.toFixed(2), carry: bag.carry, idx: bag.carryIdx }; },
   fillMix: (n) => { for (let k = 0; k < n; k++) setTimeout(() => { const g = k % 3 === 0; chiselling = g; spawnRock(bag.cen.x + (Math.random() - 0.5) * 6, bag.cen.y, 0, 0, g ? 3 : k % 3 === 1 ? 2 : 1); chiselling = false; }, k * 40); },
   treeOpen: () => treeOpen(),
+  drawSmokeOnly: () => drawSmoke(),
+  smokeFill: (n, x = 300, y = 120, w = 300, h = 200) => { for (let k = 0; k < n; k++) smoke.push({ x: x + Math.random() * w, y: y + Math.random() * h, vx: 0, vy: -10, r: 3 + Math.random() * 4, t: Math.random() * 0.8, life: 5, shade: 140 }); return smoke.length; },
   insideKinds: () => rocks.filter(r => r.inside).map(r => r.ore ? 'gold' : r.gem ? 'gem' : r.mat === 2 ? 'dark' : 'stone'),
   muTray: (on) => { if (on) { const sp = SPECIES[mu.page]; mu.tray = { sp, t: 1, sel: null }; } else mu.tray = null; return !!mu.tray; },
   bones: () => ({ bones: save.bones, fresh: save.boneNew, done: save.boneDone }), pieceIds: () => PIECES.map(P => P.id), museum: () => ({ open: mu.open, page: mu.page, x: +mu.x.toFixed(3), sel: mu.sel && mu.sel.id, fly: mu.fly.length, hide: [...mu.hide], cheer: !!mu.cheer, plaque: !!mu.plaque }), museumOpen: (p) => museumOpen(p), museumLayout: (k) => { const sp = SPECIES[k == null ? mu.page : k], L = muLayout(sp); return { S: L.S, ox: L.ox, oy: L.oy, plaque: L.plaque, P: sp.P.map(P => ({ id: P.id, x: L.ox + (P.x0 + P.mask[0].length / 2) * L.S, y: L.oy + (P.y0 + P.mask.length / 2) * L.S })) }; }, givePiece: (id, cond, keep) => { const P = PIECE_BY[id]; return bankPiece(P, cond, keep || '1'.repeat(P.n), depth); }, sortOpen: () => sortOpen(), sortState: () => ({ open: so.open, n: so.items.length, where: so.items.reduce((a, it) => { const k = it.where || 'table'; a[k] = (a[k] || 0) + 1; return a; }, {}), q: so.open ? soQuote() : null }), sortAuto: (wrong) => { const L = soLayout(); for (const it of so.items) if (!it.where) soDrop(it, it.kind === 'stone' ? (wrong ? 'gold' : 'lava') : it.kind, L); }, sortItems: () => so.items.filter(it => !it.where).map(it => ({ kind: it.kind, x: +it.x.toFixed(1), y: +it.y.toFixed(1), r: +it.r.toFixed(1) })), sortLayout: () => soLayout(), sortClose: (s) => sortClose(s), clearBones: () => { save.bones = {}; save.boneNew = []; save.boneDone = {}; persist(); },
