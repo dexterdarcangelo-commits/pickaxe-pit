@@ -275,7 +275,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v53</div>
+  <div id="ver">v54</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -4242,6 +4242,7 @@ const SORT_TRAYS = [
 const so = { open: false, items: [], drag: null, sweep: null, fx: [], t: 0, touched: false };
 const SORT_FINE = 5; // v40: coins lost, for good, each time a rock goes in the wrong bin
 const sortKind = r => r.ruby ? 'ru' : r.gem ? 'em' : r.ore ? 'gold' : r.mat === 2 ? 'hard' : 'stone';
+const SORT_TABLE_N = 14; // about this many rocks on the sorting table, however full the pouch
 function sortOpen() {
   if (!so.cv) {
     so.cv = document.getElementById('sortCv'); so.ctx = so.cv.getContext('2d');
@@ -4252,13 +4253,21 @@ function sortOpen() {
   }
   const src = rocks.filter(r => r.inside); if (!src.length) return;
   document.getElementById('sorter').hidden = false; sortResize();
+  // v54 (Dexter: too many rocks on the table): the pouch is grouped into about SORT_TABLE_N table rocks with the same mix
+  // of kinds. Each table rock stands for n pouch rocks and is paid as n; every kind present gets at least one.
+  const per = Math.max(1, Math.round(src.length / SORT_TABLE_N)), byKind = {}, groups = [];
+  for (const r of src) (byKind[sortKind(r)] = byKind[sortKind(r)] || []).push(r);
+  for (const k in byKind) { const A = byKind[k], m = Math.max(1, Math.round(A.length / per));
+    for (let i = 0; i < m; i++) { const part = A.filter((_, j) => j % m === i); groups.push({ k, n: part.length, r: part.reduce((a, b) => b.r > a.r ? b : a) }); } }
+  for (let i = groups.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [groups[i], groups[j]] = [groups[j], groups[i]]; }
+  const grow = g => Math.min(1.45, 1 + 0.09 * (g.n - 1)); // a rock standing for more is a little bigger
   // as big as the table allows: the rocks cover about a fifth of it
-  const L = soLayout(), area = src.reduce((a, r) => a + Math.PI * r.r * r.r, 0), sc = clamp(Math.sqrt(0.2 * L.w * L.h / Math.max(1, area)), 2, 4);
+  const L = soLayout(), area = groups.reduce((a, g) => a + Math.PI * (g.r.r * grow(g)) ** 2, 0), sc = clamp(Math.sqrt(0.2 * L.w * L.h / Math.max(1, area)), 2, 4.5);
   // the pouch is tipped out at the left end: everything spills across the table
-  so.items = src.map((r, n) => {
-    const a = (Math.random() - 0.5) * 1.6, v = 260 + Math.random() * 420, R = Math.max(5, r.r * sc);
-    return { kind: sortKind(r), x: L.x0 + 26 + Math.random() * 20, y: (L.y0 + L.y1) / 2 + (Math.random() - 0.5) * 40, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: R,
-      shape: r.shape.map(c => c * R / r.r), col: r.col, shade: r.shade, ph: r.ph || Math.random() * 6, where: null, t: 0, delay: n * 0.012 };
+  so.items = groups.map((g, n) => {
+    const r = g.r, a = (Math.random() - 0.5) * 1.6, v = 260 + Math.random() * 420, R = Math.max(5, r.r * sc * grow(g));
+    return { kind: g.k, n: g.n, x: L.x0 + 26 + Math.random() * 20, y: (L.y0 + L.y1) / 2 + (Math.random() - 0.5) * 40, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: R,
+      shape: r.shape.map(c => c * R / r.r), col: r.col, shade: r.shade, ph: r.ph || Math.random() * 6, where: null, t: 0, delay: n * 0.03, free: 0 };
   });
   Object.assign(so, { open: true, drag: null, sweep: null, fx: [], t: 0, touched: false, fined: 0, bubbles: [], drops: [], splats: [], popT: 0.5 });
   sfx('pouchIn', 1, 0.1); setTimeout(() => sfx('rockLand', 1, 0.05), 120);
@@ -4278,16 +4287,16 @@ function soQuote() {
   let coins = 0, sortedVal = 0, em = 0, ru = 0, lost = 0, plain = 0; const tm = tradeMul(), base = { stone: PRICE.stone * tm, hard: PRICE.hard * tm, gold: PRICE.gold * tm, em: 0, ru: 0 };
   const inTray = {}; for (const T of SORT_TRAYS) inTray[T.k] = so.items.filter(it => it.where === T.k);
   const mixed = {}; for (const T of SORT_TRAYS) mixed[T.k] = inTray[T.k].some(it => it.kind !== T.k);
-  for (const it of so.items) {
-    plain += base[it.kind];
-    if (it.where === 'lava') { if (it.kind !== 'stone') lost++; else { coins += base.stone; sortedVal += base.stone; } continue; }
-    if (it.kind === 'em') em++; if (it.kind === 'ru') ru++;
-    coins += base[it.kind];
-    if (it.where && !mixed[it.where] && it.kind === it.where) sortedVal += base[it.kind];
+  for (const it of so.items) { const n = it.n || 1; // v54: a table rock stands for n pouch rocks
+    plain += base[it.kind] * n;
+    if (it.where === 'lava') { if (it.kind !== 'stone') lost += n; else { coins += base.stone * n; sortedVal += base.stone * n; } continue; }
+    if (it.kind === 'em') em += n; if (it.kind === 'ru') ru += n;
+    coins += base[it.kind] * n;
+    if (it.where && !mixed[it.where] && it.kind === it.where) sortedVal += base[it.kind] * n;
   }
   const left = so.items.filter(it => !it.where).length, anyMixed = SORT_TRAYS.some(T => mixed[T.k]);
   coins = Math.round(coins); const clean = left === 0 && !anyMixed, bonus = Math.round(clean ? coins * CLEAN_BONUS : sortedVal * SORT_BONUS);
-  const O = save.order, orderOk = !!O && !mixed.gold && inTray.gold.length >= O.n, tip = orderOk ? O.tip : 0;
+  const O = save.order, orderOk = !!O && !mixed.gold && inTray.gold.reduce((a, it) => a + (it.n || 1), 0) >= O.n, tip = orderOk ? O.tip : 0;
   return { coins, bonus, tip, total: coins + bonus + tip, em, ru, lost, left, mixed, clean, plain, orderOk };
 }
 function soUi() {
@@ -4331,7 +4340,7 @@ function soUp(e) {
   if (so.drag && so.drag.id === e.pointerId) { // let go: it keeps the finger's speed, so a flick sends it sliding
     const h = so.drag.hist, a = h[0], b = h[h.length - 1], dt = (b.t - a.t) / 1000, it = so.drag.it;
     if (dt > 0.01) { it.vx = clamp((b.x - a.x) / dt, -1400, 1400); it.vy = clamp((b.y - a.y) / dt, -1400, 1400); }
-    so.drag = null;
+    it.free = 1.5; so.drag = null;
   }
   if (so.sweep && so.sweep.id === e.pointerId) so.sweep = null;
 }
@@ -4350,7 +4359,10 @@ function soStep(dt) {
       if (it.y < L.y0 + it.r) { it.y = L.y0 + it.r; it.vy = Math.abs(it.vy) * 0.45; }
       if (it.x < L.x0 + it.r) { it.x = L.x0 + it.r; it.vx = Math.abs(it.vx) * 0.45; }
       if (it.noBin > 0) { it.noBin -= h; if (it.y > L.y1 - it.r) { it.y = L.y1 - it.r; it.vy = -Math.abs(it.vy) * 0.45; } } // just thrown back out of a wrong bin
-      if (so.t < 1.4) { // while it all spills out, the open edges hold it on the table
+      // v54: the open edges only let a rock through if the player sent it (dragged, flicked, swept, or knocked by one
+      // that was), so nothing slides into a bin or the lava by itself while the pile settles
+      if (it.free > 0) it.free -= h;
+      if (!(it.free > 0) && !(so.drag && so.drag.it === it)) {
         if (it.x > L.x1 - it.r) { it.x = L.x1 - it.r; it.vx = -Math.abs(it.vx) * 0.45; }
         if (it.y > L.y1 - it.r) { it.y = L.y1 - it.r; it.vy = -Math.abs(it.vy) * 0.45; }
       }
@@ -4359,7 +4371,7 @@ function soStep(dt) {
     }
     // the sweeping finger pushes everything it meets
     if (so.sweep) for (const it of items) { if (it.where) continue; const dx = it.x - so.sweep.x, dy = it.y - so.sweep.y, d = Math.hypot(dx, dy), m = SW_R + it.r;
-      if (d < m && d > 0.01) { const nx = dx / d, ny = dy / d; it.x = so.sweep.x + nx * m; it.y = so.sweep.y + ny * m; const vn = so.sweep.vx * nx + so.sweep.vy * ny; if (vn > 0) { it.vx += (vn - (it.vx * nx + it.vy * ny)) * nx * 0.8; it.vy += (vn - (it.vx * nx + it.vy * ny)) * ny * 0.8; } } }
+      if (d < m && d > 0.01) { it.free = 1.2; const nx = dx / d, ny = dy / d; it.x = so.sweep.x + nx * m; it.y = so.sweep.y + ny * m; const vn = so.sweep.vx * nx + so.sweep.vy * ny; if (vn > 0) { it.vx += (vn - (it.vx * nx + it.vy * ny)) * nx * 0.8; it.vy += (vn - (it.vx * nx + it.vy * ny)) * ny * 0.8; } } }
     // rock on rock
     for (let i = 0; i < items.length; i++) { const a = items[i]; if (a.where || so.t < a.delay) continue;
       for (let j = i + 1; j < items.length; j++) { const b = items[j]; if (b.where || so.t < b.delay) continue;
@@ -4369,7 +4381,7 @@ function soStep(dt) {
         const held = so.drag && (so.drag.it === a ? a : so.drag.it === b ? b : null);
         a.x -= nx * ov * 2 * (held === a ? 0 : held === b ? 1 : wa); a.y -= ny * ov * 2 * (held === a ? 0 : held === b ? 1 : wa);
         b.x += nx * ov * 2 * (held === b ? 0 : held === a ? 1 : wb); b.y += ny * ov * 2 * (held === b ? 0 : held === a ? 1 : wb);
-        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { const jimp = -(1.35) * rv; a.vx -= jimp * nx * wa; a.vy -= jimp * ny * wa; b.vx += jimp * nx * wb; b.vy += jimp * ny * wb; if (-rv > 120) sfx('rockLand', Math.min(1, -rv / 700), 0.04); }
+        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { if (a.free > 0.2 || held === a) b.free = Math.max(b.free || 0, 0.8); if (b.free > 0.2 || held === b) a.free = Math.max(a.free || 0, 0.8); const jimp = -(1.35) * rv; a.vx -= jimp * nx * wa; a.vy -= jimp * ny * wa; b.vx += jimp * nx * wb; b.vy += jimp * ny * wb; if (-rv > 120) sfx('rockLand', Math.min(1, -rv / 700), 0.04); }
       } }
   }
   for (let k = so.fx.length - 1; k >= 0; k--) { const f = so.fx[k]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.g || 0) * dt; if (f.smoke) { f.vx *= 0.96; f.vy = f.vy * 0.97 - 12 * dt; } if (f.t > f.life) so.fx.splice(k, 1); }
@@ -4536,21 +4548,24 @@ function soDraw() {
   if (!so.bg || so.bgW !== W2 || so.bgH !== H2) { soPaintBg(); so.bgW = W2; so.bgH = H2; }
   c.imageSmoothingEnabled = false; c.drawImage(so.bg, 0, 0, so.bg.width * SP, so.bg.height * SP);
   soDrawLava(c, L);
-  // what's in the bins, and what's sinking; then the rocks on the table, all pixelated
-  const pv = so.pix || (so.pix = document.createElement('canvas')); if (pv.width !== Math.ceil(W2 / SP) || pv.height !== Math.ceil(H2 / SP)) { pv.width = Math.ceil(W2 / SP); pv.height = Math.ceil(H2 / SP); }
-  const pc = pv.getContext('2d'); pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, pv.width, pv.height); pc.setTransform(1 / SP, 0, 0, 1 / SP, 0, 0);
+  // what's in the bins, and what's sinking; then the rocks on the table. v54: drawn straight onto the screen canvas at
+  // full resolution (v53's smooth rocks were still going through a third-size buffer, which made them blocky again)
+  const pc = c;
   for (const it of so.items) {
     if (it.where === 'lava') { if (it.t > 1.1) continue; const k = clamp(it.t / 1.1, 0, 1); soRock(pc, it, it.lx, it.ly + k * 4, 0.8 * (1 - k * 0.55), 1 - k * k, false, k); continue; }
     if (it.where) { const k = Math.min(1, it.t * 5); soRock(pc, it, it.x + (it.lx - it.x) * k, it.y + (it.ly - it.y) * k, 1 - (1 - Math.min(1, 9 / it.r)) * k, 1); if (k >= 1) { it.x = it.lx; it.y = it.ly; } }
   }
   for (const it of so.items) if (!it.where && so.t >= it.delay) soRock(pc, it, it.x, it.y, so.drag && so.drag.it === it ? 1.12 : 1, 1, true);
-  c.drawImage(pv, 0, 0, pv.width * SP, pv.height * SP);
+  // v54: how many pouch rocks each table rock stands for
+  pc.font = '700 11px "Pixelify Sans", system-ui, sans-serif'; pc.textAlign = 'center'; pc.textBaseline = 'middle';
+  for (const it of so.items) if (!it.where && so.t >= it.delay && it.n > 1) { const t = 'x' + it.n, x = Math.round(it.x + it.r * 0.7), y = Math.round(it.y - it.r * 0.7), w = pc.measureText(t).width + 8;
+    pc.fillStyle = 'rgba(26,16,8,.85)'; pc.fillRect(x - w / 2, y - 7, w, 14); pc.fillStyle = '#f3e6c8'; pc.fillText(t, x, y + 1); }
   // bin labels and counts
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const tr of L.trays) {
     const its = so.items.filter(it => it.where === tr.T.k), pl = (so.plates || {})[tr.T.k] || { x: (tr.x0 + tr.x1) / 2, y: tr.y0 + 14 };
     c.font = '700 11px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = '#3a220e'; c.fillText(tr.T.name.toUpperCase(), pl.x, pl.y + 1);
-    c.font = '600 10px "Pixelify Sans", system-ui, sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(20,10,4,.8)'; c.strokeText(its.length ? `${its.length} in · ${tr.T.note}` : tr.T.note, pl.x, pl.y + 23); c.fillStyle = 'rgba(243,220,180,.85)'; c.fillText(its.length ? `${its.length} in · ${tr.T.note}` : tr.T.note, pl.x, pl.y + 23);
+    c.font = '600 10px "Pixelify Sans", system-ui, sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(20,10,4,.8)'; c.strokeText(its.length ? `${its.reduce((a, it) => a + (it.n || 1), 0)} in · ${tr.T.note}` : tr.T.note, pl.x, pl.y + 23); c.fillStyle = 'rgba(243,220,180,.85)'; c.fillText(its.length ? `${its.reduce((a, it) => a + (it.n || 1), 0)} in · ${tr.T.note}` : tr.T.note, pl.x, pl.y + 23);
   }
   // glints on gold and gems, drawn sharp on top
   for (const it of so.items) { if (it.where === 'lava' || !(it.kind === 'gold' || it.kind === 'em' || it.kind === 'ru')) continue; const g = Math.pow(Math.max(0, Math.sin(so.t * 2.2 + it.ph)), 6); if (g < 0.05) continue;
