@@ -157,6 +157,7 @@ body{position:relative}
 #dev{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(96px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-family:var(--display)}
 #dev button{font:600 11px var(--display);color:#cfe7ff;background:rgba(14,18,26,.78);border:1px dashed rgba(140,190,255,.45);border-radius:7px;padding:6px 9px;min-height:32px;letter-spacing:.03em}
 #dev .row{display:flex;gap:5px}
+#fps{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));top:calc(66px + env(safe-area-inset-top,0px));font:600 11px ui-monospace,monospace;color:#cfe7ff;background:rgba(14,18,26,.7);padding:3px 6px;border-radius:5px;pointer-events:none;white-space:pre}
 #dev[data-open="false"] .body{display:none}
 #dev .body{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 #dev #devReset.armed{color:#ffd2c8;border-color:#ff7a66;background:rgba(120,24,16,.7)}
@@ -274,15 +275,18 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v51</div>
+  <div id="ver">v52</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
+  <div id="fps" hidden></div>
   <div id="belt" role="toolbar" aria-label="Tool belt"></div>
   <div id="dev" data-open="true"><button id="devToggle" type="button" aria-expanded="true">Dev &#9662;</button>
     <div class="body"><button id="devMoney" type="button">+ 2000 coins, 4 + 4 gems</button>
       <div class="row"><button id="devDown" type="button" aria-label="Depth up one">&#9664; Depth</button><button id="devUp" type="button" aria-label="Depth down one">Depth &#9654;</button></div>
       <button id="devAway" type="button">Welcome back test (5 h away)</button>
+      <button id="devGfx" type="button">Graphics: Auto</button>
+      <button id="devFps" type="button">Show FPS</button>
       <button id="devReset" type="button">Reset everything</button></div></div>
   <button id="storeBtn" type="button">Upgrades</button>
   <button id="museumBtn" type="button">Museum</button>
@@ -351,8 +355,9 @@ const hintEl = document.getElementById('hint');
 const CS = 8;                 // world cell size in px
 const G = 2300;               // gravity px/s^2
 const DT = 1 / 240;           // physics step
+const MAX_STEPS = 8;           // v52: physics steps per drawn frame at most
 const IMPACT = 330;           // min tip speed (px/s) that chips stone
-const MAX_ROCKS = 520;
+const MAX_ROCKS = 420;           // v52: was 520. Past this the oldest loose plain stone crumbles (physics cost grows with every loose rock)
 const MAT = {
   1: { hp: 0.9, c: [112, 100, 90] },        // stone
   2: { hp: Infinity, c: [64, 62, 72] },     // hard stone: unbreakable
@@ -992,6 +997,10 @@ const bagFull = () => (bag.used || 0) > bagMax() - 0.75;
 const siftable = r => !r.ore && !r.gem && (r.mat !== 2 || pouchLv().sift >= 2); // plain stone (and dark rock with the coarse mesh)
 const toolName = k => LADDERS[k] ? lvOf(k).name : TOOLS[k].name;
 function persist() { try { localStorage.setItem('pickaxe-pit-save', JSON.stringify(save)); } catch (e) { } }
+// v52: graphics levels (see gfxFrame)
+const GFX_DPR = [1.5, 1, 0.75], GFX_NAME = ['High', 'Medium', 'Low'];
+const gfx = { mode: save.gfx || 'auto', lv: 0, acc: 0, n: 0, slow: 0, prev: null, stuck: 0, upT: 0, lastNow: 0, ms: 0, fps: 0, show: false, fpsT: 0 };
+if (gfx.mode !== 'auto') gfx.lv = GFX_NAME.indexOf(gfx.mode) >= 0 ? GFX_NAME.indexOf(gfx.mode) : 0;
 function inertiaOf(parts) { // parts: [{m, a, b, k}] point masses with a little spread k
   let m = 0, ca = 0, cb = 0; for (const q of parts) { m += q.m; ca += q.m * q.a; cb += q.m * q.b; }
   ca /= m; cb /= m; let I = 0; for (const q of parts) I += q.m * ((q.a - ca) ** 2 + (q.b - cb) ** 2 + (q.k || 0));
@@ -1150,8 +1159,11 @@ function spawnSparks(x, y, vx, vy, n, gold) {
 let chiselling = false; // set while the chisel is working: it frees gold and emeralds cleanly
 function spawnRock(x, y, vx, vy, m) {
   if (rocks.length >= MAX_ROCKS) {
-    const k = rocks.findIndex(r => !r.inside && !r.held);
+    // v52: the oldest loose PLAIN stone crumbles to make room (it used to be the oldest loose rock of any kind, gold included)
+    let k = rocks.findIndex(r => !r.inside && !r.held && !r.sh && !valuable(r));
+    if (k < 0) k = rocks.findIndex(r => !r.inside && !r.held && !r.sh);
     if (k < 0) return;
+    const o = rocks[k]; spawnDust(o.x, o.y, 0, -30, 3, o.col);
     rocks.splice(k, 1);
   }
   if (m === 10 || m === 11) m = 1; // v51: gas and seep rock break into plain stone
@@ -1168,7 +1180,11 @@ function spawnRock(x, y, vx, vy, m) {
     shape.push(Math.cos(a) * r * (0.8 + Math.random() * 0.3), Math.sin(a) * r * (0.8 + Math.random() * 0.3));
   }
   return rocks[rocks.push({ x, y, px: x - vx * DT, py: y - vy * DT, r, m: r * r * (ore ? 0.03 : 0.02), col, shade, shape, ore,
-    mat: m, gem, ruby, ph: Math.random() * 20, inside: false, held: false, feed: 0, ox: 0, oy: 0, ix: 0, iy: 0 }) - 1];
+    mat: m, gem, ruby, ph: Math.random() * 20, inside: false, held: false, feed: 0, ox: 0, oy: 0, ix: 0, iy: 0,
+    // v52: every field a rock ever gets, set up front, so all rocks share one shape (fields added later in different
+    // orders, and 'delete r.sh', made the hot physics loops look each one up the slow way)
+    r0: r, sl: false, st: 0, wk: 0, ax: x, ay: y, touch: false, floor: false, onR: false, hv: 0, gT: false, po: 0, noFeed: 0, siftT: 0,
+    wet: false, sh: null, pocketed: false, spr: null, sprK: -1, sprN: 0, slot: -1, slotK: -1, seenF: 0, inL: false, lx: 0, ly: 0, lK: -1, lspr: -1 }) - 1];
 }
 function spawnDust(x, y, vx, vy, n, col) {
   for (let k = 0; k < n; k++) {
@@ -1387,7 +1403,7 @@ const SFX = {
 // play a sound, at most once per `gap` seconds for that sound, and never more than a few dozen voices at once
 function sfx(name, arg, gap) {
   if (!AC || !sfxOn || AC.state !== 'running') return;
-  const now = AC.currentTime; if (now - (sfxLast[name] || -9) < (gap === undefined ? 0.035 : gap) || voices > 60) return;
+  const now = AC.currentTime; if (now - (sfxLast[name] || -9) < (gap === undefined ? 0.035 : gap) || voices > 32) return; // v52: 32 voices at once (was 60): a blast's pile of rock thuds was a lot of audio nodes made at once
   sfxLast[name] = now; if (window.__sfxLog) window.__sfxLog.push(name);
   try { SFX[name](arg === undefined ? 1 : arg); } catch (e) { }
 }
@@ -2666,7 +2682,9 @@ function clang(x, y, vx, vy, s) {
   buzz(14); sfx('clang', clamp(s / 1200, 0, 1), 0.05);
 }
 function markDirty(x, y) {
-  sleepWake = true;
+  // v52: only rocks near the changed cell re-check what they stand on (this used to wake every resting rock in the
+  // mine on every hit, so a pile of rubble cost full physics again the moment you swung)
+  wakeAt(x, y);
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) dirty.add((y + dy) * 65536 + (x + dx));
 }
 
@@ -5398,6 +5416,10 @@ navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
   const go = dir => { if (!W || depthSlide) return; const d = Math.max(1, depth + dir); if (d === depth) { sfx('clang', 0.2, 0.1); return; } if (camTarget < 0) setDepth(d, false); else setDepth(d, dir); };
   document.getElementById('devDown').addEventListener('click', () => go(-1));
   document.getElementById('devUp').addEventListener('click', () => go(1));
+  document.getElementById('devGfx').addEventListener('click', () => { const order = ['auto', 'High', 'Medium', 'Low'], m = order[(order.indexOf(gfx.mode) + 1) % order.length];
+    gfx.mode = m; save.gfx = m; persist(); gfx.stuck = 0; gfx.prev = null; gfx.slow = 0; gfx.upT = 0; if (m !== 'auto') gfxSet(GFX_NAME.indexOf(m)); else gfxSet(0); gfxUi(); });
+  document.getElementById('devFps').addEventListener('click', e => { gfx.show = !gfx.show; document.getElementById('fps').hidden = !gfx.show; e.target.textContent = gfx.show ? 'Hide FPS' : 'Show FPS'; });
+  gfxUi();
   document.getElementById('devAway').addEventListener('click', () => { if (!museumRate().perH) { const P = PIECES[0]; bankPiece(P, 0.9, '1'.repeat(P.n), depth); } wbCheck(5 * 3600000); });
   const rb = document.getElementById('devReset'); let armT = 0;
   rb.addEventListener('click', () => {
@@ -5674,9 +5696,9 @@ function shovelRocks() {
     if (r.sh) {
       const up = r.sh.s * ny;
       // over the pouch's opening, what's on the blade slides in
-      if (Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < 45 + r.r && !bagFull()) { r.feed = 3; r.noFeed = 0; delete r.sh; continue; }
-      if (!pick.held && Math.random() < 0.05) { delete r.sh; continue; } // let go of the shovel and its load spills // y of the face's normal on the side the rock is on (negative = facing up)
-      if (up > -0.3 || r.held || r.inside) { const v = pvel(r.x - pick.cx, r.y - pick.cy); r.px = r.x - v.x * DT; r.py = r.y - v.y * DT; delete r.sh; continue; }
+      if (Math.hypot(r.x - bag.mouth.x, r.y - bag.mouth.y) < 45 + r.r && !bagFull()) { r.feed = 3; r.noFeed = 0; r.sh = null; continue; }
+      if (!pick.held && Math.random() < 0.05) { r.sh = null; continue; } // let go of the shovel and its load spills // y of the face's normal on the side the rock is on (negative = facing up)
+      if (up > -0.3 || r.held || r.inside) { const v = pvel(r.x - pick.cx, r.y - pick.cy); r.px = r.x - v.x * DT; r.py = r.y - v.y * DT; r.sh = null; continue; }
       const p = wpt(r.sh.a, r.sh.b), v = pvel(p.rx, p.ry);
       r.x = p.x; r.y = p.y; r.px = p.x - v.x * DT; r.py = p.y - v.y * DT;
       continue;
@@ -5757,7 +5779,7 @@ const vacLv = () => lvOf('vacuum'), vacReach = () => vacLv().R + 12 * rankSum('v
 function vacuumStep() {
   // what's in the hose rides along it and comes out at the pouch
   for (let k = vac.q.length - 1; k >= 0; k--) { const it = vac.q[k]; it.t += DT / it.T; if (it.t < 1) continue;
-    vac.q.splice(k, 1); const r = it.r, M = bag.mouth; r.x = r.px = M.x; r.y = r.py = M.y - 2; r.held = false; delete r.sh; r.feed = 3; r.noFeed = 0; if (rocks.length < MAX_ROCKS) rocks.push(r); sfx('vacPlop', 1, 0.05); }
+    vac.q.splice(k, 1); const r = it.r, M = bag.mouth; r.x = r.px = M.x; r.y = r.py = M.y - 2; r.held = false; r.sh = null; r.feed = 3; r.noFeed = 0; if (rocks.length < MAX_ROCKS) rocks.push(r); sfx('vacPlop', 1, 0.05); }
   if (pick.tool !== 'vacuum' || !pick.held || dyn.mode) return;
   const L = pick.Lv, mo = wpt(L + 2, 0), ux = Math.cos(pick.th), uy = Math.sin(pick.th), R = vacReach(), pw = vacLv().pow, filt = vacLv().filter;
   const room = Math.floor(bagMax() - (bag.used || 0)) - vac.q.length;
@@ -5810,6 +5832,7 @@ function pickCapsules() {
   ];
 }
 function rockVsPick(r, caps) {
+  const bb = caps.bb; if (bb && (r.x < bb[0] - r.r || r.x > bb[2] + r.r || r.y < bb[1] - r.r || r.y > bb[3] + r.r)) return; // v52: nowhere near the tool
   for (const [A, B, rad] of caps) {
     const ex = B.x - A.x, ey = B.y - A.y, l2 = ex * ex + ey * ey || 1;
     let t = ((r.x - A.x) * ex + (r.y - A.y) * ey) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -5831,7 +5854,22 @@ function rockVsPick(r, caps) {
 }
 
 const hashGrid = { w: 0, h: 0, head: null, next: new Int32Array(0) };
-let sleepWake = false; // v49: set when the wall changes, so resting rocks re-check what they stand on
+let sleepWake = false; // v49: set when the wall changes, so resting rocks re-check what they stand on (v52: whole-wall changes only)
+// v52: cells where the wall changed this step, on a coarse map (one entry per 2x2 cells): sleepers next to one wake up
+const WK = 2 * CS; let wakeMap = null, wakeW = 0, wakeH = 0; const wakeList = [];
+function wakeAt(gx, gy) {
+  if (!wakeMap) return;
+  const x = (gx * CS + CS * 0.5 + SW) / WK | 0, y = (gy * CS + CS * 0.5) / WK | 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= wakeW || yy >= wakeH) continue; const i = yy * wakeW + xx; if (!wakeMap[i]) { wakeMap[i] = 1; wakeList.push(i); } }
+}
+const wokenNear = (x, y) => { const xx = (x + SW) / WK | 0, yy = y / WK | 0; return xx >= 0 && yy >= 0 && xx < wakeW && yy < wakeH && wakeMap[yy * wakeW + xx] === 1; };
+// v52: is a sleeping rock still held up? (wall just under it, or another rock it rests on). Checked every few seconds
+// instead of waking every rock on a timer, which kept a settled pile shuffling forever.
+function rockSupported(r) {
+  const y = r.y + r.r + 1.5; if (solidPx(r.x, y) || solidPx(r.x - r.r * 0.6, y) || solidPx(r.x + r.r * 0.6, y)) return true;
+  for (const c of rocks) { if (c === r || c.inside || c.held || c.y <= r.y) continue; const dx = c.x - r.x, dy = c.y - r.y, rr = r.r + c.r + 1.5; if (dx * dx + dy * dy < rr * rr && dy > Math.abs(dx) * 0.35) return true; }
+  return false;
+}
 function stepRocks() {
   const n = rocks.length;
   // bring a handful to the opening and the pouch takes it from there
@@ -5844,7 +5882,8 @@ function stepRocks() {
     const r = rocks[k];
     // v49: a rock resting on the floor sleeps (no gravity, no grid test) until something moves it, the wall changes or the pouch/tool comes near
     if (r.sl) {
-      if ((r.wk -= DT) < 0 || r.x !== r.px || r.y !== r.py || r.held || r.inside || r.feed > 0 || sleepWake || (magR > 0 && (r.ore || r.gem)) || (wetN && wetAt(r.x, r.y) > 0.35 && !r.wet)) { r.sl = false; r.st = 0; } // (and every few seconds it checks it's still held up)
+      if ((r.wk -= DT) < 0 && rockSupported(r)) r.wk = 1 + Math.random() * 0.5;
+      if (r.wk < 0 || r.x !== r.px || r.y !== r.py || r.held || r.inside || r.feed > 0 || sleepWake || (wakeList.length && wokenNear(r.x, r.y)) || (magR > 0 && (r.ore || r.gem)) || (wetN && wetAt(r.x, r.y) > 0.35 && !r.wet)) { r.sl = false; r.st = 0; } // (and every few seconds it checks it's still held up)
       else { r.ix = r.x; r.iy = r.y; r.touch = false; r.floor = true; continue; }
     }
     let vx = (r.x - r.px) * 0.9985, vy = (r.y - r.py) * 0.9985;
@@ -5871,7 +5910,7 @@ function stepRocks() {
       const fits = !fullNow || (r.gem && pocketNow);
       if (r.feed > 0 && !bag.spill && fits) { r.feed -= DT; feedRock(r); } else if (!fits) r.feed = 0;
     }
-    r.ix = r.x; r.iy = r.y; r.touch = false; r.floor = false;
+    r.ix = r.x; r.iy = r.y; r.touch = false; r.floor = false; r.onR = false; r.hv = 0;
   }
   // v49: a flat grid of linked lists instead of a Map of arrays (no garbage each step), and pairs are only looked at from
   // the side of a rock that's awake, so a pile of sleeping rubble costs next to nothing
@@ -5890,26 +5929,37 @@ function stepRocks() {
           if (m === k) continue;
           const c = rocks[m]; if (!c.sl && m < k) continue; // awake pairs once; sleepers from the awake side
           const dx = c.x - a.x, dy = c.y - a.y, rr = a.r + c.r, d2 = dx * dx + dy * dy;
-          if (c.sl && it === 0 && d2 < (rr + 1.5) * (rr + 1.5) && (a.x - a.px) ** 2 + (a.y - a.py) ** 2 > 0.0625) { c.sl = false; c.st = 0; } // a neighbour moving (or falling away underneath) wakes a sleeper
+          // a neighbour moving (or falling away underneath) wakes a sleeper. v52: it has to really move (over 0.45 px a step,
+          // about 110 px/s); the small shuffling inside a pile used to keep waking the whole heap. Something sliding away slowly
+          // underneath is caught by the support check (rockSupported) within about a second.
+          if (c.sl && it === 0 && d2 < (rr + 1.5) * (rr + 1.5) && (a.x - a.px) ** 2 + (a.y - a.py) ** 2 > 0.2) { c.sl = false; c.st = 0; }
           if (d2 >= rr * rr || d2 < 1e-6) continue;
           const d = Math.sqrt(d2), over = (rr - d) * 0.5; let wa = c.m / (a.m + c.m), wc = 1 - wa;
-          if (c.sl) { wa = 2; wc = 0; } // a sleeper is a solid floor for the rock settling on it
+          if (c.sl) { wa = 2; wc = 0; if (!a.inside && dy > d * 0.5) a.floor = true; } // a sleeper is a solid floor for the rock settling on it (v52: with floor friction, so piles come to rest)
+          else if (!a.inside && !c.inside) { if (dy > d * 0.5) a.onR = true; else if (-dy > d * 0.5) c.onR = true; }
           a.x -= dx / d * over * wa; a.y -= dy / d * over * wa; c.x += dx / d * over * wc; c.y += dy / d * over * wc;
           a.touch = c.touch = true;
+          // v52: remember how fast the fastest thing that hit each rock was going (see the speed cap below)
+          const va = (a.ix - a.px) ** 2 + (a.iy - a.py) ** 2, vc = c.sl ? 0 : (c.ix - c.px) ** 2 + (c.iy - c.py) ** 2;
+          if (vc > a.hv) a.hv = vc; if (va > c.hv) c.hv = va;
         }
       }
     }
   }
-  // separation must not launch rocks: cap the speed that overlap fixes add
-  const CAP = 0.9;
+  // separation must not launch rocks: cap the speed that overlap fixes add.
+  // v52: and when only slow rocks were involved (a pile pressing together under its own weight), the push moves them
+  // but adds almost no speed. The full 0.9 px/step turned that pressure into a constant ~100 px/s jiggle that kept whole
+  // piles awake. A rock struck by something moving (over 1 px a step, ~240 px/s) still gets knocked as before.
   for (let k = 0; k < n; k++) {
     const r = rocks[k]; if (r.held) continue;
     if (r.sl) { if (r.x !== r.ix || r.y !== r.iy) { r.sl = false; r.st = 0; r.px = r.ix; r.py = r.iy; } else continue; } // shoved by a waking neighbour
+    const own = (r.ix - r.px) ** 2 + (r.iy - r.py) ** 2, CAP = Math.max(own, r.hv) > 1 ? 0.9 : 0.12;
     const cx = r.x - r.ix, cy = r.y - r.iy, c = Math.hypot(cx, cy);
     if (c > CAP) { r.px += cx - cx * CAP / c; r.py += cy - cy * CAP / c; }
   }
   // the pickaxe's handle passes through loose rocks; only the head shoves them, so swings don't snag on rubble
   const caps = pick.tool === 'pick' ? pickCapsules().slice(1) : pickCapsules();
+  { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [A, B, rad] of caps) { x0 = Math.min(x0, A.x - rad, B.x - rad); y0 = Math.min(y0, A.y - rad, B.y - rad); x1 = Math.max(x1, A.x + rad, B.x + rad); y1 = Math.max(y1, A.y + rad, B.y + rad); } caps.bb = [x0, y0, x1, y1]; }
   let count = 0, gold = 0, gems = 0, rubies = 0, fos = 0, area = 0, used = 0;
   const pack = pouchLv().pack || 1, pocket = pouchLv().pocket;
   for (let k = 0; k < n; k++) {
@@ -5927,7 +5977,7 @@ function stepRocks() {
     if (!r.inside && !r.sh && !sifted && !(r.feed > 0 && isScoop())) rockVsPick(r, caps); // rocks tipped off the shovel into the pouch pass the blade
     if (!r.held && (r.floor || r.touch)) {
       let vx = r.x - r.px, vy = r.y - r.py;
-      const f = r.floor ? 0.6 : (r.inside ? 0.975 : 0.85); // rocks in the pouch slide over each other, so a full pouch slumps
+      const f = r.floor ? 0.6 : (r.inside ? 0.975 : r.onR ? 0.7 : 0.85); // rocks in the pouch slide over each other, so a full pouch slumps (v52: rubble resting on rubble grips a bit more)
       vx *= f; if (r.floor) vy *= 0.9;
       if (r.floor && !r.inside && vx * vx + vy * vy < 0.02) { vx = 0; vy = Math.min(vy, 0); }
       r.px = r.x - vx; r.py = r.y - vy;
@@ -5936,7 +5986,8 @@ function stepRocks() {
     { const r0 = r.r0 || (r.r0 = r.r), want = r.inside ? r0 * pack : r0;
       if (Math.abs(r.r - want) > 0.01) { const nr = r.r + (want - r.r) * 0.08, f = nr / r.r; r.r = nr; for (let j = 0; j < r.shape.length; j++) r.shape[j] *= f; } }
     if (r.inside && r.gem && pocket && !r.pocketed) { r.pocketed = true; pocketIn(r); }
-    if (!r.inside && !r.held && (r.floor || r.touch) && !(r.feed > 0) && !r.siftT && Math.abs(r.r - (r.r0 || r.r)) < 0.02 && (r.x - r.ax) ** 2 + (r.y - r.ay) ** 2 < 1) { if ((r.st = (r.st || 0) + DT) > 0.4) { r.sl = true; r.px = r.x; r.py = r.y; r.wk = 2 + Math.random(); } } else { r.st = 0; r.ax = r.x; r.ay = r.y; }
+    // v52: at rest = within 1.5 px for 0.3 s (was 1 px for 0.4 s), so rubble jostling in a pile settles
+    if (!r.inside && !r.held && (r.floor || r.touch) && !(r.feed > 0) && !r.siftT && Math.abs(r.r - (r.r0 || r.r)) < 0.02 && (r.x - r.ax) ** 2 + (r.y - r.ay) ** 2 < 2.25) { if ((r.st = (r.st || 0) + DT) > 0.3) { r.sl = true; r.px = r.x; r.py = r.y; r.wk = 1 + Math.random() * 0.5; } } else { r.st = 0; r.ax = r.x; r.ay = r.y; }
     if (r.inside) {
       count++; area += r.r * r.r * 3.4; used += roomOf(r); if (r.ore) gold++; if (r.gem && !r.ruby) gems++; if (r.ruby) rubies++;
       // inside a soft pouch a rock can't rattle around fast; cap its speed relative to the pouch
@@ -5957,13 +6008,26 @@ function stepRocks() {
     }
   }
   sleepWake = false;
+  if (!wakeMap || wakeW !== Math.ceil((SW + W) / WK) + 1 || wakeH !== Math.ceil(H / WK) + 1) { wakeW = Math.ceil((SW + W) / WK) + 1; wakeH = Math.ceil(H / WK) + 1; wakeMap = new Uint8Array(wakeW * wakeH); wakeList.length = 0; }
+  for (const i of wakeList) wakeMap[i] = 0; wakeList.length = 0;
   bag.count = count; bag.gold = gold; bag.gems = gems; bag.rubies = rubies; bag.used = used;
   bag.insideArea = area;
   const target = clamp(Math.sqrt(1 + area * 1.15 / bag.baseArea), 1, 4.5);
   bag.growth += (target - bag.growth) * 0.01;
 }
+// v52: an open spot near (x,y) where a rock of radius R fits, or null
+function freeSpot(x, y, R) {
+  const fits = (px, py) => !solidPx(px, py) && !solidPx(px - R, py) && !solidPx(px + R, py) && !solidPx(px, py - R) && !solidPx(px, py + R) && px > -SW + R && px < W - R && py > R && py < H - R;
+  for (let d = 4; d <= 80; d += 4) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 - Math.PI / 2, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; if (fits(px, py)) return { x: px, y: py }; }
+  return null;
+}
 function collideRockGrid(r) {
   const vin = Math.hypot(r.x - r.px, r.y - r.py) / DT, wasG = r.gT; r.gT = false;
+  // v52: a rock wedged into a slot of rock gets pushed out of one cell into the next every step, forever (each push is a
+  // costly search, and it never rests). After a quarter second of that it pops out into the nearest open space.
+  if ((r.po || 0) > 60) { r.po = 0; const f = freeSpot(r.x, r.y, r.r); spawnDust(r.x, r.y, 0, -40, 3, 'rgb(150,140,130)');
+    if (f) { r.x = r.px = f.x; r.y = r.py = f.y; } else if (!valuable(r)) { r.y = r.py = H + 100; return; } } // (below the world: removed at the end of the step) // nowhere at all: plain stone crumbles away
+  let po = false;
   // keep it in the world first, so a rock squeezed past an edge can't get stuck inside the edge and ride up it
   if (r.x < -SW + r.r) { r.x = -SW + r.r; r.touch = true; }
   if (r.x > W - r.r) { r.x = W - r.r; r.touch = true; }
@@ -5977,11 +6041,20 @@ function collideRockGrid(r) {
     if (d2 >= r.r * r.r) continue;
     if (d2 > 1e-6) { const d = Math.sqrt(d2), p = (r.r - d) / d; r.x += dx * p; r.y += dy * p; if (dy / d < -0.5) r.floor = true; }
     else { // centre inside a cell: leave by the nearest side of that cell, not always the top
-      const o = pushOut(r.x, r.y); // the shortest way back out into open space
+      // v52: first try the cheap way: out through the nearest side of this cell that opens onto an empty cell (only an
+      // open side, or it walks rocks down through the floor). Only when no side is open, the full search.
+      let o = null, best = 1e9; po = true;
+      const lx = r.x - gx * CS, rx = gx * CS + CS - r.x, ty = r.y - gy * CS, by = gy * CS + CS - r.y;
+      if (!solidCell(gx - 1, gy) && lx < best) { best = lx; o = { nx: -1, ny: 0, depth: lx }; }
+      if (!solidCell(gx + 1, gy) && rx < best) { best = rx; o = { nx: 1, ny: 0, depth: rx }; }
+      if (!solidCell(gx, gy - 1) && ty < best) { best = ty; o = { nx: 0, ny: -1, depth: ty }; }
+      if (!solidCell(gx, gy + 1) && by < best) { best = by; o = { nx: 0, ny: 1, depth: by }; }
+      if (!o) o = pushOut(r.x, r.y); // the shortest way back out into open space
       r.x += o.nx * (o.depth + r.r * 0.5); r.y += o.ny * (o.depth + r.r * 0.5); if (o.ny < -0.5) r.floor = true;
     }
     r.touch = true; r.gT = true;
   }
+  r.po = po ? (r.po || 0) + 1 : Math.max(0, (r.po || 0) - 0.1);
   if (r.gT && !wasG && vin > 160 && !r.inside) sfx('rockLand', clamp((vin - 160) / 700, 0, 1) * (r.r / CS), 0.03);
   if (r.x < -SW + r.r) { r.x = -SW + r.r; r.touch = true; }
   if (r.x > W - r.r) { r.x = W - r.r; r.touch = true; }
@@ -6495,27 +6568,60 @@ function drawBagFront() {
 // v47: loose rocks are little pixel sprites (2 px blocks, like the tools): outline, a lit top-left edge, a shaded
 // bottom-right, made once per rock (again only when packing changes its size) and drawn on the pixel grid
 const ROCKP = 2;
-function rockSprite(r) {
-  const key = Math.round(r.r * 2);
-  if (r.spr && r.sprK === key) return r.spr;
-  const s = r.shape, n = Math.ceil(r.r * 1.25 / ROCKP) + 1, w = n * 2 + 1, cv = r.spr && r.spr.width === w ? r.spr : document.createElement('canvas');
-  cv.width = cv.height = w; const c = cv.getContext('2d'), img = c.createImageData(w, w), D = img.data;
+// the pixels of one rock: w x w, the rock's centre at (n, n)
+function rockPixels(r, D, stride, ox, oy) {
+  const s = r.shape, n = Math.ceil(r.r * 1.25 / ROCKP) + 1, w = n * 2 + 1;
   const Q = []; for (let k = 0; k < s.length; k += 2) Q.push({ x: s[k], y: s[k + 1] });
   const ins = (i, j) => i >= 0 && j >= 0 && i < w && j < w && inPoly(Q, (i - n) * ROCKP, (j - n) * ROCKP);
   const base = rgbOf(r.col), dark = rgbOf(r.shade), lit = mixc(base, [255, 250, 235], r.gem ? 0.45 : 0.3), low = mixc(base, dark, 0.45);
   for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
     if (!ins(i, j)) continue;
     const col = !ins(i - 1, j) || !ins(i + 1, j) || !ins(i, j - 1) || !ins(i, j + 1) ? dark : !ins(i - 1, j - 1) ? lit : !ins(i + 1, j + 1) ? low : base;
-    const d = (j * w + i) * 4; D[d] = col[0]; D[d + 1] = col[1]; D[d + 2] = col[2]; D[d + 3] = 255;
+    const d = ((oy + j) * stride + ox + i) * 4; D[d] = col[0]; D[d + 1] = col[1]; D[d + 2] = col[2]; D[d + 3] = 255;
   }
-  if (r.gem) { const d = ((n - 1) * w + n - 1) * 4; if (D[d + 3]) { D[d] = 255; D[d + 1] = 250; D[d + 2] = 245; } } // a bright facet
+  if (r.gem) { const d = ((oy + n - 1) * stride + ox + n - 1) * 4; if (D[d + 3]) { D[d] = 255; D[d + 1] = 250; D[d + 2] = 245; } } // a bright facet
+  return n;
+}
+// a rock as its own little canvas (the sorting table's rocks)
+function rockSprite(r) {
+  const key = Math.round(r.r * 2);
+  if (r.spr && r.sprK === key) return r.spr;
+  const n = Math.ceil(r.r * 1.25 / ROCKP) + 1, w = n * 2 + 1, cv = r.spr && r.spr.width === w ? r.spr : document.createElement('canvas');
+  cv.width = cv.height = w; const c = cv.getContext('2d'), img = c.createImageData(w, w);
+  rockPixels(r, img.data, w, 0, 0);
   c.putImageData(img, 0, 0); r.spr = cv; r.sprK = key; r.sprN = n;
   return cv;
 }
-function drawRock(r) {
-  const cv = rockSprite(r), n = r.sprN, sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(cv, Math.round(r.x / ROCKP - n - 0.5) * ROCKP, Math.round(r.y / ROCKP - n - 0.5) * ROCKP, cv.width * ROCKP, cv.height * ROCKP);
-  ctx.imageSmoothingEnabled = sm;
+// v52: the mine's rocks all live on one sprite sheet (16 x 16 slots). Every rock drawn from the same image lets the
+// browser batch them; 400 separate little canvases were 400 separate textures to switch between each frame.
+const RA = { cv: null, c: null, S: 16, N: 32, owner: [], free: [], img: null, frame: 0 };
+function rockSlot(r) {
+  const key = Math.round(r.r * 2);
+  if (r.slot >= 0 && RA.owner[r.slot] === r && r.slotK === key) return true;
+  if (!RA.cv) { RA.cv = document.createElement('canvas'); RA.cv.width = RA.cv.height = RA.S * RA.N; RA.c = RA.cv.getContext('2d'); RA.img = RA.c.createImageData(RA.S, RA.S);
+    for (let k = RA.N * RA.N - 1; k >= 0; k--) { RA.free.push(k); RA.owner[k] = null; } }
+  const w = (Math.ceil(r.r * 1.25 / ROCKP) + 1) * 2 + 1; if (w > RA.S) return false;
+  if (!(r.slot >= 0 && RA.owner[r.slot] === r)) {
+    if (!RA.free.length) rockSlotsReclaim(0);
+    if (!RA.free.length) return false;
+    r.slot = RA.free.pop(); RA.owner[r.slot] = r;
+  }
+  RA.img.data.fill(0); r.sprN = rockPixels(r, RA.img.data, RA.S, 0, 0); r.slotK = key;
+  RA.c.putImageData(RA.img, (r.slot % RA.N) * RA.S, ((r.slot / RA.N) | 0) * RA.S);
+  return true;
+}
+// slots of rocks that haven't been drawn for a while (gone into the lava, sold, crumbled) go back on the free list
+function rockSlotsReclaim(age) { for (let k = 0; k < RA.owner.length; k++) { const o = RA.owner[k]; if (o && (o.seenF || 0) < RA.frame - age) { RA.owner[k] = null; o.slot = -1; RA.free.push(k); } } }
+// draw a rock's body into context c (the screen or the rubble layer), offset dx
+function blitRock(c, r, dx) {
+  r.seenF = RA.frame;
+  if (rockSlot(r)) { const n = r.sprN, w = 2 * n + 1, S = RA.S, sl = r.slot;
+    c.drawImage(RA.cv, (sl % RA.N) * S, ((sl / RA.N) | 0) * S, w, w, Math.round(r.x / ROCKP - n - 0.5) * ROCKP + dx, Math.round(r.y / ROCKP - n - 0.5) * ROCKP, w * ROCKP, w * ROCKP); }
+  else { const cv = rockSprite(r), n = r.sprN; c.drawImage(cv, Math.round(r.x / ROCKP - n - 0.5) * ROCKP + dx, Math.round(r.y / ROCKP - n - 0.5) * ROCKP, cv.width * ROCKP, cv.height * ROCKP); }
+}
+function drawRock(r, skipSprite) {
+  if (!skipSprite) { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; blitRock(ctx, r, 0); ctx.imageSmoothingEnabled = sm; }
+  else r.seenF = RA.frame;
   if (r.gem && !r.inside) gemRays(r.x, r.y, 28, r.ph, 1, r.ruby);
   if (r.gem) { // emeralds catch the light: a bright facet and a soft glow
     // v49: the glow is a ring of soft pixels round it (no round gradient blob)
@@ -6529,6 +6635,31 @@ function drawRock(r) {
       glint(r.x - r.r * 0.3, r.y - r.r * 0.3, a);
     }
   }
+}
+// v52: rubble that has come to rest is drawn once into its own layer and that layer is drawn each frame as one image
+// (hundreds of resting rocks were hundreds of draws every frame). A rock that wakes up, moves or goes away rebuilds it.
+// Gold and gems keep their twinkle: only their body is in the layer.
+const rub = { cv: null, c: null, n: 0, dirty: true };
+function drawLooseRocks() {
+  if (++RA.frame % 120 === 0) rockSlotsReclaim(90);
+  const lw = Math.ceil(SW + W), lh = Math.ceil(H);
+  if (!rub.cv) { rub.cv = document.createElement('canvas'); rub.c = rub.cv.getContext('2d'); }
+  if (rub.cv.width !== lw || rub.cv.height !== lh) { rub.cv.width = lw; rub.cv.height = lh; rub.dirty = true; }
+  // anything that left the layer (woke, moved, went into the pouch, picked up or removed) means a rebuild
+  let n = 0;
+  if (!rub.dirty) for (const r of rocks) if (r.inL) { if (!r.sl || r.inside || r.held || r.x !== r.lx || r.y !== r.ly || r.slotK !== r.lK || r.slot !== r.lspr) { rub.dirty = true; break; } n++; }
+  if (n !== rub.n) rub.dirty = true;
+  const c = rub.c;
+  if (rub.dirty) { c.clearRect(0, 0, lw, lh); rub.n = 0; for (const r of rocks) r.inL = false; rub.dirty = false; }
+  c.imageSmoothingEnabled = false;
+  for (const r of rocks) if (!r.inL && r.sl && !r.inside && !r.held) { // newly at rest: add it
+    blitRock(c, r, SW);
+    r.inL = true; r.lx = r.x; r.ly = r.y; r.lK = r.slotK; r.lspr = r.slot; rub.n++;
+  }
+  if (rub.n) { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    const x0 = clamp(Math.floor(camX + SW) - 2, 0, lw), x1 = clamp(Math.ceil(camX + SW + W) + 2, 0, lw);
+    if (x1 > x0) ctx.drawImage(rub.cv, x0, 0, x1 - x0, lh, x0 - SW, 0, x1 - x0, lh); ctx.imageSmoothingEnabled = sm; }
+  for (const r of rocks) if (!r.inside) drawRock(r, r.inL);
 }
 // emeralds throw slow-turning rays of green light, with glints, both in the wall and once they're loose
 function gemRays(x, y, len, seed, alpha, ruby) {
@@ -7033,7 +7164,7 @@ function render() {
   drawBagBack();
   for (const r of rocks) if (r.inside) drawRock(r);
   drawBagFront();
-  for (const r of rocks) if (!r.inside) drawRock(r);
+  drawLooseRocks();
   if (camX > -SW + 0.5) drawWater();
   for (const d of dust) { // v49: dust is 2 px art pixels (4 for the big bits), snapped to the grid, fading in 3 steps
     const f = 1 - d.t / d.life, z = d.size > 2.4 ? 4 : 2; if (f <= 0) continue;
@@ -7436,9 +7567,34 @@ const beltEl = document.getElementById('belt'), coinsEl = document.getElementByI
 const setStyle = (el, k, v) => { const c = el.__st || (el.__st = {}); if (c[k] !== v) { c[k] = v; el.style[k] = v; } };
 function frame(now) {
   requestAnimationFrame(frame);
+  gfxFrame(now);
   if (gd.open) { last = now; return; } // v43: the geode bench covers the whole screen, so the world waits (phones were drawing both)
   if (!W) { if (viewW !== cvs.getBoundingClientRect().width || viewH !== cvs.getBoundingClientRect().height) resize(); last = now; return; }
   try { tick(now); } catch (err) { console.error(err); recover(); }
+}
+// ---------- v52: graphics that adapt to the phone ----------
+// Every 2 s of play in the mine, the average frame time is checked. Slower than about 40 fps: the canvas drops to the
+// next lower resolution (1.5 -> 1 -> 0.75 backing pixels per screen pixel). If that didn't help (the time goes into
+// physics, or the phone caps the frame rate), it goes back up and stops trying. After a minute at a lower level it
+// tries one level up again, and keeps it if frames stay fast. Graphics: Auto / High / Medium / Low in the dev panel.
+function gfxSet(lv) { if (lv === gfx.lv) return; gfx.lv = lv; resize(); gfxUi(); }
+function gfxUi() { const b = document.getElementById('devGfx'); if (b) b.textContent = `Graphics: ${gfx.mode === 'auto' ? 'Auto (' + GFX_NAME[gfx.lv] + ')' : GFX_NAME[gfx.lv]}`; }
+function gfxFrame(now) {
+  const d = gfx.lastNow ? now - gfx.lastNow : 0; gfx.lastNow = now;
+  const busy = document.hidden || so.open || tree.open || mu.open || gd.open || fg.open || wb.open || depthSlide || !W;
+  if (d <= 0 || d > 250 || busy) { gfx.acc = gfx.n = 0; return; } // a pause, a hidden tab or another screen: don't count it
+  gfx.acc += d; gfx.n++; gfx.ms = gfx.ms ? gfx.ms * 0.95 + d * 0.05 : d;
+  if (gfx.show && (gfx.fpsT += d) > 500) { gfx.fpsT = 0; const el = document.getElementById('fps'); el.textContent = `${Math.round(1000 / gfx.ms)} fps  ${gfx.ms.toFixed(1)} ms\nrocks ${rocks.length} (${rocks.filter(r => r.sl).length} resting)\nres ${DPR}x ${GFX_NAME[gfx.lv]}${gfx.mode === 'auto' ? ' auto' : ''}`; }
+  if (gfx.acc < 2000) return;
+  const avg = gfx.acc / gfx.n; gfx.acc = gfx.n = 0;
+  if (gfx.mode !== 'auto') return;
+  if (gfx.prev) { // judge the last change
+    const p = gfx.prev; gfx.prev = null;
+    if (p.down && avg > p.avg * 0.9) { gfx.stuck = now + 120000; gfxSet(p.from); return; } // no better: resolution isn't the problem here (for now)
+    if (!p.down && avg > 25) { gfx.upT = now + 120000; gfxSet(p.from); return; } // too slow at the higher level: back down, for a while
+  }
+  if (avg > 25 && gfx.lv < GFX_DPR.length - 1 && !(gfx.stuck > now)) { if (++gfx.slow >= 2) { gfx.slow = 0; gfx.prev = { from: gfx.lv, avg, down: true }; gfx.upT = now + 60000; gfxSet(gfx.lv + 1); } }
+  else { gfx.slow = 0; if (avg < 18 && gfx.lv > 0 && now > gfx.upT) { gfx.prev = { from: gfx.lv, avg, down: false }; gfxSet(gfx.lv - 1); } }
 }
 // if anything in the simulation goes non-finite, put the pick and bag back instead of freezing
 function recover() {
@@ -7453,6 +7609,10 @@ function tick(now) {
   if (dyn.mode && camX < -20) endItem();
   acc += dt;
   let n = Math.floor(acc / DT); acc -= n * DT;
+  // v52: never more than 8 physics steps (1/30 s) per frame. A slow frame used to ask for up to 12, which made the next
+  // frame slower still (a phone that dipped below 30 fps could spiral down). Below 30 fps the game now runs a little slow
+  // instead of stuttering.
+  if (n > MAX_STEPS) { n = MAX_STEPS; acc = 0; }
   reinAim();
   if (n > 0 && fingerFrom && fingerTo) {
     for (let k = 0; k < n; k++) {
@@ -7573,7 +7733,8 @@ function resize() {
   const r = cvs.getBoundingClientRect();
   // v49: everything in the mine is pixel art on a 2 px grid, so the canvas doesn't need the phone's full density:
   // 1.5 backing pixels per CSS pixel (was up to 2.5) is 2.8x fewer pixels to fill each frame and still 3 per art pixel
-  DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+  // v52: and lower still (1, then 0.75) when the phone can't keep up: see gfx below
+  DPR = Math.min(window.devicePixelRatio || 1, GFX_DPR[gfx.lv]);
   viewW = Math.max(1, r.width); viewH = Math.max(1, r.height);
   cvs.width = Math.round(viewW * DPR); cvs.height = Math.round(viewH * DPR);
   const landscape = viewW >= viewH;
