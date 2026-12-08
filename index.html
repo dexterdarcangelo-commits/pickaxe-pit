@@ -275,7 +275,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v52</div>
+  <div id="ver">v53</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -359,8 +359,8 @@ const MAX_STEPS = 8;           // v52: physics steps per drawn frame at most
 const IMPACT = 330;           // min tip speed (px/s) that chips stone
 const MAX_ROCKS = 420;           // v52: was 520. Past this the oldest loose plain stone crumbles (physics cost grows with every loose rock)
 const MAT = {
-  1: { hp: 0.9, c: [112, 100, 90] },        // stone
-  2: { hp: Infinity, c: [64, 62, 72] },     // hard stone: unbreakable
+  1: { hp: 0.9, c: [120, 108, 96] },       // stone
+  2: { hp: Infinity, c: [38, 37, 46] },     // hard stone: unbreakable. v53: near-black so it can't be mistaken for stone
   3: { hp: 1.35, c: [104, 92, 80] },         // ore-bearing stone
   5: { hp: 2.2, c: [112, 70, 56] },          // the big boulder at the end of each depth: slow to dig through
   6: { hp: 1.35, c: [62, 168, 118] },        // gem (emerald)
@@ -600,7 +600,7 @@ function drawCell(x, y) {
   const base = MAT[m].c, v = (hash(x * 3 + 1, y * 7 + 2) - 0.5) * 16;
   let r = base[0] + v, g = base[1] + v, b = base[2] + v;
   if (m === 3 && hash(x + 9, y + 3) > 0.5) { r = 212 + v; g = 160 + v; b = 70; }
-  if (m === 2 && hash(x + 5, y + 1) > 0.8) { r += 30; g += 32; b += 44; }
+  if (m === 2 && hash(x + 5, y + 1) > 0.88) { r += 26; g += 28; b += 40; } // a few cold glints
   if (m === 5) { const h = hash(x * 5 + 2, y * 3 + 1); if (h > 0.75) { r += 22; g += 12; b += 6; } else if (h < 0.15) { r -= 18; g -= 14; b -= 10; } }
   if (m === 6) { const h = hash(x + 3, y + 8); r = 52 + h * 40; g = 176 + h * 50; b = 122 + h * 40; }
   if (m === 7) { const h = hash(x + 3, y + 8); r = 168 + h * 60; g = 28 + h * 30; b = 48 + h * 30; }
@@ -4566,17 +4566,45 @@ function soDraw() {
 }
 // a black copy of a sprite, cached on it (canvas filters are slow or missing on older Safari)
 function silhouette(cv) { if (cv.__sil && cv.__silW === cv.width) return cv.__sil; const t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height; const q = t.getContext('2d'); q.drawImage(cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#000'; q.fillRect(0, 0, t.width, t.height); cv.__sil = t; cv.__silW = cv.width; return t; }
+// v53 (Dexter: "too pixelated on the table"): the table is a close-up, so its rocks are rendered at the screen's own
+// resolution with smooth light from the upper left, a soft rim, fine grain and, for dark rock, a glassy glint.
+function soSprite(it) {
+  const q = so.dpr || 1, key = q + ':' + it.r.toFixed(2);
+  if (it.ssp && it.sspK === key) return it.ssp;
+  const sh = it.shape, R = it.r, half = Math.ceil(R * 1.35 * q) + 2, w = half * 2, cv = document.createElement('canvas'); cv.width = cv.height = w;
+  const c = cv.getContext('2d'), img = c.createImageData(w, w), D = img.data, n = sh.length / 2;
+  const base = rgbOf(it.col), dark = rgbOf(it.shade), kind = it.kind, hard = kind === 'hard', gold = kind === 'gold', gem = kind === 'em' || kind === 'ru';
+  const lit = mixc(base, [255, 250, 236], gem ? 0.55 : hard ? 0.28 : 0.4), seed = (it.ph || 1) * 977;
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+    const px = (i + 0.5 - half) / q, py = (j + 0.5 - half) / q;
+    let inside = false, ed = 1e9;
+    for (let k = 0, l = n - 1; k < n; l = k++) { const xi = sh[k * 2], yi = sh[k * 2 + 1], xj = sh[l * 2], yj = sh[l * 2 + 1];
+      if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inside = !inside;
+      const dx = xj - xi, dy = yj - yi, L2 = dx * dx + dy * dy, t = clamp(((px - xi) * dx + (py - yi) * dy) / (L2 || 1), 0, 1), ex = xi + dx * t - px, ey = yi + dy * t - py; ed = Math.min(ed, ex * ex + ey * ey); }
+    if (!inside) continue;
+    ed = Math.sqrt(ed); // distance to the edge, in CSS px
+    const lgt = clamp(0.55 + (-px * 0.55 - py * 0.8) / (R * 1.25), 0, 1), rim = clamp(ed / (R * 0.35), 0, 1);
+    let col = lgt > 0.5 ? mixc(base, lit, (lgt - 0.5) * 1.6) : mixc(dark, base, 0.35 + lgt * 1.3);
+    col = mixc(dark, col, 0.35 + 0.65 * rim);
+    const g = (hash(i * 3 + seed, j * 5 + 1) - 0.5) * (hard ? 10 : 16); col = [col[0] + g, col[1] + g, col[2] + g];
+    if (hard && hash(i + seed, j * 7) > 0.985 && lgt > 0.4) col = [190, 196, 214]; // glints in the dark rock
+    if (gold && hash(i * 7 + seed, j) > 0.975) col = [255, 246, 200];
+    const aa = clamp(ed * q, 0, 1), d = (j * w + i) * 4; D[d] = col[0]; D[d + 1] = col[1]; D[d + 2] = col[2]; D[d + 3] = 255 * aa;
+  }
+  c.putImageData(img, 0, 0);
+  if (gem || hard) { c.globalCompositeOperation = 'source-atop'; const hx = half - R * 0.35 * q, hy = half - R * 0.4 * q, gr = c.createRadialGradient(hx, hy, 0, hx, hy, R * 0.45 * q); gr.addColorStop(0, gem ? 'rgba(255,255,255,.8)' : 'rgba(220,228,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, w); }
+  const sil = document.createElement('canvas'); sil.width = sil.height = w; const u = sil.getContext('2d'); u.drawImage(cv, 0, 0); u.globalCompositeOperation = 'source-in'; u.fillStyle = '#1e0e04'; u.fillRect(0, 0, w, w);
+  const hot = document.createElement('canvas'); hot.width = hot.height = w; const v = hot.getContext('2d'); v.drawImage(cv, 0, 0); v.globalCompositeOperation = 'source-in'; v.fillStyle = '#ff6a1e'; v.fillRect(0, 0, w, w);
+  it.ssp = cv; it.sspK = key; it.sspSh = sil; it.sspHot = hot; it.sspH = half;
+  return cv;
+}
 function soRock(c, it, x, y, s, a, shadow, hot) {
-  // v49: the same pixel sprite as in the mine (2 px art pixels), so the table matches the rest of the game
-  if (it.gem === undefined) it.gem = it.kind === 'em' || it.kind === 'ru';
-  const cv = rockSprite(it), n = it.sprN, P = ROCKP * s, w = cv.width * P, ox = Math.round(x - n * P), oy = Math.round(y - n * P);
-  if (!it.sprSh || it.sprShOf !== cv.width + ':' + it.sprK) { const t = document.createElement('canvas'); t.width = t.height = cv.width; const q = t.getContext('2d'); q.drawImage(cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#1e0e04'; q.fillRect(0, 0, t.width, t.height); it.sprSh = t;
-    const h = document.createElement('canvas'); h.width = h.height = cv.width; const u = h.getContext('2d'); u.drawImage(cv, 0, 0); u.globalCompositeOperation = 'source-in'; u.fillStyle = '#ff6a1e'; u.fillRect(0, 0, h.width, h.height); it.sprHot = h; it.sprShOf = cv.width + ':' + it.sprK; }
-  c.save(); c.imageSmoothingEnabled = false; c.globalAlpha = a;
-  if (shadow) { c.globalAlpha = a * 0.45; c.drawImage(it.sprSh, ox + 4, oy + 4, w, w); c.globalAlpha = a; }
-  if (it.gem) { const g = 0.25 + 0.2 * Math.sin(so.t * 3 + it.ph); c.globalAlpha = a * g * 0.5; c.fillStyle = it.kind === 'ru' ? '#ff5a78' : '#78ffb4'; const R = Math.round(it.r * 1.4 / 2) * 2; c.fillRect(Math.round(x) - R, Math.round(y) - R / 2, R * 2, R); c.fillRect(Math.round(x) - R / 2, Math.round(y) - R, R, R * 2); c.globalAlpha = a; }
-  c.drawImage(cv, ox, oy, w, w);
-  if (hot) { c.globalAlpha = a * Math.min(0.85, hot * 1.4); c.drawImage(it.sprHot, ox, oy, w, w); } // melting: red-hot as it sinks
+  const cv = soSprite(it), q = so.dpr || 1, w = cv.width / q * s, o = it.sspH / q * s;
+  c.save(); c.imageSmoothingEnabled = true; c.globalAlpha = a;
+  if (shadow) { c.globalAlpha = a * 0.4; c.drawImage(it.sspSh, x - o + 3, y - o + 4, w, w); c.globalAlpha = a; }
+  if (it.kind === 'em' || it.kind === 'ru') { const g = 0.25 + 0.2 * Math.sin(so.t * 3 + it.ph); c.globalAlpha = a * g * 0.35; c.fillStyle = it.kind === 'ru' ? '#ff5a78' : '#78ffb4'; c.beginPath(); c.arc(x, y, it.r * 1.5, 0, Math.PI * 2); c.fill(); c.globalAlpha = a; }
+  c.drawImage(cv, x - o, y - o, w, w);
+  if (hot) { c.globalAlpha = a * Math.min(0.85, hot * 1.4); c.drawImage(it.sspHot, x - o, y - o, w, w); } // melting: red-hot as it sinks
   c.restore();
 }
 
