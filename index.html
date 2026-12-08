@@ -275,7 +275,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v54</div>
+  <div id="ver">v55</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -576,7 +576,7 @@ function layoutShop(floorTop) {
     const t = Math.max(0, Math.min(1, (y - shop.mouthRow) / rimRows)), wall = 2 + Math.round(Math.pow(t, 0.5) * 5 + hash(y, 803) * 1.2);
     shop.outL[y] = shop.lavaX0 + l - wall - (y === shop.mouthRow && hash(1, 804) > 0.5 ? -1 : 0); shop.outR[y] = shop.lavaX1 - r + wall;
   }
-  shop.bubbles = []; shop.drops = []; shop.splats = []; shop.popT = 1;
+  shop.bubbles = []; shop.drops = []; shop.splats = []; shop.bursts = []; shop.popT = 1;
   if (W) buildShopArt();
 }
 function shopSolid(x, y) {
@@ -7036,7 +7036,15 @@ function drawLava() {
   const hg = ctx.createRadialGradient(cx, sy, 4, cx, sy, rad); hg.addColorStop(0, 'rgba(255,110,30,.4)'); hg.addColorStop(1, 'rgba(255,110,30,0)');
   ctx.fillStyle = hg; ctx.fillRect(cx - rad, sy - rad, rad * 2, rad * 2);
   ctx.restore();
-  for (const d of shop.drops) { ctx.fillStyle = d.t < 0.25 ? '#ffe27a' : '#ff8a2a'; ctx.fillRect(d.x | 0, d.y | 0, 3, 3); }
+  // v55: each bubble is a dome with a dark skin and a shine, so it reads as a bubble before it bursts
+  for (const b of shop.bubbles) { if (b.r < 2) continue; const bx = Math.round(b.x / Q) * Q, by = Math.round((sy - b.r * 0.85) / Q) * Q;
+    ctx.fillStyle = '#c2401a'; ctx.fillRect(bx - Math.round(b.r * 0.6 / Q) * Q, by, Math.round(b.r * 1.2 / Q) * Q || Q, Q);
+    ctx.fillStyle = '#fff2b0'; ctx.fillRect(bx - Math.round(b.r * 0.4 / Q) * Q, by + Q, Q, Q); if (b.r > 5) ctx.fillRect(bx - Math.round(b.r * 0.4 / Q) * Q + Q, by + Q, Q, Q); }
+  for (const b of (shop.bursts || [])) { const k = b.t / 0.22, rr = b.R * (0.6 + k * 1.4); ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ffd25a';
+    for (let i = 0; i < 8; i++) { const a = Math.PI + i / 7 * Math.PI; ctx.fillRect(Math.round((b.x + Math.cos(a) * rr) / Q) * Q, Math.round((b.y + Math.sin(a) * rr * 0.7) / Q) * Q, Q, Q); }
+    ctx.globalAlpha = 1; }
+  for (const d of shop.drops) { const s2 = d.s || 3; ctx.fillStyle = d.t < 0.25 ? '#ffe27a' : '#ff8a2a'; ctx.fillRect(Math.round(d.x / 2) * 2, Math.round(d.y / 2) * 2, s2, s2);
+    if (d.vy < 0 || d.t < 0.4) { ctx.fillStyle = 'rgba(255,150,40,.5)'; ctx.fillRect(Math.round((d.x - d.vx * 0.016) / 2) * 2, Math.round((d.y - d.vy * 0.016) / 2) * 2, 2, 2); } }
   for (const p of shop.splats) { // hot orange, then dull red, then a black crust that fades away
     const k = p.t / p.life, col = k < 0.15 ? [255, 190, 80] : k < 0.45 ? mixc([255, 120, 40], [150, 30, 12], (k - 0.15) / 0.3) : mixc([150, 30, 12], [30, 22, 20], Math.min(1, (k - 0.45) / 0.35));
     ctx.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1; ctx.fillStyle = rgb(col); ctx.fillRect(p.x - p.w / 2 | 0, p.y - 2 | 0, Math.ceil(p.w), 2); ctx.fillRect(p.x - p.w / 2 + 1 | 0, p.y - 3 | 0, Math.max(1, Math.ceil(p.w - 2)), 1);
@@ -7045,25 +7053,33 @@ function drawLava() {
 }
 // a bubble at x: it swells for a moment and pops. big ones are the plop of something landing in it
 function lavaBubble(x, big) {
-  shop.bubbles.push({ x, r: 0, R: big ? 7 + Math.random() * 4 : 3 + Math.random() * 3, t: 0, life: big ? 0.12 : 0.6 + Math.random() * 0.6, big });
+  shop.bubbles.push({ x, r: 0, R: big ? 9 + Math.random() * 4 : 5 + Math.random() * 4, t: 0, life: big ? 0.16 : 0.7 + Math.random() * 0.7, big }); // v55: bigger, so you see them swell
 }
 function updateLava(dt) {
   if (!shop.bubbles) return;
+  shop.bursts = shop.bursts || [];
   const inShop = camX < -SW * 0.3;
   shop.popT -= dt;
-  if (shop.popT <= 0) { shop.popT = 0.9 + Math.random() * 2.4; const x0 = shop.pitL[shop.lavaRow + 1] * CS, x1 = shop.pitR[shop.lavaRow + 1] * CS; if (x1 > x0 + 8) lavaBubble(x0 + 4 + Math.random() * (x1 - x0 - 8), false); }
+  if (shop.popT <= 0) { shop.popT = 0.5 + Math.random() * 1.5; const x0 = shop.pitL[shop.lavaRow + 1] * CS, x1 = shop.pitR[shop.lavaRow + 1] * CS; if (x1 > x0 + 8) lavaBubble(x0 + 4 + Math.random() * (x1 - x0 - 8), false); }
   for (let k = shop.bubbles.length - 1; k >= 0; k--) {
     const b = shop.bubbles[k]; b.t += dt; b.r = b.R * Math.min(1, b.t / b.life);
     if (b.t >= b.life) { // pop
       shop.bubbles.splice(k, 1);
-      for (let n = 0; n < (b.big ? 10 : 4); n++) { const side = Math.random() < 0.5 ? -1 : 1; shop.drops.push({ x: b.x + (Math.random() - 0.5) * b.R, y: shop.lavaRow * CS - b.R * 0.6, vx: side * (40 + Math.random() * (b.big ? 200 : 110)), vy: -(b.big ? 260 : 170) - Math.random() * (b.big ? 260 : 130), t: 0 }); }
+      // v55 (Dexter: the sparks only fell back in): most drops are thrown hard enough to clear the rim and land on the rock
+      // round the pit or the floor; a few small ones fall back in. (They used to be deleted on their first step, because
+      // they start inside the band that counts as lava.)
+      const rimH = (shop.lavaRow - shop.mouthRow) * CS + b.R;
+      shop.bursts.push({ x: b.x, y: shop.lavaRow * CS - b.R * 0.5, R: b.R, t: 0 });
+      for (let n = 0; n < (b.big ? 14 : 6); n++) { const side = Math.random() < 0.5 ? -1 : 1, out = Math.random() < (b.big ? 0.75 : 0.55);
+        const hgt = out ? rimH + 12 + Math.random() * (b.big ? 70 : 40) : 10 + Math.random() * 24;
+        shop.drops.push({ x: b.x + (Math.random() - 0.5) * b.R, y: shop.lavaRow * CS - b.R * 0.6, vx: side * (out ? 50 + Math.random() * (b.big ? 170 : 110) : 20 + Math.random() * 50), vy: -Math.sqrt(1800 * hgt), t: 0, s: out && Math.random() < 0.4 ? 3 : 2 }); }
       if (Math.random() < 0.5) spawnSmoke(b.x, shop.lavaRow * CS - 4, 1);
       if (inShop) sfx(b.big ? 'pop' : 'pop', b.big ? 1 : 0.5 + Math.random() * 0.5, b.big ? 0.03 : 0.15);
     }
   }
   for (let k = shop.drops.length - 1; k >= 0; k--) {
     const d = shop.drops[k]; d.t += dt; d.vy += 900 * dt; const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt;
-    if (inLava(nx, ny)) { shop.drops.splice(k, 1); continue; }               // back into the pool
+    if (d.vy > 0 && inLava(nx, ny)) { shop.drops.splice(k, 1); continue; }   // back into the pool (only on the way down)
     if (solidPx(nx, ny) || d.t > 3) {                                        // it lands on rock: a little glowing splat that sizzles and cools
       shop.drops.splice(k, 1); let y = d.y; for (let i = 0; i < 4 && solidPx(d.x, y); i++) y -= 2;
       if (!solidPx(d.x, y + 3)) continue;
@@ -7073,6 +7089,7 @@ function updateLava(dt) {
     }
     d.x = nx; d.y = ny;
   }
+  for (let k = shop.bursts.length - 1; k >= 0; k--) { const b = shop.bursts[k]; b.t += dt; if (b.t > 0.22) shop.bursts.splice(k, 1); }
   for (let k = shop.splats.length - 1; k >= 0; k--) { const p = shop.splats[k]; p.t += dt; if (p.t > p.life) shop.splats.splice(k, 1); else if (p.t < 6 && Math.random() < dt * 0.4) spawnSmoke(p.x, p.y - 2, 1); }
 }
 function drawShopBack() {
@@ -7985,7 +8002,7 @@ window.__pit = {
   placeBag: (x, y) => { bag.moved = true; const dx = x - bag.cen.x, dy = y - bag.cen.y; for (const q of bag.pts) { q.x += dx; q.y += dy; q.px = q.x; q.py = q.y; } for (const t of bag.tails) for (const q of t) { q.x += dx; q.y += dy; q.px = q.x; q.py = q.y; } for (const r of rocks) if (r.inside) { r.x += dx; r.y += dy; r.px = r.x; r.py = r.y; } updateBagInfo(); },
   order: (n) => { save.order = n ? { n, tip: n * 3 } : null; persist(); return save.order; },
   dropAt: (x, y, n) => { for (let k = 0; k < (n || 1); k++) spawnRock(x + (Math.random() - 0.5) * 10, y - k * 6, 0, 0, 1); },
-  lavaState: () => ({ bubbles: shop.bubbles.length, drops: shop.drops.length, melt: shop.melt }),
+  lavaState: () => ({ bubbles: shop.bubbles.length, drops: shop.drops.length, melt: shop.melt, splats: shop.splats.length, out: shop.splats.filter(p => p.y < shop.mouthRow * CS + 4 || p.x < shop.lavaX0 * CS - 8 || p.x > shop.lavaX1 * CS + 8).length }), lavaPop: (big) => { const x0 = shop.pitL[shop.lavaRow + 1] * CS, x1 = shop.pitR[shop.lavaRow + 1] * CS; lavaBubble((x0 + x1) / 2, big); },
   slide: () => depthSlide && { t: +depthSlide.t.toFixed(2), off: depthSlide.off, camX: +camX.toFixed(1) },
   keeperBox: () => { const k = shop.keeperBox; return { cx: (k.x0 + k.x1) / 2, cy: (k.y0 + k.y1) / 2 }; },
   matAt: (x, y) => matAt(x, y),
