@@ -4287,7 +4287,7 @@ function soQuote() {
   let coins = 0, sortedVal = 0, em = 0, ru = 0, lost = 0, plain = 0; const tm = tradeMul(), base = { stone: PRICE.stone * tm, hard: PRICE.hard * tm, gold: PRICE.gold * tm, em: 0, ru: 0 };
   const inTray = {}; for (const T of SORT_TRAYS) inTray[T.k] = so.items.filter(it => it.where === T.k);
   const mixed = {}; for (const T of SORT_TRAYS) mixed[T.k] = inTray[T.k].some(it => it.kind !== T.k);
-  for (const it of so.items) { const n = it.n || 1; // v54: a table rock stands for n pouch rocks
+  for (const it of so.items) { const n = it.n || 1; // v54: a table rock stands for n pouch rocks (not shown, per Dexter)
     plain += base[it.kind] * n;
     if (it.where === 'lava') { if (it.kind !== 'stone') lost += n; else { coins += base.stone * n; sortedVal += base.stone * n; } continue; }
     if (it.kind === 'em') em += n; if (it.kind === 'ru') ru += n;
@@ -4548,18 +4548,16 @@ function soDraw() {
   if (!so.bg || so.bgW !== W2 || so.bgH !== H2) { soPaintBg(); so.bgW = W2; so.bgH = H2; }
   c.imageSmoothingEnabled = false; c.drawImage(so.bg, 0, 0, so.bg.width * SP, so.bg.height * SP);
   soDrawLava(c, L);
-  // what's in the bins, and what's sinking; then the rocks on the table. v54: drawn straight onto the screen canvas at
-  // full resolution (v53's smooth rocks were still going through a third-size buffer, which made them blocky again)
-  const pc = c;
+  // what's in the bins, and what's sinking; then the rocks on the table, through a third-size buffer so their edges
+  // come out pixelated (Dexter wants those kept)
+  const pv = so.pix || (so.pix = document.createElement('canvas')); if (pv.width !== Math.ceil(W2 / SP) || pv.height !== Math.ceil(H2 / SP)) { pv.width = Math.ceil(W2 / SP); pv.height = Math.ceil(H2 / SP); }
+  const pc = pv.getContext('2d'); pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, pv.width, pv.height); pc.setTransform(1 / SP, 0, 0, 1 / SP, 0, 0);
   for (const it of so.items) {
     if (it.where === 'lava') { if (it.t > 1.1) continue; const k = clamp(it.t / 1.1, 0, 1); soRock(pc, it, it.lx, it.ly + k * 4, 0.8 * (1 - k * 0.55), 1 - k * k, false, k); continue; }
     if (it.where) { const k = Math.min(1, it.t * 5); soRock(pc, it, it.x + (it.lx - it.x) * k, it.y + (it.ly - it.y) * k, 1 - (1 - Math.min(1, 9 / it.r)) * k, 1); if (k >= 1) { it.x = it.lx; it.y = it.ly; } }
   }
   for (const it of so.items) if (!it.where && so.t >= it.delay) soRock(pc, it, it.x, it.y, so.drag && so.drag.it === it ? 1.12 : 1, 1, true);
-  // v54: how many pouch rocks each table rock stands for
-  pc.font = '700 11px "Pixelify Sans", system-ui, sans-serif'; pc.textAlign = 'center'; pc.textBaseline = 'middle';
-  for (const it of so.items) if (!it.where && so.t >= it.delay && it.n > 1) { const t = 'x' + it.n, x = Math.round(it.x + it.r * 0.7), y = Math.round(it.y - it.r * 0.7), w = pc.measureText(t).width + 8;
-    pc.fillStyle = 'rgba(26,16,8,.85)'; pc.fillRect(x - w / 2, y - 7, w, 14); pc.fillStyle = '#f3e6c8'; pc.fillText(t, x, y + 1); }
+  c.drawImage(pv, 0, 0, pv.width * SP, pv.height * SP);
   // bin labels and counts
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const tr of L.trays) {
