@@ -185,6 +185,25 @@ body{position:relative}
 @media (max-width:820px){#coins{left:auto;right:calc(64px + env(safe-area-inset-right,0px));transform:none}}
 #rotate{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;
   background:var(--bg);font-family:var(--display);text-align:center;padding:24px;pointer-events:auto}
+/* v51: welcome back. A stone plate with a little pixel scene (1 art px = 2 CSS px), a gold count and a till bar */
+#wb{position:absolute;inset:0;z-index:40;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:rgba(8,5,3,.6);font-family:var(--display)}
+#wb[hidden]{display:none}
+#wb .card{background:var(--stone);padding:14px 18px 16px;text-align:center;max-width:min(92vw,420px);max-height:96vh;overflow:auto;
+  box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol),inset 0 2px 0 var(--stonehi),inset 0 -2px 0 var(--stonelo),0 4px 0 0 rgba(0,0,0,.45);animation:wbIn .35s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes wbIn{from{transform:translateY(16px) scale(.9);opacity:0}to{transform:none;opacity:1}}
+#wb .wbT{display:block;font-size:20px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);text-shadow:0 2px 0 var(--ol)}
+#wb .small{font-size:12px;color:#bfae96;margin-top:2px}
+#wb .wbL{font-size:13px;color:#eadfce;margin-top:4px}
+#wbCv{display:block;width:256px;height:112px;margin:8px auto 6px;image-rendering:pixelated;box-shadow:0 0 0 2px var(--ol)}
+#wb .wbAmt{display:flex;align-items:center;justify-content:center;gap:6px;font-size:26px;font-weight:700;color:#ffd27a;text-shadow:0 2px 0 var(--ol);margin:6px 0 4px}
+#wb .wbAmt .coin{width:18px;height:18px}
+#wb .wbBar{height:8px;margin:2px auto 0;width:200px;background:var(--stonelo);box-shadow:0 0 0 2px var(--ol)}
+#wb .wbBar i{display:block;height:100%;background:linear-gradient(#ffe8a0 0 2px,#e1b552 2px 6px,#a87a26 6px);transition:width .9s steps(12)}
+#wbOk{margin-top:12px;padding:8px 26px;font:700 15px var(--display);text-transform:uppercase;letter-spacing:.08em;border:0;color:#3a2208;text-shadow:0 2px 0 rgba(255,240,200,.55);
+  background:linear-gradient(#ffe8a0 0 2px,#e1b552 2px calc(100% - 2px),#a87a26 calc(100% - 2px));box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol),0 4px 0 0 rgba(0,0,0,.5)}
+#wbOk:active{transform:translateY(2px)}
+.wbFly{position:fixed;z-index:60;width:8px;height:8px;margin:-4px 0 0 -4px;pointer-events:none;background:#e1b552;box-shadow:inset 2px 2px 0 #fff2c0,inset -2px -2px 0 #8f6420;transition:transform .6s cubic-bezier(.5,-0.3,.6,1),opacity .6s}
+@media (max-height:380px){#wbCv{width:192px;height:84px;margin:4px auto}#wb .card{padding:8px 14px 10px}#wb .wbAmt{font-size:22px;margin:2px 0}#wbOk{margin-top:8px}}
 #rotate .big{font-size:22px;font-weight:700}
 #rotate .small{color:var(--muted);font-size:14px}
 @media (orientation:portrait){#rotate{display:flex}}
@@ -255,7 +274,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v50</div>
+  <div id="ver">v51</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -263,6 +282,7 @@ body{position:relative}
   <div id="dev" data-open="true"><button id="devToggle" type="button" aria-expanded="true">Dev &#9662;</button>
     <div class="body"><button id="devMoney" type="button">+ 2000 coins, 4 + 4 gems</button>
       <div class="row"><button id="devDown" type="button" aria-label="Depth up one">&#9664; Depth</button><button id="devUp" type="button" aria-label="Depth down one">Depth &#9654;</button></div>
+      <button id="devAway" type="button">Welcome back test (5 h away)</button>
       <button id="devReset" type="button">Reset everything</button></div></div>
   <button id="storeBtn" type="button">Upgrades</button>
   <button id="museumBtn" type="button">Museum</button>
@@ -296,6 +316,14 @@ body{position:relative}
     <canvas id="geoCv" aria-label="The geode bench: tap the geode to crack it, buy more from the crates on the right"></canvas>
     <div id="geoTop"><b>Geode bench</b><span id="geoSum"></span></div>
     <div id="geoBtns"><button id="geoBook" type="button">Collection</button><button id="geoX" type="button">Back to the shop</button></div>
+  </div>
+  <div id="wb" role="dialog" aria-modal="true" aria-label="Welcome back" hidden>
+    <div class="card"><b class="wbT">Welcome back!</b><div class="small" id="wbAway"></div>
+      <canvas id="wbCv" width="128" height="56" aria-hidden="true"></canvas>
+      <div class="wbL">Visitors came to see your bones while you were away.</div><div class="small" id="wbL1"></div>
+      <div class="wbAmt"><span class="coin"></span>+<span id="wbN">0</span></div>
+      <div class="wbBar"><i id="wbFill"></i></div><div class="small" id="wbL2"></div>
+      <button id="wbOk" type="button">Collect</button></div>
   </div>
   <div id="rotate"><div class="big">Turn your phone sideways</div><div class="small">The mine is built for landscape.</div></div>
 </div>
@@ -333,7 +361,9 @@ const MAT = {
   6: { hp: 1.35, c: [62, 168, 118] },        // gem (emerald)
   7: { hp: 1.6, c: [176, 38, 58] },          // gem (ruby), from depth 4
   8: { hp: 0.8, c: [226, 212, 180] },        // fossil bone: brittle
-  9: { hp: Infinity, c: [38, 33, 32] }      // bedrock
+  9: { hp: Infinity, c: [38, 33, 32] },     // bedrock
+  10: { hp: 0.8, c: [112, 102, 86] },        // v51: gas-bearing stone (looks like stone, with a few yellow-green flecks)
+  11: { hp: 1.0, c: [86, 92, 104] }          // v51: seep rock: damp blue-grey, full of water
 };
 const UNBREAKABLE = m => m === 2 || m === 9;
 const isGem = m => m === 6 || m === 7;
@@ -428,6 +458,7 @@ function genGrid(d) {
   if (d >= 2) placeGems(6, (d % 2 === 0 ? 1 : (Math.random() < 0.5 ? 1 : 0)) + Math.floor((d - 2) / 4));
   if (d >= 4) placeGems(7, 1 + Math.floor((d - 4) / 3));
   placeFossils(d, face0, bandX, floorTop);
+  placeHazards(d, face0, bandX, floorTop);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const i = y * cols + x, m = grid[i]; if (!m) continue;
     maxhp[i] = hp[i] = MAT[m].hp * (0.85 + hash(x, y) * 0.3) * (m === 5 ? 1 + 0.3 * (d - 1) : 1); // and the boulder gets tougher every depth
@@ -569,6 +600,7 @@ function drawCell(x, y) {
   if (m === 6) { const h = hash(x + 3, y + 8); r = 52 + h * 40; g = 176 + h * 50; b = 122 + h * 40; }
   if (m === 7) { const h = hash(x + 3, y + 8); r = 168 + h * 60; g = 28 + h * 30; b = 48 + h * 30; }
   if (m === 8) [r, g, b] = boneCol(i, m);
+  const hzFleck = m === 10 ? (hash(x * 5 + 7, y * 9 + 1) > 0.55 ? [176, 188, 92] : null) : m === 11 ? (hash(x * 5 + 7, y * 9 + 1) > 0.5 ? [150, 192, 226] : null) : null;
   const frac = UNBREAKABLE(m) ? 1 : Math.max(0, hp[i] / maxhp[i]);
   const k = (0.62 + 0.38 * frac) * (1 - 0.32 * depthT(depth));
   const col = (dr, dg, db) => `rgb(${clamp((r + dr) * k, 0, 255) | 0},${clamp((g + dg) * k, 0, 255) | 0},${clamp((b + db) * k, 0, 255) | 0})`;
@@ -580,6 +612,7 @@ function drawCell(x, y) {
   if (m !== 6 && m !== 7) { wctx.fillStyle = col(-14, -14, -12); wctx.fillRect(X + (Math.floor(h1 * 4) << 1), Y + (Math.floor(h2 * 4) << 1), 2, 2);
     if (h1 > 0.55) { wctx.fillStyle = col(12, 10, 8); wctx.fillRect(X + (Math.floor(h2 * 4) << 1), Y + (Math.floor(h1 * 7) % 4 << 1), 2, 2); } }
   else { wctx.fillStyle = col(60, 60, 60); wctx.fillRect(X + 2, Y + 2, 2, 2); } // a facet on emeralds and rubies
+  if (hzFleck) { wctx.fillStyle = col(hzFleck[0] - r, hzFleck[1] - g, hzFleck[2] - b); wctx.fillRect(X + (Math.floor(h2 * 3) << 1) + 2, Y + (Math.floor(h1 * 3) << 1), 2, 2); } // v51: the tell
   if (dn) { wctx.fillStyle = col(-28, -28, -26); wctx.fillRect(X, Y + CS - 2, CS, 2); }
   if (rt) { wctx.fillStyle = col(-16, -16, -16); wctx.fillRect(X + CS - 2, Y, 2, CS); }
   if (lf) { wctx.fillStyle = col(18, 15, 10); wctx.fillRect(X, Y, 2, CS); }
@@ -750,8 +783,8 @@ const LADDERS = {
     { name: 'Chisel', price: 15, info: 'Aims itself at the wall. Ram it in: the harder you ram, the more breaks. Stone and gold.' },
     { name: 'Hard chisel', price: 140, em: 2, info: 'A hardened point: it cuts dark rock too.' }],
   gold: [ // off the chisel: more out of gold
-    { name: "Prospector's chisel", price: 120, em: 1, info: 'Chiselled gold always comes out, and one gold block in three gives two pieces.' },
-    { name: "Assayer's chisel", price: 520, ru: 2, info: 'Every chiselled gold block gives two pieces, and gems split into three.' }],
+    { name: "Prospector's chisel", price: 120, em: 1, info: 'Two chiselled gold blocks in three drop their gold (a plain chisel: under half), and one gem in four splits into two.' },
+    { name: "Assayer's chisel", price: 520, ru: 2, info: 'Every chiselled gold block drops its gold, one in three gives two pieces, and every gem splits into two.' }],
   fossil: [ // off the chisel: fossil work
     { name: 'Fine point', price: 90, info: 'A needle-fine chisel point: even a hard ram never chips bone.' },
     { name: 'Field journal', price: 320, em: 1, info: 'The museum pays half again for every skeleton piece you send it.' }],
@@ -1121,6 +1154,7 @@ function spawnRock(x, y, vx, vy, m) {
     if (k < 0) return;
     rocks.splice(k, 1);
   }
+  if (m === 10 || m === 11) m = 1; // v51: gas and seep rock break into plain stone
   const r = CS * (0.55 + Math.random() * 0.45);
   const base = MAT[m].c;
   const ore = m === 3 && (chiselling || Math.random() < 0.6), gem = isGem(m), ruby = m === 7;
@@ -1344,6 +1378,10 @@ const SFX = {
   vac(k) { voice({ w: 'noise', fl: 'bandpass', ff: rnd(800, 1000), q: 0.7, d: 0.2, v: 0.035 * k, a: 0.04 }); },
   vacThunk() { voice({ w: 'sine', f: 240, f2: 110, d: 0.08, v: 0.08 }); voice({ w: 'noise', fl: 'bandpass', ff: 1200, d: 0.05, v: 0.05 }); },
   vacPlop() { voice({ w: 'sine', f: 160, f2: 90, d: 0.07, v: 0.05 }); },
+  hiss(k) { voice({ w: 'noise', fl: 'highpass', ff: 3800, ff2: 2600, d: 0.45 * k + 0.15, v: 0.07 * k, a: 0.04 }); voice({ w: 'noise', fl: 'bandpass', ff: 6500, q: 3, d: 0.3, v: 0.03 * k, a: 0.05 }); },
+  whoomph(k) { voice({ w: 'sine', f: 90, f2: 40, d: 0.35 * k + 0.1, v: 0.25 * Math.min(1.4, k) }); voice({ w: 'noise', fl: 'lowpass', ff: 900, ff2: 3000, d: 0.3 * k + 0.1, v: 0.2 * Math.min(1.4, k), a: 0.03 }); voice({ w: 'noise', fl: 'highpass', ff: 2500, d: 0.2, v: 0.05 * k, dl: 0.05 }); },
+  splash(k) { voice({ w: 'noise', fl: 'bandpass', ff: rnd(900, 1400), ff2: 400, q: 1.5, d: 0.18 + 0.1 * k, v: 0.08 + 0.12 * k }); voice({ w: 'sine', f: rnd(500, 700), f2: 1200, d: 0.05, v: 0.05 * k }); for (let i = 0; i < 3; i++) voice({ w: 'sine', f: rnd(1300, 2200), f2: rnd(2200, 3000), d: 0.03, v: 0.03 * k, dl: rnd(0.04, 0.16) }); },
+  drip() { voice({ w: 'sine', f: rnd(900, 1300), f2: rnd(1800, 2400), d: 0.06, v: 0.06 }); },
   rumble() { voice({ w: 'noise', fl: 'lowpass', ff: 350, d: 0.55, v: 0.28, a: 0.03 }); for (let i = 0; i < 6; i++) voice({ w: 'noise', fl: 'bandpass', ff: rnd(800, 2500), q: 3, d: 0.03, v: 0.07, dl: rnd(0, 0.4) }); }
 };
 // play a sound, at most once per `gap` seconds for that sound, and never more than a few dozen voices at once
@@ -1372,9 +1410,11 @@ function damageCell(gx, gy, dmg, vx, vy) {
     if (m === 1 && geoFindsLeft > 0 && Math.random() < 1 / 450) geoFind(gx * CS + CS / 2, gy * CS + CS / 2); // v41: now and then a geode
     if (Math.random() < 0.6) spawnSmoke(gx * CS + CS / 2, gy * CS + CS / 2, 1);
     const gl = chiselling ? (save.lv.gold || 0) : 0; // the prospector's chisels get more out of gold and gems
-    if (chiselling && isGem(m)) for (let e = gl >= 2 ? 2 : 1; e > 0; e--) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m); // the chisel splits a gem cell into pieces
-    if (isGem(m) || Math.random() < (chiselling && m === 3 ? (gl ? 1 : 0.75) : m === 1 ? stoneDrop() : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
-    if (chiselling && m === 3 && (gl >= 2 || (gl === 1 && Math.random() < 0.34))) { spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 180, -120 - Math.random() * 100, m); spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -150, 4, true); }
+    // v51 (Dexter: the chisel dropped too much): a plain chisel no longer splits gems, the prospector's splits one in four,
+    // the assayer's every one in two (was 2 and 3 pieces). Gold: 45% / 67% / every block, and only the assayer's doubles, one in three
+    if (chiselling && isGem(m) && (gl >= 2 || (gl === 1 && Math.random() < 0.25))) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m);
+    if (isGem(m) || Math.random() < (chiselling && m === 3 ? (gl >= 2 ? 1 : gl ? 0.67 : 0.45) : m === 1 ? stoneDrop() : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
+    if (chiselling && m === 3 && gl >= 2 && Math.random() < 0.34) { spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 180, -120 - Math.random() * 100, m); spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -150, 4, true); }
     if (isGem(m)) { spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -200, 10, false); buzz(25); sfx('gem', m === 7 ? 0.7 : 1, 0.12); }
     return true;
   }
@@ -3799,7 +3839,8 @@ function muGo(p) {
 function muUi() {
   document.getElementById('muPrev').hidden = mu.page <= 0; document.getElementById('muNext').hidden = mu.page >= SPECIES.length - 1;
   const found = PIECES.filter(P => save.bones[P.id]).length;
-  document.getElementById('muCount').textContent = `${SPECIES.filter(spDone).length} / ${SPECIES.length} skeletons · ${found} / ${PIECES.length} pieces`;
+  const vr = museumRate().perH;
+  document.getElementById('muCount').textContent = `${SPECIES.filter(spDone).length} / ${SPECIES.length} skeletons · ${found} / ${PIECES.length} pieces${vr ? ` · visitors pay ${vr} coins/h` : ''}`;
 }
 // the new pieces for this page are carried in one after another
 function muQueue() {
@@ -5357,6 +5398,7 @@ navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
   const go = dir => { if (!W || depthSlide) return; const d = Math.max(1, depth + dir); if (d === depth) { sfx('clang', 0.2, 0.1); return; } if (camTarget < 0) setDepth(d, false); else setDepth(d, dir); };
   document.getElementById('devDown').addEventListener('click', () => go(-1));
   document.getElementById('devUp').addEventListener('click', () => go(1));
+  document.getElementById('devAway').addEventListener('click', () => { if (!museumRate().perH) { const P = PIECES[0]; bankPiece(P, 0.9, '1'.repeat(P.n), depth); } wbCheck(5 * 3600000); });
   const rb = document.getElementById('devReset'); let armT = 0;
   rb.addEventListener('click', () => {
     if (rb.classList.contains('armed')) { try { localStorage.removeItem('pickaxe-pit-save'); } catch (e) { } location.reload(); return; }
@@ -5802,10 +5844,16 @@ function stepRocks() {
     const r = rocks[k];
     // v49: a rock resting on the floor sleeps (no gravity, no grid test) until something moves it, the wall changes or the pouch/tool comes near
     if (r.sl) {
-      if ((r.wk -= DT) < 0 || r.x !== r.px || r.y !== r.py || r.held || r.inside || r.feed > 0 || sleepWake || (magR > 0 && (r.ore || r.gem))) { r.sl = false; r.st = 0; } // (and every few seconds it checks it's still held up)
+      if ((r.wk -= DT) < 0 || r.x !== r.px || r.y !== r.py || r.held || r.inside || r.feed > 0 || sleepWake || (magR > 0 && (r.ore || r.gem)) || (wetN && wetAt(r.x, r.y) > 0.35 && !r.wet)) { r.sl = false; r.st = 0; } // (and every few seconds it checks it's still held up)
       else { r.ix = r.x; r.iy = r.y; r.touch = false; r.floor = true; continue; }
     }
     let vx = (r.x - r.px) * 0.9985, vy = (r.y - r.py) * 0.9985;
+    if (wetN && !r.inside && !r.held) { // v51: in water a rock sinks slowly and drifts with the current
+      const wi = waterIdx(r.x, r.y), w = wi >= 0 ? water[wi] : 0;
+      if (w > 0.35) { vx *= 0.993; vy *= 0.99; vy -= G * DT * DT * 0.45; vx += clamp(wnx[wi], -0.05, 0.05) * 0.5;
+        if (!r.wet) { r.wet = true; const sp = Math.hypot(vx, vy) / DT; if (sp > 90) splash(r.x, r.y, Math.min(1, sp / 600)); } }
+      else r.wet = false;
+    }
     if (r.inside && bag.vmx !== undefined) { vx = bag.vmx + (vx - bag.vmx) * 0.985; vy = bag.vmy + (vy - bag.vmy) * 0.985; }
     r.px = r.x; r.py = r.y;
     r.x += vx; r.y += vy + G * DT * DT;
@@ -6062,6 +6110,7 @@ function stepItems() {
       } else m.rub = Math.max(0, m.rub - DT * 15);
     } else {
       m.lit -= DT;
+      if (wetAt(hx, hy) > 0.4) m.lit = 0; // v51: dipped in water
       if (m.lit <= 0) { m.lit = 0; m.rub = 0; spawnSmoke(hx, hy, 2); sfx('matchOut', 1, 0.3); }
       // the flame reaches the fuse
       if (s && s.planted && s.fuse < 0) {
@@ -6080,6 +6129,12 @@ function stepItems() {
     const k = Math.min(1, s.fuse), FL = s.fuseL || FUSE_L, fx = s.x - Math.cos(s.a) * FL * (1 - k), fy = s.y - Math.sin(s.a) * FL * (1 - k);
     if (Math.random() < 0.6) spawnSparks(fx, fy, 0, -60, 1, Math.random() < 0.5);
     sfx('fuse', 1, 0.09);
+    if (wetAt(fx, fy) > 0.35) { // v51: water reached the burning fuse: it fizzles out, and you strike another match once it's dry
+      s.fuse = -1; spawnSmoke(fx, fy, 3); sfx('sizzle', 1, 0.2); buzz(30);
+      popups.push({ x: fx, y: fy - 22, text: 'Fuse soaked!', t: 0, big: true });
+      setTimeout(() => { if (dyn.stick === s && !dyn.mode && s.fuse < 0) startItem('match'); }, 800);
+      return;
+    }
     if (s.fuse >= 1) { dyn.stick = null; explode(s.x + Math.cos(s.a) * STICK_L * 0.5, s.y + Math.sin(s.a) * STICK_L * 0.5, s.a); updateHud(); }
   }
 }
@@ -6113,6 +6168,8 @@ function explode(x, y, a) {
     if (grid[i] !== 8) continue; const d = Math.hypot((i % cols) * CS + CS / 2 - x, ((i / cols) | 0) * CS + CS / 2 - y); if (d > R * 1.8) continue;
     damageCell(i % cols, (i / cols) | 0, 0.55 * (1 - d / (R * 1.8)) * MAT[8].hp, 0, 0);
   }
+  gasNearBlast(x, y, R); // v51: sets off any gas pocket it reaches
+  if (wetN) for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) { const i = gy * cols + gx; if (gx >= 0 && gy >= 0 && gx < cols && gy < rows && water[i] > 0.05 && Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y) < R) { water[i] *= 0.2; if (Math.random() < 0.3) spawnDust(gx * CS + CS / 2, gy * CS + CS / 2, 0, -300, 2, 'rgb(150,206,250)'); } }
   chargedBurst(x, y, 0, -400); chargedBurst(x, y, 0, 400);
   for (let k = 0; k < 14; k++) spawnSmoke(x + (Math.random() - 0.5) * R, y + (Math.random() - 0.5) * R, 2);
   flashes.push({ x, y, t: 0, R: R * 2.4 });
@@ -6977,6 +7034,7 @@ function render() {
   for (const r of rocks) if (r.inside) drawRock(r);
   drawBagFront();
   for (const r of rocks) if (!r.inside) drawRock(r);
+  if (camX > -SW + 0.5) drawWater();
   for (const d of dust) { // v49: dust is 2 px art pixels (4 for the big bits), snapped to the grid, fading in 3 steps
     const f = 1 - d.t / d.life, z = d.size > 2.4 ? 4 : 2; if (f <= 0) continue;
     ctx.globalAlpha = f > 0.66 ? 1 : f > 0.33 ? 0.66 : 0.33;
@@ -6986,7 +7044,7 @@ function render() {
   if (camX < -0.5 && !depthSlide) drawShopFront();
   drawFractures();
   if (camX > -SW + 0.5 && !depthSlide) drawFossilMarks();
-  drawFx(); drawGeoFly();
+  drawFx(); if (camX > -SW + 0.5) drawGas(); drawGeoFly();
   if (!dyn.mode) { drawHose(); drawTool(); }
   drawItems();
   if (!pick.held && !dyn.mode) {
@@ -7013,6 +7071,8 @@ function render() {
     const gems = goldCells.some(g => g.gem && !g.ruby && grid[g.i]), rubies = goldCells.some(g => g.ruby && grid[g.i]);
     ctx.font = '600 14px "Pixelify Sans", system-ui, sans-serif'; ctx.fillStyle = rubies ? '#ff8aa0' : gems ? '#7dffb8' : '#eadfce';
     pxText(ctx, rubies ? (gems ? 'Rubies and emeralds in this wall' : 'Rubies in this wall') : gems ? 'Emeralds in this wall' : 'More gold in this wall', camX + W / 2, H * 0.36 + 30);
+    const hz = [pockets.length ? `${pockets.length} gas pocket${pockets.length > 1 ? 's' : ''}` : '', springs.length ? `${springs.length} water seep${springs.length > 1 ? 's' : ''}` : ''].filter(Boolean);
+    if (hz.length) { ctx.fillStyle = '#d8e27a'; pxText(ctx, `Watch out: ${hz.join(' and ')}`, camX + W / 2, H * 0.36 + 50); }
     ctx.restore();
   }
   // the hole through the boulder: an arrow shows you can throw the pouch and your tool through it
@@ -7097,6 +7157,279 @@ function updateDust(dt) {
   }
 }
 
+// ---------- v51: depth hazards: gas pockets (from depth 5) and water seeps (from depth 7) ----------
+// Both sit in the wall like any other rock and give themselves away only by a tell: gas rock is stone with a few
+// yellow-green flecks, seep rock is a damp blue-grey. Neither ever takes anything away from you; they change how you dig.
+// Gas: break into a pocket (or lay it open) and it hisses out as a drifting yellow haze. Sparks set the haze alight
+// (gold and dark rock throw sparks, so do charged strikes, fuses and lit matches; plain stone and the chisel on stone
+// don't). A burning haze flashes through, scorches the rock round it and knocks the tool out of your hand; if the flame
+// reaches the pocket, the pocket itself goes off like a small stick of dynamite. Dynamite near a pocket sets it off too.
+// Or you vent it: wait for the haze to thin out, or suck it up with the vacuum. A vented pocket turns to plain stone.
+// Water: a seep opened to the air trickles water, which runs down and pools in the low holes you've dug. Rocks in it sink
+// slowly and drift with the current, a burning haze goes out over it, and a fuse or a match in it is soaked.
+// It drains off the floor toward the shop and slowly soaks away.
+const GAS_FROM = 5, WATER_FROM = 7;
+const pockets = [], gas = [], springs = [];
+let gasOf = null, water = null, wnx = null, wetN = 0, wT = 0, wFlip = 0, gasT = 0, springT = 0, gasHurtT = 0;
+const waterIdx = (px, py) => { const x = Math.floor(px / CS), y = Math.floor(py / CS); return (x < 0 || y < 0 || x >= cols || y >= rows) ? -1 : y * cols + x; };
+const wetAt = (px, py) => { if (!wetN || !water) return 0; const i = waterIdx(px, py); return i < 0 ? 0 : water[i]; };
+function hazardArrays() { const N = cols * rows; gasOf = new Int16Array(N); water = new Float32Array(N); wnx = new Float32Array(N); }
+function placeHazards(d, face0, bandX, floorTop) {
+  if (!gasOf || gasOf.length !== cols * rows) hazardArrays();
+  pockets.length = 0; gas.length = 0; springs.length = 0; gasOf.fill(0); water.fill(0); wnx.fill(0); wetN = 0;
+  if (d < GAS_FROM && d < WATER_FROM) return;
+  // a spot with solid rock all round it (no air, bone, boulder, gems or other hazards within two blocks)
+  const ok = (x, y, R) => { for (let dy = -R - 2; dy <= R + 2; dy++) for (let dx = -R - 2; dx <= R + 2; dx++) {
+      const xx = x + dx, yy = y + dy; if (xx < 2 || yy < 1 || xx >= cols || yy >= rows - 2) return false;
+      const m = grid[yy * cols + xx]; if (!m || m === 5 || m === 6 || m === 7 || m === 8 || m === 10 || m === 11) return false; }
+    return true; };
+  const place = (n, mat, R0, R1, yLo, yHi, made) => { for (let tries = 0; n > 0 && tries < 400; tries++) {
+      const R = R0 + Math.random() * (R1 - R0), Ri = Math.ceil(R), span = Math.max(1, bandX - face0 - 8 - 2 * Ri);
+      const x = Math.floor(face0 + 4 + Ri + Math.random() * span), y = Math.floor(yLo + Math.random() * Math.max(1, yHi - yLo));
+      if (!ok(x, y, Ri)) continue;
+      const cells = [];
+      for (let dy = -Ri; dy <= Ri; dy++) for (let dx = -Ri; dx <= Ri; dx++) {
+        const q = Math.hypot(dx, dy * 1.25) / R + (vnoise((x + dx) * 0.6 + 200, (y + dy) * 0.6) - 0.5) * 0.5; if (q > 1) continue;
+        const i = (y + dy) * cols + x + dx; if (grid[i] === 9) continue; grid[i] = mat; cells.push(i);
+      }
+      if (cells.length >= 4) { made(cells, x, y); n--; }
+    } };
+  if (d >= GAS_FROM) place(Math.min(3, 1 + Math.floor((d - GAS_FROM) / 3)), 10, 2.2, 3.6, 4, floorTop - 4, (cells, x, y) => {
+    const P = { cells, amt: Math.min(36, Math.round(cells.length * 1.2)), open: false, x: (x + 0.5) * CS, y: (y + 0.5) * CS };
+    pockets.push(P); for (const i of cells) gasOf[i] = pockets.length; });
+  if (d >= WATER_FROM) place(Math.min(3, 1 + Math.floor((d - WATER_FROM) / 3)), 11, 1.4, 2.4, 3, Math.max(5, floorTop * 0.55), cells => {
+    springs.push({ cells, res: Math.min(46, cells.length * 4), open: false }); });
+}
+// ---- gas ----
+function gasPuff(x, y, vx, vy, burn) {
+  if (gas.length >= 150) gas.shift();
+  gas.push({ x, y, vx, vy, r: 7 + Math.random() * 5, t: 0, life: 7 + Math.random() * 4, burn: burn ? 0 : -1, fx: !!burn });
+}
+const gasBlocked = (x, y) => y < 3 || x < 2 || solidPx(x, y) || wetAt(x, y) > 0.6;
+function gasTip(text) {
+  const h = save.hz || (save.hz = {}); if ((h.gasTip || 0) >= 3) return; h.gasTip = (h.gasTip || 0) + 1; persist();
+  popups.push({ x: camX + W / 2, y: H * 0.26, text, t: 0, big: true, life: 3.2 });
+}
+function ventPocket(P) {
+  P.amt = 0;
+  for (const i of P.cells) { gasOf[i] = 0; if (grid[i] === 10) { grid[i] = 1; markDirty(i % cols, (i / cols) | 0); } }
+  popups.push({ x: P.x, y: P.y - 16, text: 'Pocket vented', t: 0 });
+}
+// the whole pocket goes up at once: a small blast, scaled by how much gas was still in it
+function pocketBlow(P) {
+  if (P.amt <= 0 || !pockets.includes(P)) return;
+  let sx = 0, sy = 0, n = 0; for (const i of P.cells) { sx += (i % cols) * CS + CS / 2; sy += ((i / cols) | 0) * CS + CS / 2; n++; }
+  const x = sx / n, y = sy / n, R = clamp(18 + Math.sqrt(P.amt) * 7, 22, 62);
+  P.amt = 0; for (const i of P.cells) { gasOf[i] = 0; if (grid[i] === 10) { grid[i] = 0; broken++; markDirty(i % cols, (i / cols) | 0); } }
+  gasBlast(x, y, R);
+  for (let k = 0; k < 12; k++) { const a = Math.random() * 6.283, d = Math.random() * R * 0.7; gasPuff(x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * 60, Math.sin(a) * 60 - 30, true); }
+  popups.push({ x, y: y - R * 0.6, text: 'Gas pocket blew!', t: 0, big: true });
+}
+function knockTool(k) {
+  if (pickPtr === null || gasHurtT > 0) return;
+  gasHurtT = 0.8; pickPtr = null; pick.held = false; fingerFrom = fingerTo = fingerCur = null; pick.stuck = null;
+  pick.vy -= 200 * k; pick.vx += (Math.random() - 0.5) * 300 * k; pick.w += (Math.random() - 0.5) * 30;
+  hurtT = Math.max(hurtT, 0.35 + 0.4 * k); buzz(160); sfx('hurt', 0.7, 0.3);
+}
+function gasBlast(x, y, R) {
+  const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(R / CS) + 1;
+  for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
+    if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+    const i = gy * cols + gx, d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y);
+    if (grid[i] === 8) { if (d < R * 1.5) damageCell(gx, gy, 0.5 * (1 - d / (R * 1.5)) * MAT[8].hp, 0, 0); continue; } // the shock cracks bone
+    if (d < R * (0.62 + 0.35 * vnoise(gx * 0.45 + x, gy * 0.45))) breakLoose(i, 0.25);
+    if (water && water[i] && d < R) { water[i] *= 0.3; }
+  }
+  for (const r of rocks) { if (r.inside) continue; const dx = r.x - x, dy = r.y - y, d = Math.hypot(dx, dy); if (d > R * 2 || d < 1) continue;
+    const kick = (1 - d / (R * 2)) * 900 * DT; r.sl = false; r.held = false; r.px = r.x - dx / d * kick; r.py = r.y - dy / d * kick - 200 * DT * (1 - d / (R * 2)); }
+  { const g = wpt(0, 0), d = Math.hypot(g.x - x, g.y - y), t = wpt(pick.tipLoc.a, pick.tipLoc.b), d2 = Math.hypot(t.x - x, t.y - y);
+    if (Math.min(d, d2) < R * 1.5) knockTool(1 - Math.min(d, d2) / (R * 1.5)); }
+  if (bag.cen) { const dx = bag.cen.x - x, dy = bag.cen.y - y, d = Math.hypot(dx, dy); if (d < R * 1.6 && d > 1) { const k = 1 - d / (R * 1.6), kick = k * 500 * DT; if (bag.carry !== null) { bag.carry = null; bag.carryAt = null; bag.carryIdx = null; } bag.moved = true;
+      for (const q of bag.pts) { q.px = q.x - dx / d * kick; q.py = q.y - dy / d * kick; } for (const r of rocks) if (r.inside) { r.px = r.x - dx / d * kick; r.py = r.y - dy / d * kick; } } }
+  spawnSparks(x, y, 0, -300, 40, true); spawnSparks(x, y, 0, 300, 20, false);
+  for (let k = 0; k < 8; k++) spawnSmoke(x + (Math.random() - 0.5) * R, y + (Math.random() - 0.5) * R, 2);
+  flashes.push({ x, y, t: 0, R: R * 2.2 });
+  shake = Math.min(18, shake + 10); buzz(140); sfx('whoomph', 1.4, 0.05); sfx('rumble', 1, 0.3);
+}
+function igniteGas(p) {
+  if (p.burn >= 0) return;
+  if (wetAt(p.x, p.y) > 0.3) { sfx('sizzle', 0.6, 0.2); p.life = p.t; return; } // it just goes out over water
+  p.burn = 0;
+  if (p.fx) return;
+  // a flash of flame where the puff was: it scorches the rock it touches and throws what's loose
+  const R = p.r + 5, cx = Math.floor(p.x / CS), cy = Math.floor(p.y / CS), cr = Math.ceil(R / CS);
+  for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) if (Math.hypot(gx * CS + CS / 2 - p.x, gy * CS + CS / 2 - p.y) < R) damageCell(gx, gy, 0.35, 0, -100);
+  for (const r of rocks) { if (r.inside) continue; const dx = r.x - p.x, dy = r.y - p.y, d = Math.hypot(dx, dy); if (d > 34 || d < 1) continue; const kick = (1 - d / 34) * 300 * DT; r.sl = false; r.px = r.x - dx / d * kick; r.py = r.y - dy / d * kick - 60 * DT; }
+  const g = wpt(0, 0), t = wpt(pick.tipLoc.a, pick.tipLoc.b);
+  if (Math.hypot(g.x - p.x, g.y - p.y) < p.r + 16 || Math.hypot(t.x - p.x, t.y - p.y) < p.r + 12) knockTool(0.5);
+  for (const P of pockets) if (P.amt > 0 && P.open) for (const i of P.cells) { const dx = (i % cols) * CS + CS / 2 - p.x, dy = ((i / cols) | 0) * CS + CS / 2 - p.y; if (dx * dx + dy * dy < (p.r + 10) ** 2) { setTimeout(() => pocketBlow(P), 90); break; } }
+  shake = Math.min(10, shake + 1.2); sfx('whoomph', 0.6, 0.06);
+}
+// a blast nearby (dynamite) sets off every pocket it reaches and every puff in the air round it
+function gasNearBlast(x, y, R) {
+  for (const p of gas) if (Math.hypot(p.x - x, p.y - y) < R * 2) igniteGas(p);
+  for (const P of pockets) if (P.amt > 0) for (const i of P.cells) { if (Math.hypot((i % cols) * CS + CS / 2 - x, ((i / cols) | 0) * CS + CS / 2 - y) < R * 1.35) { setTimeout(() => pocketBlow(P), 160); break; } }
+}
+function gasTick(dt) {
+  gasHurtT = Math.max(0, gasHurtT - dt);
+  if (pockets.length && (gasT -= dt) <= 0) {
+    gasT = 0.1;
+    for (const P of pockets) {
+      if (P.amt <= 0) continue;
+      // a vent: a gas block with open air beside it, or a gas block that's been broken out
+      let vx = 0, vy = 0, vi = -1, brk = false;
+      for (const i of P.cells) {
+        if (grid[i] !== 10) { vi = i; brk = true; break; }
+        const x = i % cols, y = (i / cols) | 0;
+        for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) if (!solidCell(x + dx, y + dy) && x + dx >= 0) { vi = (y + dy) * cols + x + dx; vx = dx; vy = dy; break; }
+        if (vi >= 0) break;
+      }
+      if (vi < 0) continue;
+      if (!P.open) { P.open = true; sfx('hiss', 1, 0.3); gasTip(depth >= GAS_FROM && !(save.hz && save.hz.gasTip) ? 'Gas! Sparks set it off. Let it drift away, or blow it' : 'Gas! Keep sparks away'); }
+      const px = (vi % cols) * CS + CS / 2, py = ((vi / cols) | 0) * CS + CS / 2;
+      if (!brk && Math.random() < 0.4) continue; // through a crack it seeps; broken open it pours
+      for (let k = 1; k > 0 && P.amt > 0; k--) { gasPuff(px + (Math.random() - 0.5) * 4, py + (Math.random() - 0.5) * 4, vx * 70 + (Math.random() - 0.5) * 40, vy * 70 - 20 + (Math.random() - 0.5) * 30, false); P.amt--; }
+      if (Math.random() < 0.5) sfx('hiss', 0.5, 0.35);
+      if (P.amt <= 0) ventPocket(P);
+    }
+  }
+  if (!gas.length) return;
+  // the vacuum draws the haze in through its nozzle
+  let mo = null, vR = 0;
+  if (pick.tool === 'vacuum' && pick.held && !dyn.mode && save.lv.vacuum) { mo = wpt(pick.Lv + 2, 0); vR = vacReach() * 1.2; }
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let k = gas.length - 1; k >= 0; k--) {
+    const p = gas[k]; p.t += dt;
+    if (p.burn >= 0) { p.burn += dt; if (p.burn > 0.4) { if (Math.random() < 0.5) spawnSmoke(p.x, p.y, 1); gas.splice(k, 1); continue; } }
+    else if (p.t > p.life) { gas.splice(k, 1); continue; }
+    if (mo) { const dx = mo.x - p.x, dy = mo.y - p.y, d = Math.hypot(dx, dy); if (d < vR) { if (d < 14) { gas.splice(k, 1); sfx('vac', 0.6, 0.2); continue; } p.vx += dx / d * 900 * dt; p.vy += dy / d * 900 * dt; } }
+    p.vx = p.vx * Math.pow(0.4, dt) + (Math.random() - 0.5) * 60 * dt; p.vy = p.vy * Math.pow(0.4, dt) - 16 * dt + (Math.random() - 0.5) * 40 * dt;
+    const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
+    if (gasBlocked(nx, p.y)) p.vx *= -0.3; else p.x = nx;
+    if (gasBlocked(p.x, ny)) p.vy *= -0.3; else p.y = ny;
+    if (p.burn < 0) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+  }
+  // flame spreads from puff to puff; sparks, a lit match or a burning fuse start it
+  for (const p of gas) if (p.burn > 0.03 && p.burn < 0.25) for (const q of gas) if (q.burn < 0) { const dx = q.x - p.x, dy = q.y - p.y, rr = (p.r + q.r) * 1.15; if (dx * dx + dy * dy < rr * rr) igniteGas(q); }
+  if (x1 < x0) return;
+  const pad = 14, lit = [];
+  for (const s of sparks) if (s.t < s.life * 0.7 && s.x > x0 - pad - 20 && s.x < x1 + pad + 20 && s.y > y0 - pad - 20 && s.y < y1 + pad + 20) { lit.push(s); lit.push({ x: s.x - s.vx * dt * 0.5, y: s.y - s.vy * dt * 0.5 }); lit.push({ x: s.x - s.vx * dt, y: s.y - s.vy * dt }); } // along its path this frame
+  const m = dyn.match; if (m && m.lit > 0) lit.push({ x: m.x + Math.cos(m.a) * MATCH_L, y: m.y + Math.sin(m.a) * MATCH_L });
+  if (!lit.length) return;
+  for (const p of gas) { if (p.burn >= 0) continue; for (const s of lit) { const dx = s.x - p.x, dy = s.y - p.y; if (dx * dx + dy * dy < p.r * p.r) { igniteGas(p); break; } } }
+}
+// a haze of 2 px pixels on its own grid (like the smoke): thin yellow-green where it's gas, orange and white where it burns
+const gsk = { cv: null, c: null, img: null, d: null, b: null, w: 0, h: 0 };
+let GAS_NZ = null;
+const GAS_FL = [[255, 246, 196], [255, 206, 92], [246, 128, 40], [178, 60, 20]];
+function drawGas() {
+  if (!gas.length) return;
+  const gw = Math.ceil(W / SMP) + 2, gh = Math.ceil(H / SMP) + 2, ox = Math.floor(camX / SMP) - 1;
+  if (gsk.w !== gw || gsk.h !== gh) { gsk.cv = document.createElement('canvas'); gsk.cv.width = gw; gsk.cv.height = gh; gsk.c = gsk.cv.getContext('2d'); gsk.img = gsk.c.createImageData(gw, gh); gsk.d = new Float32Array(gw * gh); gsk.b = new Float32Array(gw * gh); gsk.w = gw; gsk.h = gh; }
+  const D = gsk.d, B = gsk.b; D.fill(0); B.fill(0);
+  let i0 = gw, j0 = gh, i1 = -1, j1 = -1;
+  for (const p of gas) {
+    const burning = p.burn >= 0, k = p.t / p.life;
+    const a = burning ? 1 - p.burn / 0.4 : (1 - k) * Math.min(1, p.t / 0.4);
+    const R = (burning ? p.r * (1.2 + p.burn * 2) : p.r) / SMP, ci = p.x / SMP - ox, cj = p.y / SMP;
+    const a0 = Math.max(1, Math.floor(ci - R)), a1 = Math.min(gw - 2, Math.ceil(ci + R)), b0 = Math.max(1, Math.floor(cj - R)), b1 = Math.min(gh - 2, Math.ceil(cj + R));
+    if (a0 > a1 || b0 > b1) continue;
+    i0 = Math.min(i0, a0); i1 = Math.max(i1, a1); j0 = Math.min(j0, b0); j1 = Math.max(j1, b1);
+    const R2 = R * R, T = burning ? B : D;
+    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const dx = i + 0.5 - ci, dy = j + 0.5 - cj, q = 1 - (dx * dx + dy * dy) / R2; if (q > 0) T[j * gw + i] += q * a; }
+  }
+  if (i1 < 0) return;
+  const P = gsk.img.data, nzY = Math.floor(tNow * 1.6);
+  if (!GAS_NZ) { GAS_NZ = new Float32Array(64 * 64); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) GAS_NZ[j * 64 + i] = (vnoise(i * 0.3 + 300, j * 0.3) - 0.5) * 0.45; } // a tile of swirl noise that drifts up
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const n = j * gw + i, o = n * 4, b = B[n], d = D[n], th = (BAYER[(j & 3) * 4 + ((i + ox) & 3)] / 16 - 0.5) * 0.2;
+    if (b + th > 0.15) { const c = GAS_FL[b > 1.2 ? 0 : b > 0.7 ? 1 : b > 0.35 ? 2 : 3]; P[o] = c[0]; P[o + 1] = c[1]; P[o + 2] = c[2]; P[o + 3] = b > 0.35 ? 235 : 170; continue; }
+    if (d > 0.05 && d + th + GAS_NZ[((j + nzY) & 63) * 64 + ((i + ox) & 63)] > 0.16) { const top = d - D[n - gw] > 0.08; /* swirls drift through it */ P[o] = top ? 214 : 170; P[o + 1] = top ? 226 : 190; P[o + 2] = top ? 120 : 84; P[o + 3] = d > 0.7 ? 120 : d > 0.4 ? 90 : 60; continue; }
+    P[o + 3] = 0;
+  }
+  gsk.c.clearRect(0, 0, gw, gh); gsk.c.putImageData(gsk.img, 0, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1);
+  // clear what we wrote so the next frame starts empty (only the box we touched)
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) P[(j * gw + i) * 4 + 3] = 0;
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(gsk.cv, ox * SMP, 0, gw * SMP, gh * SMP); ctx.imageSmoothingEnabled = sm;
+}
+// ---- water ----
+const SOAK = 0.0007; // per 1/30 s step: a full block soaks away in about 50 s
+function waterTick(dt) {
+  if (!water) return;
+  if (springs.length && (springT -= dt) <= 0) {
+    springT = 0.05;
+    for (const S of springs) {
+      if (S.res <= 0) continue;
+      let out = 0;
+      for (const i of S.cells) {
+        if (S.res <= 0) break;
+        const x = i % cols, y = (i / cols) | 0;
+        if (grid[i] !== 11) { // broken out: what it held gushes out right there
+          const add = Math.min(S.res, 0.25, Math.max(0, 1.2 - water[i])); water[i] += add; S.res -= add; out += add; continue; }
+        for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
+          const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue; const j = yy * cols + xx; if (grid[j]) continue;
+          const add = Math.min(S.res, 0.07, Math.max(0, 1 - water[j])); if (add <= 0) continue; water[j] += add; S.res -= add; out += add;
+          if (Math.random() < 0.15) spawnDust(xx * CS + CS / 2, yy * CS + 2, dx * 30, 20, 1, 'rgb(150,200,240)');
+          break;
+        }
+      }
+      if (out > 0) { wetN = Math.max(wetN, 1);
+        if (!S.open) { S.open = true; sfx('splash', 0.6, 0.3); const h = save.hz || (save.hz = {}); if ((h.waterTip || 0) < 3) { h.waterTip = (h.waterTip || 0) + 1; persist(); popups.push({ x: camX + W / 2, y: H * 0.26, text: h.waterTip === 1 ? 'Water! It pools in low holes and soaks fuses' : 'Water seeping in', t: 0, big: true, life: 3.2 }); } }
+        if (Math.random() < 0.08) sfx('drip', 1, 0.25); }
+      if (S.res <= 0) for (const i of S.cells) if (grid[i] === 11) { grid[i] = 1; markDirty(i % cols, (i / cols) | 0); }
+    }
+  }
+  if (!wetN) return;
+  wT += dt; let n = 0;
+  while (wT >= 1 / 30 && n < 3) { wT -= 1 / 30; waterStep(); n++; }
+  if (n >= 3) wT = 0;
+}
+function waterStep() {
+  const N = cols * rows; wFlip ^= 1; let wet = 0;
+  wnx.fill(0);
+  for (let y = rows - 1; y >= 0; y--) {
+    const ltr = ((y + wFlip) & 1) === 1;
+    for (let xx = 0; xx < cols; xx++) {
+      const x = ltr ? xx : cols - 1 - xx, i = y * cols + x; let w = water[i]; if (w <= 0) continue;
+      if (grid[i]) { water[i] = 0; if (y > 0 && !grid[i - cols]) water[i - cols] += w; continue; } // rock where water was: it's pushed up
+      w -= SOAK; if (x === 0) w *= 0.8; // soaks away, and runs off the floor toward the shop
+      if (w < 0.004) { water[i] = 0; continue; }
+      if (y < rows - 1 && !grid[i + cols]) { const m = Math.min(w, Math.max(0, 1 - water[i + cols])); water[i + cols] += m; w -= m; }
+      if (w > 0.005) {
+        const l = x > 0 && !grid[i - 1] ? i - 1 : -1, r = x < cols - 1 && !grid[i + 1] ? i + 1 : -1;
+        if (l >= 0 && water[l] < w) { const t = (w - water[l]) / 3; water[l] += t; w -= t; wnx[i] -= t; }
+        if (r >= 0 && water[r] < w) { const t = (w - water[r]) / 3; water[r] += t; w -= t; wnx[i] += t; }
+      }
+      if (w > 1 && y > 0 && !grid[i - cols]) { water[i - cols] += w - 1; w = 1; } // squeezed up
+      water[i] = w; if (w > 0.01) wet++;
+    }
+  }
+  wetN = wet;
+}
+// a rock or tool plunging in throws up a few droplets
+function splash(x, y, k) { spawnDust(x, y, 0, -120, 3 + (k * 6 | 0), 'rgb(150,206,250)'); sfx('splash', k, 0.08); }
+function drawWater() {
+  if (!wetN) return;
+  const x0 = Math.max(0, Math.floor(camX / CS)), x1 = Math.min(cols - 1, Math.ceil((camX + W) / CS));
+  const body = [], top = [], fall = [], shine = [], ph = Math.floor(tNow * 5);
+  for (let y = 0; y < rows; y++) for (let x = x0; x <= x1; x++) {
+    const i = y * cols + x, w = water[i]; if (w < 0.03 || grid[i]) continue;
+    const X = x * CS, Y = y * CS, above = y > 0 ? water[i - cols] : 0, below = y < rows - 1 && !grid[i + cols] ? water[i + cols] : 1;
+    if (below < 0.85 && w < 0.85 && above < 0.05) { fall.push(X + 2 + ((hash(x, y + ph) * 2) | 0) * 2, Y, 2 + (w > 0.3 ? 2 : 0), CS); continue; } // a trickle running down
+    const full = above > 0.05 || w > 0.9, h = full ? CS : Math.max(2, Math.round(w * CS / 2) * 2);
+    body.push(X, Y + CS - h, CS, h);
+    if (!full) { top.push(X, Y + CS - h, CS, 2); if (hash(x * 3 + 1, ph) > 0.82) shine.push(X + ((hash(x, ph + 3) * 4) | 0) * 2, Y + CS - h); }
+  }
+  const run = (a, col, w) => { if (!a.length) return; ctx.fillStyle = col; for (let k = 0; k < a.length; k += w) ctx.fillRect(a[k], a[k + 1], w === 2 ? 2 : a[k + 2], w === 2 ? 2 : a[k + 3]); };
+  run(body, 'rgba(40,104,178,.58)', 4); run(fall, 'rgba(120,186,240,.7)', 4); run(top, 'rgba(150,212,255,.8)', 4); run(shine, 'rgba(236,250,255,.95)', 2);
+}
+// the tool going into water splashes, once
+let toolWet = false;
+function hazardTick(dt) {
+  gasTick(dt); waterTick(dt);
+  if (wetN) { const t = wpt(pick.tipLoc.a, pick.tipLoc.b), w = wetAt(t.x, t.y) > 0.4; if (w && !toolWet && Math.hypot(pick.vx, pick.vy) > 120) splash(t.x, t.y, 0.7); toolWet = w; }
+}
 // ---------- loop ----------
 let last = performance.now(), acc = 0, hudShop = null;
 const beltEl = document.getElementById('belt'), coinsEl = document.getElementById('coins');
@@ -7213,7 +7546,7 @@ function tick(now) {
   const bb = bag.bbox;
   if (bb) for (const p of pointers.values()) if (p.x > bb.x0 && p.x < bb.x1 && p.y > bb.y0 - 20 && p.y < bb.y1) over = true;
   bag.alpha += ((over ? 0.25 : 1) - bag.alpha) * Math.min(1, dt * 10);
-  updateDust(dt); updateFx(dt); updateFractures(dt); updateFossils(dt);
+  updateDust(dt); updateFx(dt); updateFractures(dt); updateFossils(dt); hazardTick(dt);
   if ((settleT -= dt) <= 0 && broken !== settleBroken) { settleT = 0.12; settleBroken = broken; settleGrid(); }
   if (depthBanner > 0) depthBanner -= dt;
   // dug all the way through the boulder at the far right: on to the next depth
@@ -7255,6 +7588,108 @@ window.addEventListener('resize', resize);
 try { new ResizeObserver(() => resize()).observe(cvs); } catch (e) { }
 resize();
 requestAnimationFrame(frame);
+// ---------- v51: welcome back: the museum's visitors paid while you were away ----------
+// Coins an hour = 3 x sqrt(the kept share of every piece on show, added up) + 2 for every finished skeleton. Square root,
+// so the first pieces count most and a full museum doesn't turn into an idle game. Pays for up to 8 hours away and
+// shows once you've been gone 10 minutes. About a third of an early trip; around one trip a day once the museum is full.
+const WB_CAP_H = 8, WB_MIN_MS = 10 * 60 * 1000;
+function museumRate() {
+  let S = 0, n = 0, C = 0;
+  for (const id in (save.bones || {})) { S += save.bones[id].c || 0; n++; }
+  for (const k in (save.boneDone || {})) if (save.boneDone[k]) C++;
+  return { perH: n ? Math.round((3 * Math.sqrt(S) + 2 * C) * 10) / 10 : 0, n, C };
+}
+const wb = { open: false, total: 0, shown: 0, t: 0, raf: 0, walkers: [], coins: [], pile: 0, hours: 0 };
+const fmtAway = ms => { const m = Math.round(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  return d ? `${d} day${d > 1 ? 's' : ''} ${h} h` : h ? `${h} h ${mm} min` : `${mm} min`; };
+function wbSeen() { if (document.visibilityState === 'visible' && !wb.open) { save.seen = Date.now(); persist(); } }
+function wbCheck(force) {
+  if (wb.open) return;
+  const now = Date.now(), seen = force ? now - force : save.seen;
+  if (!seen || seen > now) { save.seen = now; persist(); return; } // first run with v51, or the clock went back
+  const away = now - seen, R = museumRate();
+  if (away < WB_MIN_MS || R.perH <= 0) { if (!force) { save.seen = now; persist(); } return; }
+  const hours = Math.min(WB_CAP_H, away / 3600000), total = Math.round(R.perH * hours);
+  save.seen = now; persist();
+  if (total < 1) return;
+  // what you're owed is banked straight away, so closing the page doesn't lose it; the popup just shows it coming in
+  save.wbOwed = (save.wbOwed || 0) + total; persist();
+  wbShow(total, away, hours, R);
+}
+function wbShow(total, away, hours, R) {
+  wb.open = true; wb.total = total; wb.shown = 0; wb.t = 0; wb.walkers = []; wb.coins = []; wb.pile = 0; wb.hours = hours; wb.done = false;
+  document.getElementById('wbAway').textContent = `You were away ${fmtAway(away)}.`;
+  document.getElementById('wbL1').textContent = `${R.n} piece${R.n === 1 ? '' : 's'} on show${R.C ? ` · ${R.C} skeleton${R.C === 1 ? '' : 's'} complete` : ''} · ${R.perH} coins an hour`;
+  document.getElementById('wbL2').textContent = hours >= WB_CAP_H ? `The till was full: it holds ${WB_CAP_H} hours` : `Till: ${fmtAway(hours * 3600000)} of ${WB_CAP_H} h`;
+  document.getElementById('wbFill').style.width = `${Math.round(Math.min(1, hours / WB_CAP_H) * 100)}%`;
+  document.getElementById('wbN').textContent = '0';
+  document.getElementById('wb').hidden = false;
+  cancelAnimationFrame(wb.raf); let last = performance.now();
+  const loop = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; wbStep(dt); wbDraw(); if (wb.open) wb.raf = requestAnimationFrame(loop); };
+  wb.raf = requestAnimationFrame(loop);
+}
+function wbCollect() {
+  if (!wb.open) return;
+  const owed = save.wbOwed || 0; save.wbOwed = 0; save.coins += owed; persist(); updateHud(); coinPop = 1;
+  audioInit(); sfx('sell', Math.min(24, 6 + owed / 20), 0.1); buzz(40);
+  // a little stream of pixel coins from the button up to your purse
+  const b = document.getElementById('wbOk').getBoundingClientRect(), c = coinsEl.getBoundingClientRect(), host = document.getElementById('wb').parentNode;
+  for (let k = 0; k < Math.min(14, 4 + Math.ceil(owed / 25)); k++) {
+    const el = document.createElement('i'); el.className = 'wbFly';
+    el.style.left = `${b.left + b.width / 2 + (Math.random() - 0.5) * b.width * 0.6}px`; el.style.top = `${b.top + b.height / 2}px`;
+    document.body.appendChild(el);
+    setTimeout(() => { el.style.transform = `translate(${c.left + 18 - parseFloat(el.style.left)}px,${c.top + c.height / 2 - parseFloat(el.style.top)}px)`; el.style.opacity = '0.2'; }, 30 + k * 45);
+    setTimeout(() => { el.remove(); if (k % 3 === 0) sfx('tink', 0.8, 0.03); }, 650 + k * 45);
+  }
+  wb.open = false; document.getElementById('wb').hidden = true;
+}
+// a little pixel scene (1 art pixel = 2 CSS px): the museum front, visitors walking in, coins dropping into the till
+const WB_SHIRTS = ['#c8553d', '#3d7cc8', '#e0b13a', '#5aa35a', '#a45ac8', '#e07a9a', '#e8e0d0'];
+function wbStep(dt) {
+  wb.t += dt;
+  const p = Math.min(1, wb.t / 1.8), e = 1 - Math.pow(1 - p, 3), was = wb.shown;
+  wb.shown = Math.round(wb.total * e);
+  if (wb.shown !== was) { document.getElementById('wbN').textContent = wb.shown; sfx('tink', 0.5 + 0.5 * p, 0.06);
+    const drops = Math.min(3, Math.ceil((wb.shown - was) / Math.max(1, wb.total / 24))); for (let k = 0; k < drops; k++) wb.coins.push({ x: 101 + Math.random() * 14 | 0, y: 4 - k * 4, vy: 0 }); }
+  if (p >= 1 && !wb.done) { wb.done = true; [0, 2, 4, 7].forEach((n, k) => setTimeout(() => ping(NOTES[n], 0.07, 0.6, 0), k * 90)); }
+  if (Math.random() < dt * (wb.t < 2 ? 3 : 0.8) && wb.walkers.length < 7) wb.walkers.push({ x: 86, ph: Math.random() * 4, sp: 9 + Math.random() * 6, c: WB_SHIRTS[(Math.random() * WB_SHIRTS.length) | 0], hat: Math.random() < 0.3 });
+  for (let k = wb.walkers.length - 1; k >= 0; k--) { const w = wb.walkers[k]; w.x -= w.sp * dt; w.ph += dt * w.sp * 0.5; if (w.x < 33) wb.walkers.splice(k, 1); }
+  const floor = 46 - Math.round(Math.min(1, wb.shown / Math.max(1, wb.total)) * 7);
+  for (let k = wb.coins.length - 1; k >= 0; k--) { const c = wb.coins[k]; c.vy += 260 * dt; c.y += c.vy * dt; if (c.y >= floor - 2) wb.coins.splice(k, 1); }
+}
+function wbDraw() {
+  const cv = document.getElementById('wbCv'), c = cv.getContext('2d'), R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x | 0, y | 0, w, h); };
+  c.clearRect(0, 0, 128, 56);
+  R(0, 0, 128, 56, '#1d140e'); for (let k = 0; k < 18; k++) R((hash(k, 3) * 128) | 0, (hash(k, 7) * 40) | 0, 2, 2, '#2e2016'); // cave wall
+  R(0, 48, 128, 8, '#43301f'); R(0, 48, 128, 2, '#5c432c'); // floor
+  // the museum front: steps, four columns, a pediment with a bone on it, a lit doorway
+  R(6, 44, 52, 4, '#8f8270'); R(8, 42, 48, 2, '#a89a84'); R(6, 44, 52, 1, '#c4b69c');
+  R(10, 18, 44, 24, '#7a6e5e'); R(10, 18, 44, 2, '#958872');
+  for (let k = 0; k < 4; k++) { const x = 12 + k * 12 - (k > 1 ? 0 : 0); R(x, 20, 4, 22, '#d8ccb2'); R(x, 20, 1, 22, '#f0e6d0'); R(x + 3, 20, 1, 22, '#a89a84'); R(x - 1, 20, 6, 2, '#e8dcc2'); R(x - 1, 40, 6, 2, '#b8ab92'); }
+  R(26, 26, 12, 16, '#2a1a10'); R(27, 27, 10, 15, '#f3c25a'); R(27, 27, 10, 2, '#ffe08a'); // the doorway, lamplit inside
+  for (let k = 0; k < 9; k++) R(8 + k * 3, 16 - k, 48 - k * 6, 2, k % 2 ? '#d0c4aa' : '#e0d4ba'); // stepped pediment
+  R(24, 11, 16, 1, '#3a2c20'); R(26, 9, 12, 2, '#f6efe0'); R(24, 8, 3, 2, '#f6efe0'); R(24, 11, 3, 1, '#f6efe0'); R(37, 8, 3, 2, '#f6efe0'); R(37, 11, 3, 1, '#f6efe0'); // the bone
+  // visitors walking in
+  for (const w of wb.walkers) { const x = Math.round(w.x), st = Math.floor(w.ph) % 2;
+    R(x, 40, 3, 4, w.c); R(x, 37, 3, 3, '#e8b48a'); if (w.hat) R(x - 1, 36, 5, 1, '#3a2c20');
+    R(x + (st ? 0 : 1), 44, 1, 4, '#2a1f18'); R(x + (st ? 2 : 1), 44, 1, 4, '#2a1f18'); }
+  // the till: a wooden chest, filling with coins
+  const fill = Math.round(Math.min(1, wb.shown / Math.max(1, wb.total)) * 7);
+  R(96, 38, 24, 10, '#6d4325'); R(96, 38, 24, 2, '#9a6a3e'); R(96, 46, 24, 2, '#4a2b14'); R(106, 41, 4, 3, '#f3c25a');
+  R(96, 36, 24, 2, '#3a2410');
+  for (let k = 0; k < fill; k++) { const wdt = 22 - k * 2; R(97 + k, 37 - k, wdt, 1, k % 2 ? '#e1b552' : '#ffd27a'); if (k % 2 === 0) R(99 + ((hash(k, 5) * (wdt - 4)) | 0), 37 - k, 1, 1, '#fff2c0'); }
+  for (const co of wb.coins) { R(co.x, Math.round(co.y), 3, 3, '#e1b552'); R(co.x, Math.round(co.y), 2, 1, '#fff2c0'); R(co.x + 2, Math.round(co.y) + 2, 1, 1, '#8f6420'); }
+  // a sign by the door: + coins
+  R(62, 30, 26, 10, '#4a2b14'); R(62, 30, 26, 1, '#6d4325'); R(74, 40, 2, 8, '#3a2410');
+  c.fillStyle = '#ffd27a'; c.font = '8px "Pixelify Sans", monospace'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText('OPEN', 75, 35.5);
+}
+document.getElementById('wbOk').addEventListener('click', wbCollect);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!wb.open) { save.seen = Date.now(); persist(); } } else wbCheck(); });
+addEventListener('pagehide', () => { if (!wb.open) { save.seen = Date.now(); persist(); } });
+setInterval(wbSeen, 15000);
+// owed from a popup that was closed by leaving the page: paid on the next load
+if (save.wbOwed > 0) { save.coins += save.wbOwed; save.wbOwed = 0; persist(); }
+setTimeout(() => wbCheck(), 700);
 
 // test hooks
 window.__pit = {
@@ -7371,6 +7806,12 @@ window.__pit = {
   findMat: (m) => { for (let x = 3; x < cols; x++) for (let y = 4; y < rows - 4; y++) { if (grid[y * cols + x] === m && !grid[y * cols + x - 1] && !grid[y * cols + x - 2]) return { x: x * CS + CS / 2, y: y * CS + CS / 2 }; } return null; },
   setTool: (t) => { save.tool = t; resetPick(); },
   heldCount: () => rocks.filter(r => r.held).length,
+  hz: () => ({ pockets: pockets.map(P => ({ amt: P.amt, open: P.open, x: P.x | 0, y: P.y | 0, n: P.cells.length })), gas: gas.length, burning: gas.filter(p => p.burn >= 0).length, springs: springs.map(S => ({ res: +S.res.toFixed(1), open: S.open, n: S.cells.length, x: (S.cells[0] % cols) * CS, y: ((S.cells[0] / cols) | 0) * CS })), wetN, water: water ? +water.reduce((a, b) => a + b, 0).toFixed(2) : 0 }),
+  hzCells: (m) => { const out = []; for (let i = 0; i < grid.length; i++) if (grid[i] === m) out.push([(i % cols) * CS + 4, ((i / cols) | 0) * CS + 4]); return out; },
+  gasPuffAt: (x, y, n) => { for (let k = 0; k < (n || 1); k++) gasPuff(x + (Math.random() - 0.5) * 20, y + (Math.random() - 0.5) * 20, 0, 0, false); return gas.length; },
+  sparkAt: (x, y) => spawnSparks(x, y, 0, -100, 6, true), pourWater: (x, y, a) => { const i = waterIdx(x, y); water[i] += a || 1; wetN = Math.max(1, wetN); },
+  gasPos: () => gas.map(p => [p.x | 0, p.y | 0, p.burn >= 0 ? 1 : 0]),
+  wb: () => ({ open: wb.open, total: wb.total, shown: wb.shown, owed: save.wbOwed || 0, seen: save.seen, rate: museumRate() }), wbAway: (h) => wbCheck(h * 3600000), wbCollect: () => wbCollect(),
   bodyInSolid: () => pick.samples.filter(s => { const p = wpt(s.a, s.b); return solidPx(p.x, p.y); }).length
 };
 })();
