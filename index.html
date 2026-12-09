@@ -275,7 +275,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v58</div>
+  <div id="ver">v59</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -5132,13 +5132,13 @@ function geoShellHit(g, ux, uy, perfect, k, fx, L) {
   const ci = Math.round(ux * n) + n, cj = Math.round(uy * n) + n, A = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
   const out = []; // cells that came away this strike
   // the crater
-  const rc = n * ((perfect ? 0.13 : 0.085) + k * 0.01);
+  const rc = n * ((perfect ? 0.17 : 0.125) + k * 0.015); // v59 (Dexter: "not enough breaking"): bigger craters (were 0.13 / 0.085)
   for (let j = Math.floor(cj - rc - 1); j <= cj + rc + 1; j++) for (let i = Math.floor(ci - rc - 1); i <= ci + rc + 1; i++) {
     if (!A(i, j)) continue; const q = j * N + i; if (!S.alive[q]) continue;
     if (Math.hypot(i - ci, j - cj) < rc * (0.75 + 0.5 * hash(i + k * 31, j + g.seed))) { S.alive[q] = 0; S.crack[q] = 0; out.push(q); }
   }
   // the cracks: walk cell by cell, wandering a little; stop on reaching the rim, a hole, or another crack (they join)
-  const a0 = Math.atan2(uy, ux), nCr = perfect ? 4 : 3, cr0 = Math.max(1, rc * 0.6);
+  const a0 = Math.atan2(uy, ux), nCr = perfect ? 5 : 4, cr0 = Math.max(1, rc * 0.6);
   for (let c = 0; c < nCr; c++) {
     // the first two head for the rim either side of the strike, the rest run in across the geode
     let ang = c === 0 ? a0 + 0.5 + rng() * 0.5 : c === 1 ? a0 - 0.5 - rng() * 0.5 : a0 + Math.PI + (rng() - 0.5) * 1.6;
@@ -5162,6 +5162,12 @@ function geoShellHit(g, ux, uy, perfect, k, fx, L) {
       for (let st = 0; st < n * 0.35; st++) { fx2 += Math.cos(fa); fy2 += Math.sin(fa); const i = Math.round(fx2), j = Math.round(fy2); if (!A(i, j)) break; const q = j * N + i; if (!S.inside[q] || !S.alive[q]) break; if (S.crack[q] && st > 1) break; S.crack[q] = 1; S.born[q] = at + 0.05 + st * 0.006; }
     }
   }
+  // v59: every strike also spalls: a jagged ring crack round the crater, so a dish of shell comes away with it
+  { const R2 = rc * (perfect ? 2.3 : 1.9), ph = rng() * 6;
+    for (let j = Math.floor(cj - R2 - 2); j <= cj + R2 + 2; j++) for (let i = Math.floor(ci - R2 - 2); i <= ci + R2 + 2; i++) {
+      if (!A(i, j)) continue; const q = j * N + i; if (!S.alive[q] || S.crack[q]) continue;
+      const a = Math.atan2(j - cj, i - ci), rr = R2 * (0.85 + 0.15 * Math.sin(a * 3 + ph) + 0.1 * Math.sin(a * 7 + ph * 2)), d = Math.hypot(i - ci, j - cj);
+      if (d >= rr && d < rr + 1.3) { S.crack[q] = 1; S.born[q] = at + d * 0.004; } } }
   geoShellRelease(g, fx, L, out, false, { i: ci, j: cj, k });
   S.anim = at + 0.4; S.dirty = true;
 }
@@ -5202,7 +5208,7 @@ function geoShellRelease(g, fx, L, out, all, hit) {
       for (const q of cells) { const i = q % N, j = q / N | 0; let b = 0, bd = 1e9; for (let t = 0; t < m; t++) { const dx = i - seeds[t][0], dy = (j - seeds[t][1]) * 1.15, d = dx * dx + dy * dy; if (d < bd) { bd = d; b = t; } } sub[b].push(q); own.set(q, b); }
       const near = sub.filter(c => c.length).map(c => { let x = 0, y = 0; for (const q of c) { x += q % N; y += q / N | 0; } return { c, d: Math.hypot(x / c.length - hit.i, y / c.length - hit.j) }; }).sort((a, b) => a.d - b.d);
       near.forEach((o, t) => {
-        if (all || t === 0 || o.d < S.n * 0.3) { (o.c.length > CAP * 1.3 ? queue : split).push(o.c); return; }
+        if (all || t <= 1 || o.d < S.n * 0.6) { /* v59: chunks within 0.6 of the radius come off (was 0.3, only the nearest) */ (o.c.length > CAP * 1.3 ? queue : split).push(o.c); return; }
         // stays on: back on the shell, with its edges cracked so the break shows
         for (const q of o.c) { S.alive[q] = 1; const b = own.get(q), i = q % N;
           for (const r of [q - 1, q + 1, q - N, q + N]) { if (r < 0 || r >= N * N || Math.abs(r % N - i) > 1) continue; const ob = own.get(r); if ((ob !== undefined && ob !== b) || (!S.alive[r] && S.inside[r] && ob === undefined)) { if (!S.crack[q]) { S.crack[q] = 1; S.born[q] = born + rng() * 0.15; } break; } } }
@@ -8073,7 +8079,7 @@ window.__pit = {
   pdbg: () => { const g = wpt(0, 0); return { ptrs: [pickPtr, turnPtr, grabPtr], aimA: +(pick.aim||0).toFixed(2), g: [g.x | 0, g.y | 0], f: fingerCur && [fingerCur.x | 0, fingerCur.y | 0], fsolid: fingerCur && solidPx(fingerCur.x, fingerCur.y), gsolid: solidPx(g.x, g.y), ghost: +(pick.ghost || 0).toFixed(2), touch: pick.touchAny, trap: +(pick.trapT || 0).toFixed(2), stuck: !!pick.stuck, held: pick.held, th: +pick.th.toFixed(2), v: [pick.vx | 0, pick.vy | 0] }; },
   crackOnly: (x, y) => { const p0 = pick.tool; pick.tool = 'pick'; fractureCrit(x, y, 1, true); pick.tool = p0; return fractures.length; },
   aim: () => ({ f: fingerCur && { x: fingerCur.x | 0, y: fingerCur.y | 0 }, held: pick.held, ptr: pickPtr }),
-  geoOpen: () => geoOpen(), geoInside: (k) => { if (!gd.cur) { save.geo.stock.rough = (save.geo.stock.rough || 0) + 1; geoNext(); } const g = gd.cur; if (k) { g.insideK = k; g.S = null; } return geoInside(g); }, geoChunks: () => gd.chunks.map(p => p.big), geoClose: () => geoClose(), geoSave: () => save.geo,
+  geoOpen: () => geoOpen(), geoInside: (k) => { if (!gd.cur) { save.geo.stock.rough = (save.geo.stock.rough || 0) + 1; geoNext(); } const g = gd.cur; if (k) { g.insideK = k; g.S = null; } return geoInside(g); }, geoChunks: () => gd.chunks.map(p => p.big), geoPct: () => { const S = gd.cur && gd.cur.S; return S ? Math.round(100 - 100 * S.alive.reduce((a, v) => a + v, 0) / S.total) : 0; }, geoClose: () => geoClose(), geoSave: () => save.geo,
   geoFresh: () => { save.geo.cur = null; save.geo.stock.rough++; gd.cur = null; geoNext(); gd.cur.drop = 0; },
   geoCracks: () => gd.cur ? gd.cur.cracks.map(c => c.pts.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)])) : [],
   bagIn: () => rocks.filter(r => r.inside).length, bagCen: () => ({ x: bag.cen.x, y: bag.cen.y }),
