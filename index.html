@@ -275,7 +275,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v55</div>
+  <div id="ver">v56</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -1160,11 +1160,13 @@ let chiselling = false; // set while the chisel is working: it frees gold and em
 function spawnRock(x, y, vx, vy, m) {
   if (rocks.length >= MAX_ROCKS) {
     // v52: the oldest loose PLAIN stone crumbles to make room (it used to be the oldest loose rock of any kind, gold included)
-    let k = rocks.findIndex(r => !r.inside && !r.held && !r.sh && !valuable(r));
+    // v56: of those, the one farthest from this break, so rubble where you're digging never vanishes in front of you
+    let k = -1, bd = -1; for (let j = 0; j < rocks.length; j++) { const r = rocks[j]; if (r.inside || r.held || r.sh || valuable(r)) continue; const d = (r.x - x) ** 2 + (r.y - y) ** 2 + (r.sl ? 1e6 : 0); if (d > bd) { bd = d; k = j; } }
     if (k < 0) k = rocks.findIndex(r => !r.inside && !r.held && !r.sh);
-    if (k < 0) return;
-    const o = rocks[k]; spawnDust(o.x, o.y, 0, -30, 3, o.col);
-    rocks.splice(k, 1);
+    // v56: a break always gives its rock. When nothing loose can make room (it's all in the pouch, held or on the
+    // shovel) the new rock used to be silently skipped; now it's let through, up to a hard ceiling a little higher.
+    if (k >= 0) { const o = rocks[k]; spawnDust(o.x, o.y, 0, -30, 3, o.col); rocks.splice(k, 1); }
+    else if (rocks.length >= MAX_ROCKS + 80) return;
   }
   if (m === 10 || m === 11) m = 1; // v51: gas and seep rock break into plain stone
   const r = CS * (0.55 + Math.random() * 0.45);
@@ -1413,7 +1415,8 @@ addEventListener('touchend', audioInit, true);
 let shake = 0, hurtT = 0, holeY = null, holeT = 0;
 // v40: plain stone leaves fewer loose rocks, except to the fists, and fewer still once the floor is cluttered
 let punching = false;
-function stoneDrop() { return (punching ? 0.28 : 0.12) * (rocks.length > 70 ? 0.5 : 1); }
+// v56: only LOOSE rocks count here. Rocks in the pouch used to count too, so a full sack halved stone drops on its own.
+function stoneDrop() { return (punching ? 0.28 : 0.12) * (rocks.length - (bag.count || 0) > 70 ? 0.5 : 1); }
 function damageCell(gx, gy, dmg, vx, vy) {
   if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return false;
   const i = gy * cols + gx, m = grid[i];
@@ -4551,10 +4554,10 @@ function soDraw() {
   // what's in the bins, and what's sinking; then the rocks on the table, through a third-size buffer so their edges
   // come out pixelated (Dexter wants those kept)
   const pv = so.pix || (so.pix = document.createElement('canvas')); if (pv.width !== Math.ceil(W2 / SP) || pv.height !== Math.ceil(H2 / SP)) { pv.width = Math.ceil(W2 / SP); pv.height = Math.ceil(H2 / SP); }
-  const pc = pv.getContext('2d'); pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, pv.width, pv.height); pc.setTransform(1 / SP, 0, 0, 1 / SP, 0, 0);
+  const pc = pv.getContext('2d'); pc.__pix = true; pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, pv.width, pv.height); pc.setTransform(1 / SP, 0, 0, 1 / SP, 0, 0);
   for (const it of so.items) {
     if (it.where === 'lava') { if (it.t > 1.1) continue; const k = clamp(it.t / 1.1, 0, 1); soRock(pc, it, it.lx, it.ly + k * 4, 0.8 * (1 - k * 0.55), 1 - k * k, false, k); continue; }
-    if (it.where) { const k = Math.min(1, it.t * 5); soRock(pc, it, it.x + (it.lx - it.x) * k, it.y + (it.ly - it.y) * k, 1 - (1 - Math.min(1, 9 / it.r)) * k, 1); if (k >= 1) { it.x = it.lx; it.y = it.ly; } }
+    if (it.where) { const k = Math.min(1, it.t * 5); soRock(pc, it, it.x + (it.lx - it.x) * k, it.y + (it.ly - it.y) * k, 1 - (1 - Math.min(1, 9 / it.r)) * Math.round(k * 4) / 4, 1); if (k >= 1) { it.x = it.lx; it.y = it.ly; } }
   }
   for (const it of so.items) if (!it.where && so.t >= it.delay) soRock(pc, it, it.x, it.y, so.drag && so.drag.it === it ? 1.12 : 1, 1, true);
   c.drawImage(pv, 0, 0, pv.width * SP, pv.height * SP);
@@ -4611,7 +4614,32 @@ function soSprite(it) {
   it.ssp = cv; it.sspK = key; it.sspSh = sil; it.sspHot = hot; it.sspH = half;
   return cv;
 }
+// v56 (Dexter: table rocks "too shimmery when they move"): the smooth sprite was squeezed into the third-size buffer at
+// a fresh sub-pixel spot every frame, so each art pixel's colour changed as a rock slid (the shimmer). Now each rock is
+// shrunk to art pixels ONCE (per size), with hard edges, and moved in whole art pixels: its pixels slide, they don't flicker.
+function soPix(it, s) {
+  const key = (so.dpr || 1) + ':' + it.r.toFixed(2) + ':' + s.toFixed(2);
+  const C = it.spx || (it.spx = {}); if (C[key]) return C[key];
+  if (Object.keys(C).length > 8) { for (const k in C) delete C[k]; }
+  const cv0 = soSprite(it), q = so.dpr || 1, half = it.sspH / q * s / SP, m = Math.ceil(half) + 1, w = 2 * m + 1;
+  const mk = (src, thr, grain) => { const cv = document.createElement('canvas'); cv.width = cv.height = w; const c = cv.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    const d = half * 2; c.drawImage(src, m + 0.5 - half, m + 0.5 - half, d, d);
+    const img = c.getImageData(0, 0, w, w), D = img.data; for (let k = 3; k < D.length; k += 4) { if (D[k] < thr) { D[k] = 0; continue; } D[k] = 255;
+      if (grain) { const i = (k >> 2) % w, j = (k >> 2) / w | 0, g = (hash(i * 3 + it.ph * 97, j * 5 + 7) - 0.5) * grain; D[k - 3] += g; D[k - 2] += g; D[k - 1] += g; } }
+    c.putImageData(img, 0, 0); return cv; };
+  const P = { cv: mk(cv0, 110, it.kind === 'hard' ? 10 : 18), sh: mk(it.sspSh, 110), hot: mk(it.sspHot, 110), m };
+  C[key] = P; return P;
+}
 function soRock(c, it, x, y, s, a, shadow, hot) {
+  if (c.__pix && !(it.where === 'lava')) { // the table and the bins: whole art pixels (see soPix)
+    const P = soPix(it, s), bx = Math.round(x / SP - 0.5) - P.m, by = Math.round(y / SP - 0.5) - P.m;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.globalAlpha = a;
+    if (shadow) { c.globalAlpha = a * 0.4; c.drawImage(P.sh, bx + 1, by + 1); c.globalAlpha = a; }
+    if (it.kind === 'em' || it.kind === 'ru') { const g = 0.25 + 0.2 * Math.sin(so.t * 3 + it.ph); c.globalAlpha = a * g * 0.35; c.fillStyle = it.kind === 'ru' ? '#ff5a78' : '#78ffb4'; const R = Math.round(it.r * 1.5 / SP), cx = bx + P.m, cy = by + P.m; for (let j = -R; j <= R; j++) { const hw = Math.round(Math.sqrt(R * R - j * j)); c.fillRect(cx - hw, cy + j, hw * 2 + 1, 1); } c.globalAlpha = a; }
+    c.drawImage(P.cv, bx, by);
+    if (hot) { c.globalAlpha = a * Math.min(0.85, hot * 1.4); c.drawImage(P.hot, bx, by); }
+    c.restore(); return;
+  }
   const cv = soSprite(it), q = so.dpr || 1, w = cv.width / q * s, o = it.sspH / q * s;
   c.save(); c.imageSmoothingEnabled = true; c.globalAlpha = a;
   if (shadow) { c.globalAlpha = a * 0.4; c.drawImage(it.sspSh, x - o + 3, y - o + 4, w, w); c.globalAlpha = a; }
@@ -4951,12 +4979,16 @@ function geoPaintBg() {
 // the last hit cracks whatever's left into pieces that fall away and the open geode stays on the bench with the find
 // in its hollow. Every strike is saved (where it landed, and if it was perfect) and replayed with the same random
 // numbers when the bench opens again, so a half-cracked geode comes back exactly as you left it.
+// v56 (Dexter: the rim had "jagged arcs protruding or just dipping down"): the outline's 24 bumps were used as flat
+// steps, so each 15 degree slice had its own radius with a cliff between slices. Now it eases smoothly from bump to bump.
+function geoLumpAt(g, a) { const u = ((a + Math.PI) / (Math.PI * 2)) * 24, k = Math.floor(u) % 24, f = u - Math.floor(u), e = f * f * (3 - 2 * f);
+  return g.lump[k] * (1 - e) + g.lump[(k + 1) % 24] * e; }
 function geoShellInit(g, R) {
   const n = Math.ceil(R / GSP), N = 2 * n + 1, sc = g.T.shell, dark = mixc(sc, [18, 14, 14], 0.62), light = mixc(sc, [246, 236, 218], 0.42);
   const S = { n, N, R, alive: new Uint8Array(N * N), crack: new Uint8Array(N * N), inside: new Uint8Array(N * N), rr: new Float32Array(N * N), ang: new Float32Array(N * N),
     shell: new Uint8ClampedArray(N * N * 3), face: new Uint8ClampedArray(N * N * 3), faceTier: -1, born: new Float32Array(N * N), cv: null, img: null, glowCv: null, dirty: true, anim: 0, total: 0 };
   for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) {
-    const a = Math.atan2(y, x), j = g.lump[Math.floor(((a + Math.PI) / (Math.PI * 2)) * 24) % 24], r = Math.hypot(x, y / 0.94) / (n * j), i = (y + n) * N + x + n;
+    const a = Math.atan2(y, x), j = geoLumpAt(g, a), r = Math.hypot(x, y / 0.94) / (n * j), i = (y + n) * N + x + n;
     if (r > 1) continue;
     S.inside[i] = 1; S.alive[i] = 1; S.rr[i] = r; S.ang[i] = a; S.total++;
     // a lumpy ball lit from the top left in five flat steps, pitted, with a dark rim
@@ -4976,19 +5008,54 @@ function geoShellInit(g, R) {
   S.anim = 0; S.dirty = true;
   return S;
 }
-// what you see where the shell has gone: the broken edge of the rind, a pale band, then crystals pointing in to a hollow
+// what you see where the shell has gone: the broken edge of the rind, a pale band, then the inside.
+// v56 (Dexter: "make the inside different than just a row of spikes"): each geode has one of five insides, picked from
+// its seed (so a saved geode keeps its look): a ring of crystal points, a few long "cathedral" crystals, banded agate
+// with a tiny hollow, a druzy lining of glittering facets round a hollow, or a water-line geode (flat agate layers
+// settled in the bottom, crystals above).
+const GEO_INSIDES = ['spikes', 'cathedral', 'agate', 'druzy', 'waterline'];
+const geoInside = g => g.insideK || GEO_INSIDES[Math.floor(seeded((g.seed + 11) * 48271)() * GEO_INSIDES.length)];
 function geoShellFace(g) {
-  const S = g.S, T2 = GEO_TIERS[g.tier], sc = g.T.shell, n = S.n, N = S.N, teeth = 26 + g.tier * 4; S.faceTier = g.tier;
+  const S = g.S, T2 = GEO_TIERS[g.tier], sc = g.T.shell, n = S.n, N = S.N; S.faceTier = g.tier;
+  const kind = geoInside(g), rng = seeded((g.seed + 17) * 69069), HOLE = mixc(T2.col, [10, 6, 14], 0.86), HOLE2 = mixc(T2.col, [10, 6, 14], 0.74);
+  const teeth = kind === 'cathedral' ? 9 + (rng() * 5 | 0) : 18 + (rng() * 16 | 0) + g.tier * 3;
+  const tip0 = kind === 'cathedral' ? 0.08 : 0.22 + rng() * 0.12, jag = kind === 'cathedral' ? 0.35 : 0.2;
+  // spikes: a ring of points running in to the hollow (lit on one face, shaded on the other)
+  const spike = (r, a, x, y, inner) => {
+    const u = (a + Math.PI) / (Math.PI * 2) * teeth, f = u % 1, id = Math.floor(u);
+    const tip = tip0 + jag * Math.abs(f - 0.5) * 2 + hash(id, g.seed) * 0.12;
+    if (r < tip) return r < tip * 0.7 ? HOLE : HOLE2;
+    const k = (r - tip) / (inner - tip); let col = mixc(T2.hi, T2.col, Math.min(1, k * 1.3));
+    col = f < 0.5 ? mixc(col, [255, 255, 255], 0.16) : mixc(col, [0, 0, 0], 0.2);
+    if (hash(x * 3 + g.seed, y * 5) > 0.97) col = [255, 255, 255];
+    return col;
+  };
+  // agate bands: rings that follow the outline, wobbling, in the tier's colours with milky and dark lines between
+  const wob = rng() * 9, nb = 7 + (rng() * 5 | 0);
+  const band = v => { const b = ((v % 1) + 1) % 1, t = b * nb, k = Math.floor(t), e = t - k;
+    if (e < 0.12) return mixc(T2.hi, [255, 255, 255], 0.5);
+    return [mixc(T2.col, [20, 12, 24], 0.35), T2.col, mixc(T2.col, T2.hi, 0.5), mixc(T2.col, [20, 12, 24], 0.15), T2.hi][k % 5]; };
+  // druzy: facets round seeds scattered in the lining
+  const facets = []; if (kind === 'druzy') for (let t = 0; t < 70; t++) { const a = rng() * Math.PI * 2, r = 0.36 + rng() * 0.42; facets.push([Math.cos(a) * r * n, Math.sin(a) * r * n * 0.94, rng()]); }
+  const wl = n * (0.02 + rng() * 0.3); // the water line, in cells below the centre
   for (let i = 0; i < N * N; i++) {
     if (!S.inside[i]) continue;
     const r = S.rr[i], a = S.ang[i], x = i % N - n, y = (i / N | 0) - n; let col;
     if (r > 0.86) col = mixc(mixc(sc, [255, 245, 230], 0.25), [20, 16, 14], r > 0.97 ? 0.55 : 0.1 + (hash(x >> 1, (y >> 1) + g.seed) - 0.5) * 0.2);
     else if (r > 0.78) col = mixc(T2.hi, r > 0.82 ? [255, 255, 255] : T2.col, 0.4);
-    else {
-      const f = ((a + Math.PI) / (Math.PI * 2) * teeth) % 1, tip = 0.3 + 0.2 * Math.abs(f - 0.5) * 2 + hash(Math.floor((a + Math.PI) / (Math.PI * 2) * teeth), g.seed) * 0.12;
-      if (r < tip) col = mixc(T2.col, [10, 6, 14], r < tip * 0.7 ? 0.86 : 0.74); // the hollow
-      else { const k = (r - tip) / (0.78 - tip); col = mixc(T2.hi, T2.col, Math.min(1, k * 1.3)); col = f < 0.5 ? mixc(col, [255, 255, 255], 0.16) : mixc(col, [0, 0, 0], 0.2); if (hash(x * 3 + g.seed, y * 5) > 0.97) col = [255, 255, 255]; }
-    }
+    else if (kind === 'agate') {
+      if (r < 0.14 + 0.05 * Math.sin(a * 3 + wob)) col = hash(x * 7 + g.seed, y * 3) > 0.8 ? mixc(T2.hi, [255, 255, 255], 0.6) : HOLE2; // a tiny crystal-lined hollow
+      else col = band(r * 1.0 + 0.035 * Math.sin(a * 5 + wob) + 0.02 * Math.sin(a * 11 + wob * 2) + (vnoise(x * 0.15 + g.seed, y * 0.15) - 0.5) * 0.06);
+    } else if (kind === 'druzy') {
+      if (r < 0.33 + 0.05 * Math.sin(a * 4 + wob)) col = r < 0.26 ? HOLE : HOLE2;
+      else { let b = null, bd = 1e9, b2 = 1e9; for (const f of facets) { const d = (x - f[0]) ** 2 + (y - f[1]) ** 2; if (d < bd) { b2 = bd; bd = d; b = f; } else if (d < b2) b2 = d; }
+        const dx = x - b[0], dy = y - b[1], lit = (-dx * 0.6 - dy * 0.8) / (Math.sqrt(bd) + 0.01);
+        col = mixc(T2.col, T2.hi, 0.35 + b[2] * 0.3); col = lit > 0.25 ? mixc(col, [255, 255, 255], 0.28) : lit < -0.25 ? mixc(col, [0, 0, 0], 0.28) : col;
+        if (Math.sqrt(b2) - Math.sqrt(bd) < 0.9) col = mixc(col, [0, 0, 0], 0.35); // the seams between crystals
+        if (hash(x * 5 + g.seed, y * 3) > 0.965) col = [255, 255, 255]; }
+    } else if (kind === 'waterline' && y > wl) {
+      col = band(y / n * 1.6 + 0.01 * Math.sin(x * 0.5 + wob)); if (r > 0.72) col = mixc(col, T2.hi, 0.3);
+    } else col = spike(r, a, x, y, 0.78);
     S.face[i * 3] = col[0]; S.face[i * 3 + 1] = col[1]; S.face[i * 3 + 2] = col[2];
   }
   S.dirty = true;
@@ -5029,11 +5096,11 @@ function geoShellHit(g, ux, uy, perfect, k, fx, L) {
       for (let st = 0; st < n * 0.35; st++) { fx2 += Math.cos(fa); fy2 += Math.sin(fa); const i = Math.round(fx2), j = Math.round(fy2); if (!A(i, j)) break; const q = j * N + i; if (!S.inside[q] || !S.alive[q]) break; if (S.crack[q] && st > 1) break; S.crack[q] = 1; S.born[q] = at + 0.05 + st * 0.006; }
     }
   }
-  geoShellRelease(g, fx, L, out, false);
+  geoShellRelease(g, fx, L, out, false, { i: ci, j: cj, k });
   S.anim = at + 0.4; S.dirty = true;
 }
 // any piece of shell cut off from the biggest piece comes away; with all=true every piece does
-function geoShellRelease(g, fx, L, out, all) {
+function geoShellRelease(g, fx, L, out, all, hit) {
   const S = g.S, N = S.N, lab = new Int32Array(N * N).fill(-1), comps = [], stack = [];
   for (let s = 0; s < N * N; s++) {
     if (!S.alive[s] || S.crack[s] || lab[s] >= 0) continue;
@@ -5054,6 +5121,28 @@ function geoShellRelease(g, fx, L, out, all) {
     let keep = false; const i = q % N, j = q / N | 0;
     if (!all) for (const r of [q - 1, q + 1, q - N, q + N, q - N - 1, q - N + 1, q + N - 1, q + N + 1]) { const ri = r % N; if (r >= 0 && r < N * N && Math.abs(ri - i) <= 1 && S.alive[r] && !S.crack[r]) { keep = true; break; } }
     if (!keep) { S.alive[q] = 0; let best = null, bd = 9; for (const p of pieces) { const t = p[p.length >> 1], d = Math.hypot(t % N - i, (t / N | 0) - j); if (d < bd) { bd = d; best = p; } } if (best && bd < 6) best.push(q); else out.push(q); }
+  }
+  // v56 (Dexter: pieces "too big to roll away or show actual breakage"): no piece is bigger than about 2.5% of the shell.
+  // A bigger one is split along new cracks into chunks; on an ordinary hit only the chunks near the strike come away
+  // and the rest stay on, cracked all over, to fall on later hits. Seeded, so replaying the saved hits gives the same shell.
+  if (hit) {
+    const CAP = Math.max(24, S.total * 0.025), rng = seeded((g.seed + 5) * 2654435761 + hit.k * 40503), split = [], born = (gd.t || 0) + 0.12;
+    const queue = pieces.slice();
+    while (queue.length) { const cells = queue.shift();
+      if (cells.length <= CAP) { split.push(cells); continue; }
+      const m = Math.ceil(cells.length / (CAP * 0.6)), seeds = [];
+      for (let t = 0; t < m; t++) { const q = cells[rng() * cells.length | 0]; seeds.push([q % N + (rng() - 0.5) * 2, (q / N | 0) + (rng() - 0.5) * 2]); }
+      const sub = seeds.map(() => []), own = new Map();
+      for (const q of cells) { const i = q % N, j = q / N | 0; let b = 0, bd = 1e9; for (let t = 0; t < m; t++) { const dx = i - seeds[t][0], dy = (j - seeds[t][1]) * 1.15, d = dx * dx + dy * dy; if (d < bd) { bd = d; b = t; } } sub[b].push(q); own.set(q, b); }
+      const near = sub.filter(c => c.length).map(c => { let x = 0, y = 0; for (const q of c) { x += q % N; y += q / N | 0; } return { c, d: Math.hypot(x / c.length - hit.i, y / c.length - hit.j) }; }).sort((a, b) => a.d - b.d);
+      near.forEach((o, t) => {
+        if (all || t === 0 || o.d < S.n * 0.3) { (o.c.length > CAP * 1.3 ? queue : split).push(o.c); return; }
+        // stays on: back on the shell, with its edges cracked so the break shows
+        for (const q of o.c) { S.alive[q] = 1; const b = own.get(q), i = q % N;
+          for (const r of [q - 1, q + 1, q - N, q + N]) { if (r < 0 || r >= N * N || Math.abs(r % N - i) > 1) continue; const ob = own.get(r); if ((ob !== undefined && ob !== b) || (!S.alive[r] && S.inside[r] && ob === undefined)) { if (!S.crack[q]) { S.crack[q] = 1; S.born[q] = born + rng() * 0.15; } break; } } }
+      });
+    }
+    pieces.length = 0; for (const c of split) pieces.push(c);
   }
   if (!fx) return;
   // the pieces fall as pixel sprites; the crater's loose bits fly as dust
@@ -5084,7 +5173,7 @@ function geoShellShatter(g, fx, L) {
     const a = rng() * Math.PI * 2; let x = n + Math.cos(a) * n * 0.15, y = n + Math.sin(a) * n * 0.15, ang = a;
     for (let st = 0; st < n * 1.2; st++) { if (st % 3 === 0) ang += (rng() - 0.5) * 0.7; x += Math.cos(ang); y += Math.sin(ang); const i = Math.round(x), j = Math.round(y); if (i < 0 || j < 0 || i >= N || j >= N) break; const q = j * N + i; if (!S.inside[q]) break; if (S.alive[q]) { S.crack[q] = 1; S.born[q] = at; } }
   }
-  geoShellRelease(g, fx, L, [], true);
+  geoShellRelease(g, fx, L, [], true, { i: n, j: n, k: 97 });
   S.dirty = true;
 }
 // paint the grid: shell where it's still there, the open geode where it isn't, cracks dark as they grow
@@ -5117,7 +5206,8 @@ function geoShellDraw(c, g, L, dx, dy) {
 function geoChunksStep(dt, L) {
   for (let k = gd.chunks.length - 1; k >= 0; k--) { const p = gd.chunks[k]; p.t += dt;
     if (!p.rest) { p.vy += 1500 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-      if (p.y + p.h > L.benchY + 4 && p.vy > 0) { p.y = L.benchY + 4 - p.h; if (p.vy > 90) { if (p.vy > 220 && p.big > 30) sfx('tink', 0.25, 0.03); p.vy *= -0.3; p.vx *= 0.55; } else { p.vy = 0; p.vx = 0; p.rest = p.t; } } }
+      if (p.y + p.h > L.benchY + 4 && p.vy > 0) { p.y = L.benchY + 4 - p.h; if (p.vy > 90) { if (p.vy > 220 && p.big > 30) sfx('tink', 0.25, 0.03); p.vy *= -0.3; p.vx *= 0.8; if (Math.abs(p.vx) < 60) p.vx = (p.vx < 0 ? -1 : 1) * (60 + Math.random() * 50); } else { p.vy = 0; p.slide = true; } }
+      if (p.slide) { p.vx *= Math.max(0, 1 - 1.6 * dt); if (Math.abs(p.vx) < 12) { p.vx = 0; p.rest = p.t; } } } // v56: pieces slide and tumble off along the bench
     if (p.x + p.w < -20 || p.x > gd.W + 20 || (p.rest && p.t - p.rest > (p.quick ? 1.6 : 3.5)) || p.t > 6) gd.chunks.splice(k, 1); }
 }
 function geoChunksDraw(c) {
@@ -7915,7 +8005,7 @@ window.__pit = {
   pdbg: () => { const g = wpt(0, 0); return { ptrs: [pickPtr, turnPtr, grabPtr], aimA: +(pick.aim||0).toFixed(2), g: [g.x | 0, g.y | 0], f: fingerCur && [fingerCur.x | 0, fingerCur.y | 0], fsolid: fingerCur && solidPx(fingerCur.x, fingerCur.y), gsolid: solidPx(g.x, g.y), ghost: +(pick.ghost || 0).toFixed(2), touch: pick.touchAny, trap: +(pick.trapT || 0).toFixed(2), stuck: !!pick.stuck, held: pick.held, th: +pick.th.toFixed(2), v: [pick.vx | 0, pick.vy | 0] }; },
   crackOnly: (x, y) => { const p0 = pick.tool; pick.tool = 'pick'; fractureCrit(x, y, 1, true); pick.tool = p0; return fractures.length; },
   aim: () => ({ f: fingerCur && { x: fingerCur.x | 0, y: fingerCur.y | 0 }, held: pick.held, ptr: pickPtr }),
-  geoOpen: () => geoOpen(), geoClose: () => geoClose(), geoSave: () => save.geo,
+  geoOpen: () => geoOpen(), geoInside: (k) => { if (!gd.cur) { save.geo.stock.rough = (save.geo.stock.rough || 0) + 1; geoNext(); } const g = gd.cur; if (k) { g.insideK = k; g.S = null; } return geoInside(g); }, geoChunks: () => gd.chunks.map(p => p.big), geoClose: () => geoClose(), geoSave: () => save.geo,
   geoFresh: () => { save.geo.cur = null; save.geo.stock.rough++; gd.cur = null; geoNext(); gd.cur.drop = 0; },
   geoCracks: () => gd.cur ? gd.cur.cracks.map(c => c.pts.map(q => [+q[0].toFixed(1), +q[1].toFixed(1)])) : [],
   bagIn: () => rocks.filter(r => r.inside).length, bagCen: () => ({ x: bag.cen.x, y: bag.cen.y }),
