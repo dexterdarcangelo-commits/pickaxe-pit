@@ -4979,12 +4979,16 @@ function geoPaintBg() {
 // the last hit cracks whatever's left into pieces that fall away and the open geode stays on the bench with the find
 // in its hollow. Every strike is saved (where it landed, and if it was perfect) and replayed with the same random
 // numbers when the bench opens again, so a half-cracked geode comes back exactly as you left it.
+// v56 (Dexter: the rim had "jagged arcs protruding or just dipping down"): the outline's 24 bumps were used as flat
+// steps, so each 15 degree slice had its own radius with a cliff between slices. Now it eases smoothly from bump to bump.
+function geoLumpAt(g, a) { const u = ((a + Math.PI) / (Math.PI * 2)) * 24, k = Math.floor(u) % 24, f = u - Math.floor(u), e = f * f * (3 - 2 * f);
+  return g.lump[k] * (1 - e) + g.lump[(k + 1) % 24] * e; }
 function geoShellInit(g, R) {
   const n = Math.ceil(R / GSP), N = 2 * n + 1, sc = g.T.shell, dark = mixc(sc, [18, 14, 14], 0.62), light = mixc(sc, [246, 236, 218], 0.42);
   const S = { n, N, R, alive: new Uint8Array(N * N), crack: new Uint8Array(N * N), inside: new Uint8Array(N * N), rr: new Float32Array(N * N), ang: new Float32Array(N * N),
     shell: new Uint8ClampedArray(N * N * 3), face: new Uint8ClampedArray(N * N * 3), faceTier: -1, born: new Float32Array(N * N), cv: null, img: null, glowCv: null, dirty: true, anim: 0, total: 0 };
   for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) {
-    const a = Math.atan2(y, x), j = g.lump[Math.floor(((a + Math.PI) / (Math.PI * 2)) * 24) % 24], r = Math.hypot(x, y / 0.94) / (n * j), i = (y + n) * N + x + n;
+    const a = Math.atan2(y, x), j = geoLumpAt(g, a), r = Math.hypot(x, y / 0.94) / (n * j), i = (y + n) * N + x + n;
     if (r > 1) continue;
     S.inside[i] = 1; S.alive[i] = 1; S.rr[i] = r; S.ang[i] = a; S.total++;
     // a lumpy ball lit from the top left in five flat steps, pitted, with a dark rim
