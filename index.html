@@ -275,7 +275,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v56</div>
+  <div id="ver">v57</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -4246,6 +4246,10 @@ const so = { open: false, items: [], drag: null, sweep: null, fx: [], t: 0, touc
 const SORT_FINE = 5; // v40: coins lost, for good, each time a rock goes in the wrong bin
 const sortKind = r => r.ruby ? 'ru' : r.gem ? 'em' : r.ore ? 'gold' : r.mat === 2 ? 'hard' : 'stone';
 const SORT_TABLE_N = 14; // about this many rocks on the sorting table, however full the pouch
+// a gem out of the gem pocket, shaped like a fresh one from the wall (only for the table: it's never put in the mine)
+function soGemRock(ruby) { const r = CS * (0.6 + Math.random() * 0.35), v = (Math.random() - 0.5) * 20, shape = [], nv = 6 + (Math.random() * 3 | 0);
+  for (let k = 0; k < nv; k++) { const a = (k / nv) * Math.PI * 2 + Math.random() * 0.4; shape.push(Math.cos(a) * r * (0.8 + Math.random() * 0.3), Math.sin(a) * r * (0.8 + Math.random() * 0.3)); }
+  return { r, shape, ph: Math.random() * 20, col: ruby ? `rgb(${214 + v | 0},${46 + v | 0},${70 + v | 0})` : `rgb(${70 + v | 0},${200 + v | 0},${140 + v | 0})`, shade: ruby ? '#5c1220' : '#1d5c3c' }; }
 function sortOpen() {
   if (!so.cv) {
     so.cv = document.getElementById('sortCv'); so.ctx = so.cv.getContext('2d');
@@ -4254,12 +4258,15 @@ function sortOpen() {
     document.getElementById('sortBack').addEventListener('click', () => sortClose(false));
     document.getElementById('sortSell').addEventListener('click', () => sortClose(true));
   }
-  const src = rocks.filter(r => r.inside); if (!src.length) return;
+  const src = rocks.filter(r => r.inside), pk = bag.pocket || { em: 0, ru: 0 }; if (!src.length && !pk.em && !pk.ru) return;
   document.getElementById('sorter').hidden = false; sortResize();
   // v54 (Dexter: too many rocks on the table): the pouch is grouped into about SORT_TABLE_N table rocks with the same mix
   // of kinds. Each table rock stands for n pouch rocks and is paid as n; every kind present gets at least one.
   const per = Math.max(1, Math.round(src.length / SORT_TABLE_N)), byKind = {}, groups = [];
   for (const r of src) (byKind[sortKind(r)] = byKind[sortKind(r)] || []).push(r);
+  // v57 (Dexter: gems in the bag but none on the table): gems tucked in the sack's gem pocket aren't rocks in the sack
+  // any more, so the table never saw them. They come out onto the table now too (and every kind present gets at least one)
+  for (const [k, ruby] of [['em', false], ['ru', true]]) for (let i = 0; i < pk[k]; i++) (byKind[k] = byKind[k] || []).push(soGemRock(ruby));
   for (const k in byKind) { const A = byKind[k], m = Math.max(1, Math.round(A.length / per));
     for (let i = 0; i < m; i++) { const part = A.filter((_, j) => j % m === i); groups.push({ k, n: part.length, r: part.reduce((a, b) => b.r > a.r ? b : a) }); } }
   for (let i = groups.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [groups[i], groups[j]] = [groups[j], groups[i]]; }
@@ -4270,7 +4277,8 @@ function sortOpen() {
   so.items = groups.map((g, n) => {
     const r = g.r, a = (Math.random() - 0.5) * 1.6, v = 260 + Math.random() * 420, R = Math.max(5, r.r * sc * grow(g));
     return { kind: g.k, n: g.n, x: L.x0 + 26 + Math.random() * 20, y: (L.y0 + L.y1) / 2 + (Math.random() - 0.5) * 40, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: R,
-      shape: r.shape.map(c => c * R / r.r), col: r.col, shade: r.shade, ph: r.ph || Math.random() * 6, where: null, t: 0, delay: n * 0.03, free: 0 };
+      shape: r.shape.map(c => c * R / r.r), col: r.col, shade: r.shade, ph: r.ph || Math.random() * 6, where: null, t: 0, delay: n * 0.03, free: 0,
+      a: Math.random() * Math.PI * 2, w: (Math.random() - 0.5) * 14 }; // v57: angle and spin (rad/s)
   });
   Object.assign(so, { open: true, drag: null, sweep: null, fx: [], t: 0, touched: false, fined: 0, bubbles: [], drops: [], splats: [], popT: 0.5 });
   sfx('pouchIn', 1, 0.1); setTimeout(() => sfx('rockLand', 1, 0.05), 120);
@@ -4278,7 +4286,8 @@ function sortOpen() {
   const loop = now => { if (!so.open) return; const dt = Math.min(0.033, (now - last) / 1000); last = now; soStep(dt); soDraw(); so.raf = requestAnimationFrame(loop); };
   so.raf = requestAnimationFrame(loop); soUi();
 }
-function sortResize() { const r = so.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); so.cv.width = Math.max(1, r.width * dpr | 0); so.cv.height = Math.max(1, r.height * dpr | 0); so.dpr = dpr; so.W = r.width; so.H = r.height; }
+function sortResize() { const r = so.cv.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1); // v57: 1.5 like the mine (it is all 3 px art pixels; was 2)
+  so.cv.width = Math.max(1, r.width * dpr | 0); so.cv.height = Math.max(1, r.height * dpr | 0); so.dpr = dpr; so.W = r.width; so.H = r.height; }
 // the table fills the screen between the top bar and the trays; the lava chute runs down its far (right) end
 function soLayout() {
   const x0 = 16 + 24, x1 = so.W - 96, y0 = 64, y1 = so.H - 84;
@@ -4311,7 +4320,7 @@ function soUi() {
 function sortClose(sellIt) {
   if (sellIt) {
     const q = soQuote();
-    shop.quote = { stone: 0, hard: 0, gold: 0, gem: q.em + bag.pocket.em, ruby: q.ru + bag.pocket.ru, total: q.total, tip: q.tip };
+    shop.quote = { stone: 0, hard: 0, gold: 0, gem: q.em, ruby: q.ru, total: q.total, tip: q.tip }; // v57: the pocket's gems are on the table now (q counts them)
     shop.sortedT = 3; shop.sortedMsg = q.tip ? ['Order filled!', `${q.total} coins, ${q.tip} of it the tip.`] : q.clean ? ['A clean table!', `${q.total} coins, with ${q.bonus} extra.`] : [`${q.total} coins,`, `${q.bonus} of it for sorting.`];
     if (!sell()) { shop.quote = null; shop.sortedT = 0; }
   }
@@ -4343,6 +4352,7 @@ function soUp(e) {
   if (so.drag && so.drag.id === e.pointerId) { // let go: it keeps the finger's speed, so a flick sends it sliding
     const h = so.drag.hist, a = h[0], b = h[h.length - 1], dt = (b.t - a.t) / 1000, it = so.drag.it;
     if (dt > 0.01) { it.vx = clamp((b.x - a.x) / dt, -1400, 1400); it.vy = clamp((b.y - a.y) / dt, -1400, 1400); }
+    { const sp = Math.hypot(it.vx, it.vy); if (sp > 150) it.w += (Math.random() < 0.5 ? -1 : 1) * Math.min(16, sp / it.r * 0.12); } // a flick sends it spinning
     it.free = 1.5; so.drag = null;
   }
   if (so.sweep && so.sweep.id === e.pointerId) so.sweep = null;
@@ -4358,9 +4368,10 @@ function soStep(dt) {
       if (so.t < it.delay) continue;
       const f = Math.exp(-h * (so.drag && so.drag.it === it ? 0 : 2.6)); it.vx *= f; it.vy *= f;
       it.x += it.vx * h; it.y += it.vy * h;
+      it.w *= Math.exp(-h * 2.2); it.a += it.w * h; // v57: spinning slows down on the wood, a little slower than sliding
       // rails: the far wall and the left end; the near edge is open over the trays, the right end over the lava
-      if (it.y < L.y0 + it.r) { it.y = L.y0 + it.r; it.vy = Math.abs(it.vy) * 0.45; }
-      if (it.x < L.x0 + it.r) { it.x = L.x0 + it.r; it.vx = Math.abs(it.vx) * 0.45; }
+      if (it.y < L.y0 + it.r) { it.y = L.y0 + it.r; if (it.vy < -40) it.w += -it.vx / it.r * 0.5; it.vy = Math.abs(it.vy) * 0.45; }
+      if (it.x < L.x0 + it.r) { it.x = L.x0 + it.r; if (it.vx < -40) it.w += it.vy / it.r * 0.5; it.vx = Math.abs(it.vx) * 0.45; }
       if (it.noBin > 0) { it.noBin -= h; if (it.y > L.y1 - it.r) { it.y = L.y1 - it.r; it.vy = -Math.abs(it.vy) * 0.45; } } // just thrown back out of a wrong bin
       // v54: the open edges only let a rock through if the player sent it (dragged, flicked, swept, or knocked by one
       // that was), so nothing slides into a bin or the lava by itself while the pile settles
@@ -4374,7 +4385,7 @@ function soStep(dt) {
     }
     // the sweeping finger pushes everything it meets
     if (so.sweep) for (const it of items) { if (it.where) continue; const dx = it.x - so.sweep.x, dy = it.y - so.sweep.y, d = Math.hypot(dx, dy), m = SW_R + it.r;
-      if (d < m && d > 0.01) { it.free = 1.2; const nx = dx / d, ny = dy / d; it.x = so.sweep.x + nx * m; it.y = so.sweep.y + ny * m; const vn = so.sweep.vx * nx + so.sweep.vy * ny; if (vn > 0) { it.vx += (vn - (it.vx * nx + it.vy * ny)) * nx * 0.8; it.vy += (vn - (it.vx * nx + it.vy * ny)) * ny * 0.8; } } }
+      if (d < m && d > 0.01) { it.free = 1.2; const nx = dx / d, ny = dy / d; it.w += (so.sweep.vx * -ny + so.sweep.vy * nx) / it.r * 0.02; it.x = so.sweep.x + nx * m; it.y = so.sweep.y + ny * m; const vn = so.sweep.vx * nx + so.sweep.vy * ny; if (vn > 0) { it.vx += (vn - (it.vx * nx + it.vy * ny)) * nx * 0.8; it.vy += (vn - (it.vx * nx + it.vy * ny)) * ny * 0.8; } } }
     // rock on rock
     for (let i = 0; i < items.length; i++) { const a = items[i]; if (a.where || so.t < a.delay) continue;
       for (let j = i + 1; j < items.length; j++) { const b = items[j]; if (b.where || so.t < b.delay) continue;
@@ -4384,7 +4395,10 @@ function soStep(dt) {
         const held = so.drag && (so.drag.it === a ? a : so.drag.it === b ? b : null);
         a.x -= nx * ov * 2 * (held === a ? 0 : held === b ? 1 : wa); a.y -= ny * ov * 2 * (held === a ? 0 : held === b ? 1 : wa);
         b.x += nx * ov * 2 * (held === b ? 0 : held === a ? 1 : wb); b.y += ny * ov * 2 * (held === b ? 0 : held === a ? 1 : wb);
-        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { if (a.free > 0.2 || held === a) b.free = Math.max(b.free || 0, 0.8); if (b.free > 0.2 || held === b) a.free = Math.max(a.free || 0, 0.8); const jimp = -(1.35) * rv; a.vx -= jimp * nx * wa; a.vy -= jimp * ny * wa; b.vx += jimp * nx * wb; b.vy += jimp * ny * wb; if (-rv > 120) sfx('rockLand', Math.min(1, -rv / 700), 0.04); }
+        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { if (a.free > 0.2 || held === a) b.free = Math.max(b.free || 0, 0.8); if (b.free > 0.2 || held === b) a.free = Math.max(a.free || 0, 0.8); const jimp = -(1.35) * rv; a.vx -= jimp * nx * wa; a.vy -= jimp * ny * wa; b.vx += jimp * nx * wb; b.vy += jimp * ny * wb; if (-rv > 120) sfx('rockLand', Math.min(1, -rv / 700), 0.04);
+          // v57: a glancing knock sets both spinning, opposite ways (from the sliding speed across the contact, plus a little luck)
+          const vt = (b.vx - a.vx) * -ny + (b.vy - a.vy) * nx, kick = clamp(vt * 0.35, -500, 500) + (Math.random() - 0.5) * Math.min(200, -rv * 0.3);
+          a.w += kick / a.r * wa; b.w -= kick / b.r * wb; }
       } }
   }
   for (let k = so.fx.length - 1; k >= 0; k--) { const f = so.fx[k]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.g || 0) * dt; if (f.smoke) { f.vx *= 0.96; f.vy = f.vy * 0.97 - 12 * dt; } if (f.t > f.life) so.fx.splice(k, 1); }
@@ -4547,6 +4561,7 @@ function soPaintBg() {
   for (const y in so.pool) { const [a, b] = so.pool[y]; for (let x = a; x < b; x++) px(x, +y, '#9e2a10'); } // the deep lava under the live layer
 }
 function soDraw() {
+  so.gen = 4; // v57: sprites that may be made this frame (see soPix)
   const c = so.ctx, W2 = so.W, H2 = so.H, L = soLayout(); c.setTransform(so.dpr, 0, 0, so.dpr, 0, 0);
   if (!so.bg || so.bgW !== W2 || so.bgH !== H2) { soPaintBg(); so.bgW = W2; so.bgH = H2; }
   c.imageSmoothingEnabled = false; c.drawImage(so.bg, 0, 0, so.bg.width * SP, so.bg.height * SP);
@@ -4615,20 +4630,48 @@ function soSprite(it) {
   return cv;
 }
 // v56 (Dexter: table rocks "too shimmery when they move"): the smooth sprite was squeezed into the third-size buffer at
-// a fresh sub-pixel spot every frame, so each art pixel's colour changed as a rock slid (the shimmer). Now each rock is
-// shrunk to art pixels ONCE (per size), with hard edges, and moved in whole art pixels: its pixels slide, they don't flicker.
+// a fresh sub-pixel spot every frame, so each art pixel's colour changed as a rock slid. Rocks are drawn straight in art
+// pixels, cached, and moved in whole art pixels.
+// v57 (Dexter: "make them rotate and spin on the table"): one cached sprite per 1/64 turn. The light stays fixed
+// (upper left) while the rock's shape, grain and specks turn with it, sampled 2x2 per art pixel so edges stay clean.
+const SO_ANG = 64;
 function soPix(it, s) {
-  const key = (so.dpr || 1) + ':' + it.r.toFixed(2) + ':' + s.toFixed(2);
-  const C = it.spx || (it.spx = {}); if (C[key]) return C[key];
-  if (Object.keys(C).length > 8) { for (const k in C) delete C[k]; }
-  const cv0 = soSprite(it), q = so.dpr || 1, half = it.sspH / q * s / SP, m = Math.ceil(half) + 1, w = 2 * m + 1;
-  const mk = (src, thr, grain) => { const cv = document.createElement('canvas'); cv.width = cv.height = w; const c = cv.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-    const d = half * 2; c.drawImage(src, m + 0.5 - half, m + 0.5 - half, d, d);
-    const img = c.getImageData(0, 0, w, w), D = img.data; for (let k = 3; k < D.length; k += 4) { if (D[k] < thr) { D[k] = 0; continue; } D[k] = 255;
-      if (grain) { const i = (k >> 2) % w, j = (k >> 2) / w | 0, g = (hash(i * 3 + it.ph * 97, j * 5 + 7) - 0.5) * grain; D[k - 3] += g; D[k - 2] += g; D[k - 1] += g; } }
-    c.putImageData(img, 0, 0); return cv; };
-  const P = { cv: mk(cv0, 110, it.kind === 'hard' ? 10 : 18), sh: mk(it.sspSh, 110), hot: mk(it.sspHot, 110), m };
-  C[key] = P; return P;
+  const ai = ((Math.round((it.a || 0) / (Math.PI * 2) * SO_ANG) % SO_ANG) + SO_ANG) % SO_ANG, key = ai + ':' + it.r.toFixed(2) + ':' + s.toFixed(2);
+  const C = it.spx || (it.spx = new Map()); let P = C.get(key); if (P) return P;
+  // making a sprite costs a little, and a whole spill starts spinning at once: at most a few new ones a frame, and
+  // meanwhile the nearest turn already made stands in (a spinning rock can't be told apart from that)
+  if ((so.gen | 0) <= 0) { for (let d = 1; d < SO_ANG / 2; d++) for (const e of [d, -d]) { const q = C.get(((ai + e + SO_ANG) % SO_ANG) + key.slice(key.indexOf(':'))); if (q) return q; } }
+  so.gen = (so.gen | 0) - 1;
+  if (C.size > 140) C.clear();
+  const R = it.r * s, m = Math.ceil(R * 1.3 / SP) + 1, w = 2 * m + 1, th = ai / SO_ANG * Math.PI * 2, cs = Math.cos(th), sn = Math.sin(th);
+  const sh = it.shape, n = sh.length / 2, kind = it.kind, hard = kind === 'hard', gold = kind === 'gold', gem = kind === 'em' || kind === 'ru';
+  const base = rgbOf(it.col), dark = rgbOf(it.shade), lit = mixc(base, [255, 250, 236], gem ? 0.55 : hard ? 0.28 : 0.4), seed = (it.ph || 1) * 9.7;
+  const mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = w; return cv; };
+  const cv = mk(), c = cv.getContext('2d'), img = c.createImageData(w, w), D = img.data;
+  const ins = (lx, ly) => { let inside = false; for (let k = 0, l = n - 1; k < n; l = k++) { const xi = sh[k * 2], yi = sh[k * 2 + 1], xj = sh[l * 2], yj = sh[l * 2 + 1]; if ((yi > ly) !== (yj > ly) && lx < (xj - xi) * (ly - yi) / (yj - yi) + xi) inside = !inside; } return inside; };
+  const toL = (px, py) => [(px * cs + py * sn) / s, (-px * sn + py * cs) / s]; // world -> the rock's own frame
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+    // covered if at least 2 of 4 samples are inside (clean edges at every turn); the colour is worked out once, at the centre
+    let cnt = 0; const px = (i - m) * SP, py = (j - m) * SP;
+    if (px * px + py * py > (R * 1.3 + SP) ** 2) continue;
+    for (const oy of [-0.25, 0.25]) for (const ox of [-0.25, 0.25]) { const q = toL(px + ox * SP, py + oy * SP); if (ins(q[0], q[1])) cnt++; }
+    if (cnt < 2) continue;
+    const [lx, ly] = toL(px, py); let ed = 1e9;
+    for (let k = 0, l = n - 1; k < n; l = k++) { const xi = sh[k * 2], yi = sh[k * 2 + 1], xj = sh[l * 2], yj = sh[l * 2 + 1], dx = xj - xi, dy = yj - yi, L2 = dx * dx + dy * dy, t = clamp(((lx - xi) * dx + (ly - yi) * dy) / (L2 || 1), 0, 1), ex = xi + dx * t - lx, ey = yi + dy * t - ly; ed = Math.min(ed, ex * ex + ey * ey); }
+    ed = ins(lx, ly) ? Math.sqrt(ed) * s : 0;
+    const lgt = clamp(0.55 + (-px * 0.55 - py * 0.8) / (R * 1.25), 0, 1), rim = clamp(ed / (R * 0.35), 0, 1);
+    let col = lgt > 0.5 ? mixc(base, lit, (lgt - 0.5) * 1.6) : mixc(dark, base, 0.35 + lgt * 1.3);
+    col = mixc(dark, col, 0.35 + 0.65 * rim);
+    const gn = (vnoise(lx * 0.32 + seed, ly * 0.32) - 0.5) * (hard ? 22 : 34); col = [col[0] + gn, col[1] + gn, col[2] + gn];
+    if (hard || gold) { const sp = vnoise(lx * 0.7 + seed * 3, ly * 0.7 + 50);
+      if (hard && sp > 0.92 && lgt > 0.45) col = [170, 176, 196]; // glints in the dark rock
+      if (gold && sp > 0.9) col = [255, 246, 200]; }
+    if (gem || hard) { const hx = px + R * 0.35, hy = py + R * 0.4, hd = Math.hypot(hx, hy) / (R * 0.45); if (hd < 1) col = mixc(col, gem ? [255, 255, 255] : [220, 228, 255], (1 - hd) * (gem ? 0.8 : 0.45)); }
+    const d = (j * w + i) * 4; D[d] = col[0]; D[d + 1] = col[1]; D[d + 2] = col[2]; D[d + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  const tint = (col) => { const t = mk(), q = t.getContext('2d'); q.drawImage(cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, w, w); return t; };
+  P = { cv, sh: tint('#1e0e04'), m }; C.set(key, P); return P;
 }
 function soRock(c, it, x, y, s, a, shadow, hot) {
   if (c.__pix && !(it.where === 'lava')) { // the table and the bins: whole art pixels (see soPix)
@@ -4637,7 +4680,6 @@ function soRock(c, it, x, y, s, a, shadow, hot) {
     if (shadow) { c.globalAlpha = a * 0.4; c.drawImage(P.sh, bx + 1, by + 1); c.globalAlpha = a; }
     if (it.kind === 'em' || it.kind === 'ru') { const g = 0.25 + 0.2 * Math.sin(so.t * 3 + it.ph); c.globalAlpha = a * g * 0.35; c.fillStyle = it.kind === 'ru' ? '#ff5a78' : '#78ffb4'; const R = Math.round(it.r * 1.5 / SP), cx = bx + P.m, cy = by + P.m; for (let j = -R; j <= R; j++) { const hw = Math.round(Math.sqrt(R * R - j * j)); c.fillRect(cx - hw, cy + j, hw * 2 + 1, 1); } c.globalAlpha = a; }
     c.drawImage(P.cv, bx, by);
-    if (hot) { c.globalAlpha = a * Math.min(0.85, hot * 1.4); c.drawImage(P.hot, bx, by); }
     c.restore(); return;
   }
   const cv = soSprite(it), q = so.dpr || 1, w = cv.width / q * s, o = it.sspH / q * s;
@@ -7873,7 +7915,9 @@ function tick(now) {
   }
   if (!isFinite(pick.cx + pick.cy + pick.th) || !bag.pts.every(p => isFinite(p.x + p.y))) recover();
   else if (pick.cx < -SW - 60 || pick.cx > W + 60 || pick.cy < -60 || pick.cy > H + 60) resetPick();
-  render();
+  // v57 (Dexter: low fps on the sorting table): the mine was still drawn every frame under the sorting table and the
+  // geode bench, which cover the whole screen. Two full-screen canvases a frame; now only the one you can see.
+  if (!so.open && !gd.open) render();
 }
 
 // ---------- sizing ----------
