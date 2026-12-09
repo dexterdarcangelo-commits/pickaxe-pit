@@ -275,7 +275,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v57</div>
+  <div id="ver">v58</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -2362,8 +2362,11 @@ function drawMuseumCase() {
   // v44: only a finished skeleton is shown in the glass (the most recent one); otherwise a crate of mystery bones
   const fin = SPECIES.filter(s2 => spDone(s2) && save.boneDone[s2.id] === 2), last = fin.length ? fin.reduce((a, b) => (save.boneOrder || []).indexOf(b.id) > (save.boneOrder || []).indexOf(a.id) ? b : a) : null;
   const lg = ctx.createRadialGradient((x0 + x1) / 2, y0, 4, (x0 + x1) / 2, y0 + 20, (x1 - x0) * 0.7); lg.addColorStop(0, 'rgba(255,220,160,.16)'); lg.addColorStop(1, 'rgba(255,220,160,0)'); ctx.fillStyle = lg; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-  if (last) { const S = Math.min((x1 - x0 - 20) / last.w, (y1 - y0 - 34) / last.h), sx = (x0 + x1) / 2 - last.w * S / 2, sy = y1 - 8 - last.h * S; ctx.imageSmoothingEnabled = false; ctx.drawImage(skelArt(last, 3), sx, sy, last.w * S, last.h * S); }
-  else { const cw = (x1 - x0) * 0.42, ch = cw * 0.62, cx = (x0 + x1) / 2 - cw / 2, cy = y1 - 6 - ch; ctx.fillStyle = '#7c4f29'; ctx.fillRect(cx, cy, cw, ch); ctx.strokeStyle = '#5a3a1c'; ctx.lineWidth = 3; ctx.strokeRect(cx, cy, cw, ch); ctx.beginPath(); ctx.moveTo(cx, cy + ch); ctx.lineTo(cx + cw, cy); ctx.stroke(); ctx.fillStyle = 'rgba(30,16,6,.6)'; ctx.font = `700 ${Math.round(ch * 0.5)}px "Pixelify Sans", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', cx + cw / 2, cy + ch / 2); }
+  // v58 (Dexter: the doors should open onto "the actual thing", not a box): the glass now shows the museum hall itself,
+  // the very page the dive opens on, cropped to the glass the same way the museum is while you dive into it
+  { const snap = caseSnap(); if (snap) { const r = caseCover(x1 - x0, y1 - y0, snap.width, snap.height); ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(snap, x0 + r.x, y0 + r.y, r.w, r.h); ctx.restore();
+      ctx.fillStyle = `rgba(16,12,9,${0.35 * (1 - caseFx.door)})`; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); } } // a little dim behind closed glass
   ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.beginPath(); ctx.moveTo(x0 + (x1 - x0) * 0.62, y0); ctx.lineTo(x0 + (x1 - x0) * 0.72, y0); ctx.lineTo(x0 + (x1 - x0) * 0.5, y1); ctx.lineTo(x0 + (x1 - x0) * 0.4, y1); ctx.fill();
   // two glass doors, hinged at the sides; they swing open (narrowing in perspective) when the case is tapped
   const o = caseFx.door, hw = (x1 - x0) / 2, ww = hw * Math.max(0.06, Math.cos(o * Math.PI * 0.47));
@@ -2381,6 +2384,24 @@ function drawMuseumCase() {
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   shop.caseBox = { x0: x0 - 6, x1: x1 + 6, y0: y0 - 6, y1: y1 + 22 };
   shop.caseView = { x0, x1, y0, y1 };
+}
+// v58: how a museum-sized picture (mw x mh) covers a glass of gw x gh: one scale, centred, cropped at the sides
+function caseCover(gw, gh, mw, mh) { const k = Math.max(gw / mw, gh / mh); return { k, w: mw * k, h: mh * k, x: (gw - mw * k) / 2, y: (gh - mh * k) / 2 }; }
+// v58: a picture of the museum page you'd walk into, at the museum's own size, redrawn only when that changes
+const caseShot = { cv: null, key: '' };
+function caseMuPage() { const first = save.boneNew.length ? PIECE_BY[save.boneNew[0]] : null; return first ? SPECIES.indexOf(first.sp) : SPECIES.indexOf(curSpecies()); }
+function caseSnap() {
+  if (mu.open) return caseShot.cv; // the real thing is on screen; keep the last picture
+  const w = Math.round(window.innerWidth), h = Math.round(window.innerHeight); if (w < 50 || h < 50) return caseShot.cv;
+  const p = caseMuPage(), sp = SPECIES[p]; if (!sp) return caseShot.cv;
+  const key = [w, h, p, sp.P.filter(P => save.bones[P.id]).map(P => P.id + (save.bones[P.id].m || '')).join(), save.boneDone[sp.id] || 0, save.boneNew.length].join('|');
+  if (caseShot.cv && caseShot.key === key) return caseShot.cv;
+  const cv = caseShot.cv || (caseShot.cv = document.createElement('canvas')); cv.width = w; cv.height = h; caseShot.key = key;
+  const c = cv.getContext('2d'), keep = { w: mu.w, h: mu.h, x: mu.x, page: mu.page };
+  try { mu.w = w; mu.h = h; mu.x = p; mu.page = p; if (!mu.bg || mu.bgKey !== w + 'x' + h) muPaintBg();
+    c.imageSmoothingEnabled = false; c.drawImage(mu.bg, 0, 0, mu.bg.width * MSP, mu.bg.height * MSP); muPage(c, sp, p);
+  } catch (e) { } finally { Object.assign(mu, keep); }
+  return cv;
 }
 // The museum case: tapping it opens the doors, the camera dives into the glass, then the museum takes over the screen.
 // Leaving plays it backwards. caseFx.door 0..1 is the doors, caseFx.zoom 0..1 the dive.
@@ -2404,13 +2425,16 @@ function caseStep(dt) {
 // where the case's glass is on screen right now (the same sums as caseZoomXf), and the museum laid over it
 function caseMuseumRect(done) {
   const el = document.getElementById('museum'), v = shop.caseView;
-  if (done || !v) { el.style.transform = ''; el.style.pointerEvents = ''; return; }
+  if (done || !v) { el.style.transform = ''; el.style.clipPath = ''; el.style.pointerEvents = ''; return; }
   const ez = caseFx.zoom, e = ez * ez * (3 - 2 * ez), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2;
   const z = 1 + e * (Math.max(W / (v.x1 - v.x0), H / (v.y1 - v.y0)) * 1.08 - 1);
   const X = x => vox + ((x - cx) * z + cx + (camX + W / 2 - cx) * e - camX) * vs, Y = y => voy + ((y - cy) * z + cy + (H / 2 - cy) * e) * vs;
   const MW = el.offsetWidth || 1, MH = el.offsetHeight || 1, k = e;
   const x0 = X(v.x0) * (1 - k), y0 = Y(v.y0) * (1 - k), x1 = X(v.x1) * (1 - k) + MW * k, y1 = Y(v.y1) * (1 - k) + MH * k;
-  el.style.transformOrigin = '0 0'; el.style.transform = `translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px) scale(${((x1 - x0) / MW).toFixed(4)},${((y1 - y0) / MH).toFixed(4)})`;
+  // v58: one scale (no stretching), cropped to the glass, so it lines up with the picture of the hall in the case
+  const r = caseCover(x1 - x0, y1 - y0, MW, MH), ix = Math.max(0, -r.x / r.k), iy = Math.max(0, -r.y / r.k);
+  el.style.transformOrigin = '0 0'; el.style.transform = `translate(${(x0 + r.x).toFixed(1)}px,${(y0 + r.y).toFixed(1)}px) scale(${r.k.toFixed(4)})`;
+  el.style.clipPath = `inset(${iy.toFixed(1)}px ${ix.toFixed(1)}px)`;
   el.style.pointerEvents = 'none';
 }
 // applied to the world transform in render(): scale around the case so it fills the screen
@@ -3837,7 +3861,7 @@ function museumClose() {
   if (camX < -SW * 0.5 && shop.caseView) { caseFx.zoom = 1; caseFx.door = 1; caseFx.dir = -1; caseMuseumRect(); } // back out through the glass, the museum shrinking into it
   else museumHide();
 }
-function museumHide() { mu.open = false; cancelAnimationFrame(mu.raf); const el = document.getElementById('museum'); el.hidden = true; el.style.transform = ''; el.style.pointerEvents = ''; }
+function museumHide() { mu.open = false; cancelAnimationFrame(mu.raf); const el = document.getElementById('museum'); el.hidden = true; el.style.transform = ''; el.style.clipPath = ''; el.style.pointerEvents = ''; }
 function museumResize() { const r = { width: mu.cv.offsetWidth, height: mu.cv.offsetHeight }, dpr = Math.min(2, window.devicePixelRatio || 1); mu.cv.width = Math.max(1, r.width * dpr | 0); mu.cv.height = Math.max(1, r.height * dpr | 0); mu.dpr = dpr; mu.w = r.width; mu.h = r.height; } // layout size: a transform (the case dive) mustn't change it
 // where a page's skeleton stands: on a pedestal in front of the velvet, as big as fits under the hall's sign
 function muLayout(sp) {
