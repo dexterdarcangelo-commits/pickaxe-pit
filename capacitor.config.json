@@ -1,0 +1,18 @@
+{
+  "appId": "io.github.dexterdarcangelo.pickaxepit",
+  "appName": "Pickaxe Pit",
+  "webDir": "www",
+  "backgroundColor": "#0b0807",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "insetsHandling": "native"
+    }
+  }
+}
