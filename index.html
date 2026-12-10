@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0b0807"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icons/favicon-64.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Pickaxe Pit"><meta name="description" content="A touch physics mining toy: swing a pickaxe at a pixel-art rock wall, scoop the rubble into your pouch, sell it, upgrade and dig deeper."><script>/* PWA: offline play and Add to Home Screen. Only on the real website, not inside the Android app or a preview frame. */if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!window.Capacitor&&window.top===window){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' https://eu.aptabase.com https://us.aptabase.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0b0807"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icons/favicon-64.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Pickaxe Pit"><meta name="description" content="A touch physics mining toy: swing a pickaxe at a pixel-art rock wall, scoop the rubble into your pouch, sell it, upgrade and dig deeper."><script>/* PWA: offline play and Add to Home Screen. Only on the real website, not inside the Android app or a preview frame. */if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!window.Capacitor&&window.top===window){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script></head><body>
 <title>Pickaxe Pit</title>
 <meta name="claude:search" content="Pickaxe Pit is a touch physics mining toy. You swing a pickaxe, chisel, drill and dynamite at a pixel-art rock wall, scoop the rubble into a soft drawstring pouch, and sell it at a rock trader stall to buy upgrades and dig deeper. It also has a geode bench, a sorting table and a dinosaur museum. Similar to idle mining and digging sandbox games.">
 <style>
@@ -171,7 +171,7 @@ body{position:relative}
 #belt::after{content:"";position:absolute;left:6px;top:-4px;width:20px;height:34px;border-radius:4px;box-sizing:border-box;
   border:4px solid #e1b552;box-shadow:0 0 0 1.5px #5a3c10,inset 0 0 0 1.5px #5a3c10,0 2px 0 #3a2508;background:linear-gradient(90deg,transparent 7px,#c99a3a 7px,#c99a3a 9px,transparent 9px)}
 #belt button{position:relative;width:46px;height:58px;margin-bottom:-4px;padding:0;border:0;background:none;touch-action:none;cursor:pointer}
-#belt button canvas{position:absolute;left:1px;top:-4px;width:44px;height:44px;z-index:1;transform:rotate(-38deg);transition:transform .22s cubic-bezier(.2,1.6,.4,1),filter .2s;filter:drop-shadow(0 2px 0 rgba(0,0,0,.55))}
+#belt button canvas{position:absolute;left:1px;top:-4px;width:44px;height:44px;z-index:1;pointer-events:none;transform:rotate(-38deg);transition:transform .22s cubic-bezier(.2,1.6,.4,1),filter .2s;filter:drop-shadow(0 2px 0 rgba(0,0,0,.55))}
 #belt button .loop{position:absolute;z-index:2;left:8px;right:8px;bottom:7px;height:16px;border-radius:3px 3px 6px 6px;
   background:linear-gradient(180deg,#7c4f2c,#5b3920 60%,#40250f);box-shadow:inset 0 1px 0 rgba(255,214,160,.3),0 2px 0 #24130a;border:1px solid #1c0f06}
 #belt button .loop::after{content:"";position:absolute;left:3px;right:3px;top:4px;bottom:4px;border:1px dashed rgba(240,200,140,.4);border-radius:2px}
@@ -267,6 +267,46 @@ body{position:relative}
 #museum::after{border-image:none;border-color:#3a2412;box-shadow:inset 0 0 0 2px #1a0f07,inset 0 0 0 4px #6b4524,inset 0 0 0 6px #1a0f07}
 #muTop{border-radius:0;border:0;background:linear-gradient(#fff0b0 0 2px,#d9a845 2px calc(100% - 2px),#8f6420 calc(100% - 2px));box-shadow:0 -2px 0 0 #3a2410,0 2px 0 0 #3a2410,-2px 0 0 0 #3a2410,2px 0 0 0 #3a2410,0 4px 0 0 rgba(0,0,0,.45)}
 #rotate .big{font-weight:700}
+
+/* v62: first-time tutorial, settings, privacy. Same stone plates and gold buttons as the welcome back card. */
+#tut{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:30;pointer-events:auto;display:flex;align-items:center;gap:10px;
+  max-width:min(74vw,560px);background:rgba(35,26,20,.94);padding:7px 8px 7px 14px;font:400 13px var(--display);color:var(--ink);
+  box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol),0 4px 0 0 rgba(0,0,0,.45)}
+#tut[hidden]{display:none}
+#tut b{color:var(--lamp);font-weight:700}
+#tut .n{font-size:11px;color:#bfae96;white-space:nowrap}
+#tut .t{line-height:1.3}
+#tut.pop{animation:tutIn .35s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes tutIn{from{transform:translateX(-50%) translateY(-10px) scale(.92);opacity:0}to{transform:translateX(-50%);opacity:1}}
+#tut button{font:400 11px var(--display);color:#bfae96;background:none;border:0;padding:6px 6px;white-space:nowrap;text-decoration:underline;text-underline-offset:2px}
+#setg .srow[hidden]{display:none}
+#storeBtn.tutGlow,#nav.tutGlow{animation:tutGlow 1s ease-in-out infinite}
+@keyframes tutGlow{50%{box-shadow:0 0 0 3px #ffe08a,0 0 18px 4px rgba(255,210,110,.7)}}
+#intro,#setg{position:absolute;inset:0;z-index:45;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:rgba(8,5,3,.6);font-family:var(--display)}
+#intro[hidden],#setg[hidden]{display:none}
+#intro .card,#setg .card{background:var(--stone);padding:14px 18px 16px;text-align:center;max-width:min(92vw,440px);max-height:94vh;overflow:auto;color:var(--ink);
+  box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol),inset 0 2px 0 var(--stonehi),inset 0 -2px 0 var(--stonelo),0 4px 0 0 rgba(0,0,0,.45);animation:wbIn .35s cubic-bezier(.2,1.5,.4,1) both}
+#intro .wbT,#setg .wbT{display:block;font-size:20px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);text-shadow:0 2px 0 var(--ol)}
+#intro p{margin:8px 0 0;font-size:14px;line-height:1.4}
+#intro .small,#setg .small{font-size:11px;color:#bfae96;line-height:1.4;margin-top:8px}
+#intro a,#setg a{color:#ffd27a}
+.goldBtn{margin-top:12px;padding:8px 22px;font:700 15px var(--display);text-transform:uppercase;letter-spacing:.08em;border:0;color:#3a2208;text-shadow:0 2px 0 rgba(255,240,200,.55);
+  background:linear-gradient(#ffe8a0 0 2px,#e1b552 2px calc(100% - 2px),#a87a26 calc(100% - 2px));box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol),0 4px 0 0 rgba(0,0,0,.5)}
+.goldBtn:active{transform:translateY(2px)}
+.plainBtn{margin:12px 0 0 12px;font:400 13px var(--display);color:#bfae96;background:none;border:0;text-decoration:underline;text-underline-offset:2px;padding:8px}
+#setg .card{text-align:left;width:min(94vw,720px);max-width:none}
+#setg .cols{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+@media (max-width:560px){#setg .cols{grid-template-columns:1fr}}
+#setg .wbT{text-align:center}
+#setg .srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:2px solid var(--stonelo);font-size:13px}
+#setg .srow button{min-width:92px;font:400 12px var(--display);color:var(--ink);background:var(--stonehi);border:0;padding:7px 10px;box-shadow:0 0 0 2px var(--ol)}
+#setg .srow button.on{color:#3a2208;background:#e1b552}
+#setg .srow button.armed{color:#ffd2c8;background:#7a1c12}
+#setg .sbox{margin-top:8px;font-size:12px;line-height:1.45;color:#d8cbb8}
+#setg .sbox b{display:block;color:var(--gold);font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+#setg .foot{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+#setg .foot .goldBtn{margin-top:8px}
+@media (max-height:380px){#intro .card,#setg .card{padding:8px 14px 10px}#setg .srow{padding:4px 0}}
 </style>
 
 <canvas id="c" aria-label="Mining area: swing the pickaxe at the stone wall, then carry rocks into the bag"></canvas>
@@ -275,7 +315,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v61</div>
+  <div id="ver">v62</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -288,6 +328,7 @@ body{position:relative}
       <button id="devGfx" type="button">Graphics: Auto</button>
       <button id="devFps" type="button">Show FPS</button>
       <button id="devFog" type="button">Fog of war: on</button>
+      <button id="devStats" type="button">Play stats</button>
       <button id="devReset" type="button">Reset everything</button></div></div>
   <button id="storeBtn" type="button">Upgrades</button>
   <button id="museumBtn" type="button">Museum</button>
@@ -329,6 +370,28 @@ body{position:relative}
       <div class="wbAmt"><span class="coin"></span>+<span id="wbN">0</span></div>
       <div class="wbBar"><i id="wbFill"></i></div><div class="small" id="wbL2"></div>
       <button id="wbOk" type="button">Collect</button></div>
+  </div>
+  <div id="tut" hidden role="status" aria-live="polite"><span class="n" id="tutN"></span><span class="t" id="tutT"></span><button id="tutSkip" type="button">Skip tutorial</button></div>
+  <div id="intro" role="dialog" aria-modal="true" aria-label="Welcome" hidden>
+    <div class="card"><b class="wbT">Pickaxe Pit</b>
+      <p>Break the rock wall, bag what falls out, sell it at the shop, and buy better tools to dig deeper.</p>
+      <div><button id="introGo" class="goldBtn" type="button">Show me</button><button id="introSkip" class="plainBtn" type="button">I know how</button></div>
+      <div class="small" id="introPriv"></div></div>
+  </div>
+  <div id="setg" role="dialog" aria-modal="true" aria-label="Settings" hidden>
+    <div class="card"><b class="wbT">Settings</b>
+      <div class="cols"><div>
+      <div class="srow"><span>Sound</span><button id="sSnd" type="button"></button></div>
+      <div class="srow"><span>Vibration</span><button id="sVib" type="button"></button></div>
+      <div class="srow"><span>Graphics</span><button id="sGfx" type="button"></button></div>
+      </div><div>
+      <div class="srow" id="sAnaRow"><span>Anonymous play stats</span><button id="sAna" type="button"></button></div>
+      <div class="srow"><span>Tutorial</span><button id="sTut" type="button">Play it again</button></div>
+      <div class="srow"><span>Delete my save</span><button id="sWipe" type="button">Delete</button></div>
+      </div></div>
+      <div class="cols"><div class="sbox"><b>Your play time</b><div id="sStats"></div></div>
+      <div class="sbox"><b>Privacy</b><div id="sPriv"></div></div></div>
+      <div class="foot"><span class="small" id="sVer"></span><button id="sOk" class="goldBtn" type="button">Done</button></div></div>
   </div>
   <div id="rotate"><div class="big">Turn your phone sideways</div><div class="small">The mine is built for landscape.</div></div>
 </div>
@@ -1112,7 +1175,25 @@ function sprStick() {
   return S;
 }
 const dyn = { mode: null, stick: null, match: null, blasts: [] }; // mode: null | 'stick' | 'match'
-try { const d = JSON.parse(localStorage.getItem('pickaxe-pit-save') || 'null'); if (d && Array.isArray(d.owned)) Object.assign(save, d); } catch (e) { }
+// v62: saves are read defensively. Keys that could change how objects work (__proto__ and friends) are dropped, a save
+// that won't parse falls back to the copy kept from the last good start, and numbers that came back broken are put right.
+var wiping = false; // set while "Reset everything" / "Delete my save" reloads, so nothing writes the save back on the way out
+const SAVE_KEY = 'pickaxe-pit-save', SAVE_BAK = 'pickaxe-pit-save-bak';
+function readSave(k) {
+  try { const t = localStorage.getItem(k); if (!t) return null;
+    const d = JSON.parse(t, (key, v) => key === '__proto__' || key === 'constructor' || key === 'prototype' ? undefined : v);
+    return d && typeof d === 'object' && !Array.isArray(d) && Array.isArray(d.owned) ? { d, t } : null; } catch (e) { return null; }
+}
+{ const main = readSave(SAVE_KEY), got = main || readSave(SAVE_BAK);
+  if (got) Object.assign(save, got.d);
+  if (main) { try { localStorage.setItem(SAVE_BAK, main.t); } catch (e) { } } // the last save that loaded fine
+  const num = (v, lo, hi) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.round(+v))) : lo;
+  save.coins = num(save.coins, 0, 1e12); save.emeralds = num(save.emeralds, 0, 1e9); save.rubies = num(save.rubies, 0, 1e9);
+  save.dynamite = num(save.dynamite, 0, 1e6); save.depth = num(save.depth || 1, 1, 9999);
+  save.owned = save.owned.filter(k => typeof k === 'string'); if (!save.owned.includes('fist')) save.owned.unshift('fist');
+  if (typeof save.tool !== 'string' || !save.owned.includes(save.tool)) save.tool = save.owned.includes('sieve') ? 'sieve' : 'fist';
+  for (const k of ['lv', 'rk', 'bones', 'boneDone']) if (save[k] !== undefined && (typeof save[k] !== 'object' || save[k] === null || Array.isArray(save[k]))) delete save[k];
+  for (const k of ['boneNew', 'boneOrder']) if (save[k] !== undefined && !Array.isArray(save[k])) delete save[k]; }
 // levels: 0 = don't have it yet. Older saves: owning a tool means level 1; the old separate sieve becomes the shovel's sieve level.
 save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0, drill: 0, vacuum: 0, lamp: 0, xray: 0, senses: 0 }, save.lv || {});
 if (save.owned.includes('sieve')) { save.lv.shovel = 3; if (!save.owned.includes('shovel')) save.owned.push('shovel'); save.owned = save.owned.filter(k => k !== 'sieve'); if (save.tool === 'sieve') save.tool = 'shovel'; }
@@ -1138,7 +1219,7 @@ const pouchLv = () => lvOf('pouch'), roomOf = r => r.gem && pouchLv().pocket ? 0
 const bagFull = () => (bag.used || 0) > bagMax() - 0.75;
 const siftable = r => !r.ore && !r.gem && (r.mat !== 2 || pouchLv().sift >= 2); // plain stone (and dark rock with the coarse mesh)
 const toolName = k => LADDERS[k] ? lvOf(k).name : TOOLS[k].name;
-function persist() { try { localStorage.setItem('pickaxe-pit-save', JSON.stringify(save)); } catch (e) { } }
+function persist() { if (wiping) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } }
 // v52: graphics levels (see gfxFrame)
 const GFX_DPR = [1.5, 1, 0.75], GFX_NAME = ['High', 'Medium', 'Low'];
 const gfx = { mode: save.gfx || 'auto', lv: 0, acc: 0, n: 0, slow: 0, prev: null, stuck: 0, upT: 0, lastNow: 0, ms: 0, fps: 0, show: false, fpsT: 0 };
@@ -1337,7 +1418,7 @@ function spawnDust(x, y, vx, vy, n, col) {
     dust.push({ x, y, vx: Math.cos(a) * s + vx * 0.1, vy: Math.sin(a) * s + vy * 0.1 - 60, life: 0.35 + Math.random() * 0.5, t: 0, size: 1 + Math.random() * 2.2, col });
   }
 }
-function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms | 0); } catch (e) { } }
+function buzz(ms) { if (save.vib === false) return; try { if (navigator.vibrate) navigator.vibrate(ms | 0); } catch (e) { } }
 // ---------- sound: everything is synthesised on the fly with Web Audio, no sound files ----------
 // Phones only allow sound after a touch, so the audio starts on the first touch.
 let AC = null, master = null, noiseBuf = null, sfxOn = save.sound !== false, voices = 0;
@@ -2398,7 +2479,7 @@ function popFossil(f) {
   const c = fossilCentre(f), res = bankPiece(f.F, f.cond, keep, depth), pct = Math.round(f.cond * 100);
   boneFly.push({ P: f.F, x: f.x * CS, y: f.y * CS, keep, t: 0 });
   spawnSparks(c.x, c.y, 0, -260, 14, true); spawnDust(c.x, c.y, 0, -80, 16, 'rgb(226,212,180)'); flashes.push({ x: c.x, y: c.y, t: 0, R: 30 });
-  const what = res.isNew ? `${pieceLabel(f.F)}! ${pct}%` : res.better ? `Better ${f.F.short.toLowerCase()}: ${pct}%` : `Spare ${f.F.short.toLowerCase()}`;
+  const lc = t => t[0].toLowerCase() + t.slice(1), what = res.isNew ? `${pieceLabel(f.F)}! ${pct}%` : res.better ? `Better ${lc(pieceLabel(f.F))}: ${pct}%` : `Spare ${lc(pieceLabel(f.F))}`; // v62: named the same way as everywhere else
   popups.push({ x: c.x, y: c.y - f.F.mask.length * CS / 2 - 14, text: `${what}  +${res.fee}`, t: 0, big: true });
   coinPop = 1;
   if (res.complete) setTimeout(() => {
@@ -2538,7 +2619,14 @@ function drawMuseumCase() {
 function caseCover(gw, gh, mw, mh) { const k = Math.max(gw / mw, gh / mh); return { k, w: mw * k, h: mh * k, x: (gw - mw * k) / 2, y: (gh - mh * k) / 2 }; }
 // v58: a picture of the museum page you'd walk into, at the museum's own size, redrawn only when that changes
 const caseShot = { cv: null, key: '' };
-function caseMuPage() { const first = save.boneNew.length ? PIECE_BY[save.boneNew[0]] : null; return first ? SPECIES.indexOf(first.sp) : SPECIES.indexOf(curSpecies()); }
+// v62: the page the case shows and the museum opens on: new pieces first, else the skeleton you're working on, but if
+// you haven't found any of that one yet, the last one you finished (an empty hall behind the glass looked broken)
+function caseMuPage() {
+  const first = save.boneNew.length ? PIECE_BY[save.boneNew[0]] : null; if (first) return SPECIES.indexOf(first.sp);
+  const cur = curSpecies(); if (cur && cur.P.some(P => save.bones[P.id])) return SPECIES.indexOf(cur);
+  const ord = (save.boneOrder || []).filter(id => SPECIES.some(s2 => s2.id === id && spDone(s2)));
+  return ord.length ? SPECIES.findIndex(s2 => s2.id === ord[ord.length - 1]) : SPECIES.indexOf(cur);
+}
 function caseSnap() {
   if (mu.open) return caseShot.cv; // the real thing is on screen; keep the last picture
   const w = Math.round(window.innerWidth), h = Math.round(window.innerHeight); if (w < 50 || h < 50) return caseShot.cv;
@@ -2546,8 +2634,8 @@ function caseSnap() {
   const key = [w, h, p, sp.P.filter(P => save.bones[P.id]).map(P => P.id + (save.bones[P.id].m || '')).join(), save.boneDone[sp.id] || 0, save.boneNew.length].join('|');
   if (caseShot.cv && caseShot.key === key) return caseShot.cv;
   const cv = caseShot.cv || (caseShot.cv = document.createElement('canvas')); cv.width = w; cv.height = h; caseShot.key = key;
-  const c = cv.getContext('2d'), keep = { w: mu.w, h: mu.h, x: mu.x, page: mu.page };
-  try { mu.w = w; mu.h = h; mu.x = p; mu.page = p; if (!mu.bg || mu.bgKey !== w + 'x' + h) muPaintBg();
+  const c = cv.getContext('2d'), keep = { w: mu.w, h: mu.h, x: mu.x, page: mu.page, cheer: mu.cheer, sel: mu.sel, fly: mu.fly, tags: mu.tags, hide: mu.hide, plaque: mu.plaque, tray: mu.tray };
+  try { mu.w = w; mu.h = h; mu.x = p; mu.page = p; mu.cheer = null; mu.sel = null; mu.fly = []; mu.tags = []; mu.hide = new Set(); mu.plaque = null; mu.tray = null; /* v62: the page at rest */ if (!mu.bg || mu.bgKey !== w + 'x' + h) muPaintBg();
     c.imageSmoothingEnabled = false; c.drawImage(mu.bg, 0, 0, mu.bg.width * MSP, mu.bg.height * MSP); muPage(c, sp, p);
   } catch (e) { } finally { Object.assign(mu, keep); }
   return cv;
@@ -3198,6 +3286,7 @@ cvs.addEventListener('pointerdown', e => {
   if (camX < -SW * 0.5) { const k = shop.keeperBox, bb = shop.bubble, inK = p.x > k.x0 && p.x < k.x1 && p.y > k.y0 && p.y < k.y1, inB = bb && p.x > bb.x0 && p.x < bb.x1 && p.y > bb.y0 && p.y < bb.y1;
     const onBag = inPoly(bag.pts, p.x, p.y) || Math.hypot(p.x - bag.mouth.x, p.y - bag.mouth.y) < 18 + bag.gap; // the pouch in front of him is picked up, not sold
     if ((inB || (inK && !onBag)) && sell()) { e.preventDefault(); return; }
+    const stb = shop.setBox; if (stb && !onBag && p.x > stb.x0 && p.x < stb.x1 && p.y > stb.y0 && p.y < stb.y1) { setgOpen(); e.preventDefault(); return; }
     const cb = shop.caseBox; if (cb && p.x > cb.x0 && p.x < cb.x1 && p.y > cb.y0 && p.y < cb.y1) { caseEnter(); e.preventDefault(); return; }
     const gb = shop.geoBox; if (gb && !onBag && p.x > gb.x0 && p.x < gb.x1 && p.y > gb.y0 && p.y < gb.y1) { geoOpen(); e.preventDefault(); return; } }
   pointers.set(e.pointerId, p);
@@ -3310,7 +3399,8 @@ document.getElementById('reset').addEventListener('click', () => { if (W) setDep
   const el = document.getElementById('snd');
   const show = () => { el.innerHTML = sfxOn ? '&#9834; On' : '&#9834; Off'; el.style.opacity = sfxOn ? '1' : '.6'; };
   show();
-  el.addEventListener('click', () => { audioInit(); sfxOn = !sfxOn; save.sound = sfxOn; persist(); if (master) master.gain.value = sfxOn ? 0.8 : 0; show(); sfx('click', 1, 0); });
+  window.toggleSound = () => { audioInit(); sfxOn = !sfxOn; save.sound = sfxOn; persist(); if (master) master.gain.value = sfxOn ? 0.8 : 0; show(); sfx('click', 1, 0); };
+  el.addEventListener('click', () => window.toggleSound());
 }
 // full screen: only offered where the page may ask for it (it can when opened directly in a browser, not inside another app's frame)
 {
@@ -4001,7 +4091,7 @@ function museumOpen(page) {
     document.getElementById('muNext').addEventListener('click', () => muGo(mu.page + 1));
   }
   const first = save.boneNew.length ? PIECE_BY[save.boneNew[0]] : null;
-  const p = page != null ? page : first ? SPECIES.indexOf(first.sp) : SPECIES.indexOf(curSpecies());
+  const p = page != null ? page : caseMuPage();
   Object.assign(mu, { open: true, page: p, x: p, target: p, drag: null, sel: null, fly: [], dust: [], tags: [], hide: new Set(), cheer: null, plaque: null });
   document.getElementById('museum').hidden = false; museumResize(); muQueue(); muUi();
   cancelAnimationFrame(mu.raf); let last = performance.now();
@@ -4221,10 +4311,11 @@ function muPage(c, sp, k) {
   const w = mu.w, h = mu.h, L = muLayout(sp), have = sp.P.filter(P => save.bones[P.id]).length, shown = muShown(sp);
   const E = ERAS.find(E => E.ids.includes(sp.id)), ch = mu.cheer && mu.cheer.sp === sp ? mu.cheer.t : -1;
   // the hall's sign: a brass plate hung from the cornice
-  c.font = '700 12px "Pixelify Sans", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  const sign = `${E ? E.name.toUpperCase() : ''} HALL`, sw = c.measureText(sign).width + 26, sy = 34;
-  c.strokeStyle = '#7a5418'; c.lineWidth = 1; c.beginPath(); c.moveTo(w / 2 - sw / 3, 18); c.lineTo(w / 2 - sw / 4, sy - 9); c.moveTo(w / 2 + sw / 3, 18); c.lineTo(w / 2 + sw / 4, sy - 9); c.stroke();
-  muBrass(c, w / 2 - sw / 2, sy - 10, sw, 20); c.fillStyle = '#3a2208'; c.fillText(sign, w / 2, sy + 1);
+  // (v62: drawn last, so a tall specimen board's wires don't cross it)
+  const drawSign = () => { c.font = '700 12px "Pixelify Sans", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const sign = `${E ? E.name.toUpperCase() : ''} HALL`, sw = c.measureText(sign).width + 26, sy = 34;
+    c.strokeStyle = '#7a5418'; c.lineWidth = 1; c.beginPath(); c.moveTo(w / 2 - sw / 3, 18); c.lineTo(w / 2 - sw / 4, sy - 9); c.moveTo(w / 2 + sw / 3, 18); c.lineTo(w / 2 + sw / 4, sy - 9); c.stroke();
+    muBrass(c, w / 2 - sw / 2, sy - 10, sw, 20); c.fillStyle = '#3a2208'; c.fillText(sign, w / 2, sy + 1); };
   // a spotlight from above onto the pedestal
   const cx = w / 2, sg = c.createRadialGradient(cx, L.pedTop - 10, 10, cx, L.pedTop - 10, Math.max(L.px1 - L.px0, 220) * 0.75);
   sg.addColorStop(0, `rgba(255,226,170,${shown ? 0.22 : 0.12})`); sg.addColorStop(1, 'rgba(255,226,170,0)'); c.fillStyle = sg; c.fillRect(0, 0, w, h);
@@ -4275,6 +4366,7 @@ function muPage(c, sp, k) {
   for (const tg of mu.tags) if (tg.P.sp === sp) muLabel(c, L, tg.P, tg.text, Math.min(1, tg.t * 4) * (1 - clamp((tg.t - 1.8) / 0.4, 0, 1)), '#ffe2a0');
   if (mu.sel && mu.sel.sp === sp && shown) { const P = mu.sel, st = save.bones[P.id];
     muLabel(c, L, P, `${P.short}  ·  ${Math.round(st.c * 100)}% kept  ·  depth ${st.d}`, Math.min(1, mu.selT * 5), '#ffe2a0'); }
+  drawSign();
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 }
 // a polished brass plate with a bevel
@@ -5778,7 +5870,7 @@ const museumBtn = document.getElementById('museumBtn');
 museumBtn.addEventListener('click', () => { museumOpen(); document.getElementById('museumX').focus(); });
 const sortBtn = document.getElementById('sortBtn');
 sortBtn.addEventListener('click', () => { sortOpen(); });
-window.addEventListener('keydown', e => { if (mu.open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { muGo(mu.page + (e.key === 'ArrowLeft' ? -1 : 1)); return; } if (e.key !== 'Escape') return; if (gd.open) geoClose(); else if (so.open) sortClose(false); else if (mu.open) museumClose(); else if (fg.open) { if (fg.result) forgeClose(); else forgeFinish(true); } else if (tree.open) treeClose(); });
+window.addEventListener('keydown', e => { if (mu.open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { muGo(mu.page + (e.key === 'ArrowLeft' ? -1 : 1)); return; } if (e.key !== 'Escape') return; if (setg.open) { setgClose(); return; } if (gd.open) geoClose(); else if (so.open) sortClose(false); else if (mu.open) museumClose(); else if (fg.open) { if (fg.result) forgeClose(); else forgeFinish(true); } else if (tree.open) treeClose(); });
 window.addEventListener('resize', () => { if (tree.open) treeResize(); if (fg.open) forgeResize(); if (mu.open) museumResize(); if (so.open) sortResize(); if (gd.open) geoResize(); });
 updateHud();
 navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
@@ -5801,7 +5893,7 @@ navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
   document.getElementById('devAway').addEventListener('click', () => { if (!museumRate().perH) { const P = PIECES[0]; bankPiece(P, 0.9, '1'.repeat(P.n), depth); } wbCheck(5 * 3600000); });
   const rb = document.getElementById('devReset'); let armT = 0;
   rb.addEventListener('click', () => {
-    if (rb.classList.contains('armed')) { try { localStorage.removeItem('pickaxe-pit-save'); } catch (e) { } location.reload(); return; }
+    if (rb.classList.contains('armed')) { wipeAll(); return; }
     rb.classList.add('armed'); rb.textContent = 'Tap again to wipe all'; clearTimeout(armT);
     armT = setTimeout(() => { rb.classList.remove('armed'); rb.textContent = 'Reset everything'; }, 3000);
   });
@@ -7445,7 +7537,7 @@ function drawShopBack() {
     const a = Math.max(0, Math.sin(tNow * 2.4 + i * 2.1)); if (a < 0.1) continue; const c = i % 3 ? [190, 160, 255] : [130, 230, 255];
     ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${a * 0.8})`; ctx.fillRect(x | 0, y | 0, 2, 2); if (a > 0.85) { ctx.fillRect((x | 0) - 2, y | 0, 6, 2); ctx.fillRect(x | 0, (y | 0) - 2, 2, 6); } }
   ctx.restore();
-  drawMuseumCase();
+  drawMuseumCase(); drawSetSign();
   { const G = golemGeom(); shop.keeperBox = { x0: G.gx0, y0: G.gy0, x1: G.gx0, y1: G.gy0 }; } // v40: the golem is gone for now (Dexter asked); the sign sells
   ctx.drawImage(shopFrontCv, -SW, 0, SW, H);
   drawSorter();
@@ -7590,6 +7682,7 @@ function render() {
     pxArrow(x, y, -1, p > 0.5 ? '#ffe08a' : '#f3b54a', '#5a3208');
     ctx.font = '700 15px "Pixelify Sans", system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffd37a'; pxText(ctx, 'Sell here', x + 38, y + 1);
   }
+  tutDraw();
   // "Depth N" as you break through
   if (depthBanner > 0) {
     const a = Math.min(1, depthBanner / 0.5, (2.2 - depthBanner) / 0.3);
@@ -8091,7 +8184,7 @@ function tick(now) {
     if (show) { const wx = (shop.benchX0 + shop.benchX1) / 2 * CS, wy = (shop.benchRow + 2) * CS + 14; setStyle(sortBtn, 'left', `${Math.round(vox + (wx - camX) * vs)}px`); setStyle(sortBtn, 'top', `${Math.round(voy + wy * vs)}px`); } }
   setStyle(beltEl, 'display', camTarget < 0 || so.open || tree.open || mu.open || gd.open ? 'none' : '');
   setStyle(coinsEl, 'transform', `translateX(-50%) scale(${(1 + coinPop * 0.25).toFixed(2)})`);
-  updateQuote(dt); updateLava(dt);
+  updateQuote(dt); updateLava(dt); tutStep(dt);
   // a finger dragging over loose rocks keeps scooping them up while the hand has room
   if (grabPtr !== null && grabAt && !(Math.hypot(grabAt.x - bag.mouth.x, grabAt.y - bag.mouth.y) < 26 + bag.gap)) {
     if (sweepRocks(16)) buzz(4);
@@ -8252,8 +8345,250 @@ setInterval(wbSeen, 15000);
 if (save.wbOwed > 0) { save.coins += save.wbOwed; save.wbOwed = 0; persist(); }
 setTimeout(() => wbCheck(), 700);
 
+// ---------- v62: play-time stats, optional anonymous analytics, the first-time tutorial, settings ----------
+// Play-time stats are always kept on this device (Settings shows them). Nothing is sent anywhere unless ANALYTICS_KEY is
+// set to an Aptabase app key. Then a few anonymous events go out: no name, no device or ad ID, no save data. Each launch
+// gets a random session id that is never stored, so two sessions can't be linked. Players can switch it off in Settings.
+const ANALYTICS_KEY = ''; // Aptabase app key, like 'A-EU-1234567890' or 'A-US-1234567890'. Empty: nothing is ever sent.
+const PRIVACY_URL = 'https://github.com/dexterdarcangelo-commits/pickaxe-pit/blob/main/PRIVACY.md';
+const STATS_KEY = 'pickaxe-pit-stats', OUTBOX_KEY = 'pickaxe-pit-outbox';
+const GAME_VER = (document.getElementById('ver') || {}).textContent || '';
+const ANA_URL = (() => { const m = /^A-(EU|US)-\w+$/.exec(ANALYTICS_KEY); return m ? `https://${m[1].toLowerCase()}.aptabase.com/api/v0/event` : ''; })();
+const isNative = () => { try { return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch (e) { return false; } };
+const PLATFORM = isNative() ? (Capacitor.getPlatform ? Capacitor.getPlatform() : 'app') : (matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ? 'pwa' : 'web');
+// counted as test data (kept apart in the dashboard): a local copy, or anyone with the dev panel open
+const isDebug = () => { if (location.protocol === 'file:') return true; if (!isNative() && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return true; try { return localStorage.getItem('pickaxe-pit-dev') === '1'; } catch (e) { return false; } };
+// local calendar day number, so "came back the next day" follows the player's own midnight
+const dayNo = t => { const d = new Date(t); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+const psNew = (() => { try { return !localStorage.getItem(STATS_KEY); } catch (e) { return false; } })();
+const ps = (() => { try { const s = JSON.parse(localStorage.getItem(STATS_KEY) || 'null'); if (s && typeof s === 'object' && Number.isFinite(s.first)) return s; } catch (e) { } return null; })()
+  || { first: Date.now(), days: [], sessions: 0, total: 0, longest: 0, recent: [], maxDepth: 1, optOut: false };
+for (const k of ['days', 'recent']) if (!Array.isArray(ps[k])) ps[k] = [];
+for (const k of ['sessions', 'total', 'longest']) if (!Number.isFinite(ps[k])) ps[k] = 0;
+function psSave() { if (wiping) return; try { localStorage.setItem(STATS_KEY, JSON.stringify(ps)); } catch (e) { } }
+let outbox = (() => { try { const o = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]'); return Array.isArray(o) ? o.slice(-100) : []; } catch (e) { return []; } })();
+function obSave() { if (wiping) return; try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox)); } catch (e) { } }
+const sess = { id: '', start: 0, on: false };
+function track(name, props) {
+  if (!ANA_URL || ps.optOut) return;
+  outbox.push({ n: name, p: Object.assign({ platform: PLATFORM }, props || {}), t: new Date().toISOString(), s: sess.id || 'x', d: isDebug() });
+  if (outbox.length > 100) outbox.splice(0, outbox.length - 100); // offline for a long time: keep the newest
+  obSave(); flush();
+}
+const evBody = ev => JSON.stringify({ timestamp: ev.t, sessionId: ev.s, eventName: ev.n,
+  systemProps: { locale: navigator.language || '', isDebug: !!ev.d, appVersion: GAME_VER, sdkVersion: 'pickaxe-pit@1' }, props: ev.p });
+let flushing = false;
+async function flush() { // one at a time, and an event leaves the outbox only once the server took it (or refused it outright)
+  if (flushing || !ANA_URL || ps.optOut || !outbox.length || navigator.onLine === false) return;
+  flushing = true;
+  try {
+    for (let k = 0; k < 25 && outbox.length; k++) {
+      const r = await fetch(ANA_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'App-Key': ANALYTICS_KEY }, body: evBody(outbox[0]), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+      if (r.status === 429 || r.status >= 500) break; // try again later
+      outbox.shift(); obSave();
+    }
+  } catch (e) { } finally { flushing = false; }
+}
+function flushNow() { // the app is going away: send what's queued in one go, without waiting for answers
+  if (!ANA_URL || ps.optOut || !outbox.length || navigator.onLine === false) return;
+  const send = outbox.splice(flushing ? 1 : 0, 10); obSave(); // the first one may already be on its way
+  for (const ev of send) try { fetch(ANA_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'App-Key': ANALYTICS_KEY }, body: evBody(ev), credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true }).catch(() => { }); } catch (e) { }
+}
+const bucket = (v, edges, names) => { for (let k = 0; k < edges.length; k++) if (v < edges[k]) return names[k]; return names[names.length - 1]; };
+// a session is one stretch of play with the game on screen; it ends when the game is hidden (home button, screen off)
+function sessBegin() {
+  if (sess.on) return;
+  if (ps.open && Number.isFinite(ps.open.start) && Number.isFinite(ps.open.last)) sessClose((ps.open.last - ps.open.start) / 1000, ps.open.n); // the app was killed without saying so
+  sess.id = String(Math.floor(Date.now() / 1000)) + String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+  sess.start = Date.now(); sess.on = true; ps.sessions++;
+  ps.open = { start: sess.start, last: sess.start, n: ps.sessions };
+  const d = Math.max(0, dayNo(Date.now()) - dayNo(ps.first));
+  if (!ps.days.includes(d)) { ps.days.push(d); if (ps.days.length > 400) ps.days.shift();
+    // "day N since first play": day 1 / day first_open is next-day return, day 7 / first_open is week return
+    track('day_active', { day: d <= 14 ? String(d) : bucket(d, [31, 61], ['15-30', '31-60', '61+']) }); }
+  psSave(); flush();
+}
+function sessClose(sec, n) {
+  sec = Math.min(sec, 4 * 3600); // a phone left on with the screen awake doesn't count for more than 4 hours
+  ps.open = null;
+  if (!(sec >= 2)) return;
+  ps.total += sec; ps.longest = Math.max(ps.longest, sec); ps.recent.push(Math.round(sec)); if (ps.recent.length > 20) ps.recent.shift();
+  track('session', { seconds: Math.round(sec), length: bucket(sec, [60, 180, 600, 1800], ['<1 min', '1-3 min', '3-10 min', '10-30 min', '30+ min']),
+    session: bucket(n || ps.sessions, [2, 3, 4, 6, 11], ['1st', '2nd', '3rd', '4-5', '6-10', '11+']), depth: String(depth) });
+}
+function sessEnd() {
+  if (!sess.on) return;
+  sess.on = false; sessClose((Date.now() - sess.start) / 1000, ps.sessions); psSave(); flushNow();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sessEnd(); else sessBegin(); });
+addEventListener('pagehide', sessEnd);
+addEventListener('online', () => flush());
+setInterval(() => { if (sess.on && ps.open) { ps.open.last = Date.now(); psSave(); } }, 15000);
+if (psNew) psSave();
+if (document.visibilityState !== 'hidden') sessBegin();
+if (psNew) { track('first_open', { kind: save.sells || save.coins || (save.depth || 1) > 1 ? 'update' : 'new' }); flush(); }
+
+const fmtDur = sec => { sec = Math.round(sec); if (sec < 60) return `${sec} s`; const m = Math.round(sec / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+function statsText() {
+  const live = sess.on ? (Date.now() - sess.start) / 1000 : 0, n = ps.sessions, tot = ps.total + live, days = ps.days.length;
+  const first = new Date(ps.first).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const back = k => ps.days.some(d => d >= k) ? (ps.days.includes(k) ? 'yes' : 'later') : (Math.max(0, dayNo(Date.now()) - dayNo(ps.first)) > k ? 'no' : 'not yet');
+  return `Days played: ${days} (since ${first}) · Sessions: ${n} · Total: ${fmtDur(tot)}<br>Average session: ${fmtDur(n ? tot / n : 0)} · Longest: ${fmtDur(Math.max(ps.longest, live))} · This one: ${fmtDur(live)}<br>`
+    + `Came back the next day: ${back(1)} · on day 7: ${back(7)}`
+    + (ANA_URL ? `<br><span style="opacity:.7">Anonymous stats: ${ps.optOut ? 'off' : 'on'}${outbox.length ? `, ${outbox.length} waiting to send` : ''}${isDebug() ? ' (marked as test data)' : ''}</span>` : '');
+}
+
+// ---------- the first-time tutorial ----------
+// Six short steps that walk through one trip: break rock, bag it, carry the pouch to the shop, set it on the counter,
+// sell, open Upgrades. One line of text at the top, a pixel arrow at the thing to touch, and Skip at any time.
+// Shown once (save.tut); players who already have progress never see it. Replay from Settings.
+const TUT = [
+  { id: 'swing', text: 'Drag <b>anywhere</b> to swing at the rock wall. Break some rock loose.', done: () => broken - tut.b0 >= 4 },
+  { id: 'grab', text: 'Touch loose rocks to grab them, then drop them in your <b>pouch</b>.', done: () => bag.count >= 3, prog: () => ` (${Math.min(3, bag.count)}/3)` },
+  { id: 'carry', text: 'Drag the pouch to the <b>left edge</b> to carry it to the shop.', done: () => camTarget < 0 && bag.cen.x < 0 },
+  { id: 'counter', text: 'Set the pouch down on the <b>counter</b>.', done: () => { const q = shop.quote; return !!(q && (q.total || q.gem || q.ruby)); } },
+  { id: 'sell', text: 'Tap the <b>sign</b> to sell. Gold pays the most.', done: () => (save.sells || 0) > tut.s0 },
+  { id: 'upgrade', text: 'Spend your coins in <b>Upgrades</b>. Better tools dig faster.', done: () => tree.open },
+];
+const tut = { on: false, i: 0, b0: 0, s0: 0, txt: '', fin: 0, finT: 0, face: 0, faceT: 0 };
+const tutEl = document.getElementById('tut'), tutT = document.getElementById('tutT'), tutN = document.getElementById('tutN'), tutSkipEl = document.getElementById('tutSkip');
+function tutText() {
+  const S = TUT[tut.i], away = tut.i >= 2 && tut.i <= 4 && bag.cen.x >= 0 && (tut.i > 2 || camTarget < 0); // the pouch got left behind in the mine
+  if (away) return camTarget < 0 ? 'Your pouch is still in the mine. Go back and drag it to the <b>left edge</b>.' : 'Drag the pouch to the <b>left edge</b> to carry it to the shop.';
+  return S.text + (S.prog ? S.prog() : '');
+}
+function tutShow(pop) {
+  const t = tutText(); if (t === tut.txt && !pop) return; tut.txt = t;
+  tutT.innerHTML = t; tutN.textContent = `${tut.i + 1}/${TUT.length}`; tutSkipEl.hidden = false; tutEl.hidden = false;
+  if (pop) { tutEl.classList.remove('pop'); void tutEl.offsetWidth; tutEl.classList.add('pop'); }
+  storeBtn.classList.toggle('tutGlow', TUT[tut.i].id === 'upgrade');
+  navEl.classList.toggle('tutGlow', tut.i >= 2 && tut.i <= 4 && camTarget < 0 && bag.cen.x >= 0);
+}
+function tutStart() {
+  tut.on = true; tut.i = 0; tut.b0 = broken; tut.s0 = save.sells || 0; tut.fin = 0; tut.txt = '';
+  hintEl.style.display = 'none'; camTarget = 0; tutShow(true); track('tutorial', { step: 'start', result: 'start' });
+}
+function tutEnd(how) {
+  tut.on = false; storeBtn.classList.remove('tutGlow'); navEl.classList.remove('tutGlow');
+  save.tut = how; persist();
+  if (how === 'done') { tut.fin = 1; } else tutEl.hidden = true;
+}
+function tutStep(dt) {
+  if (depth > (ps.maxDepth || 1)) { ps.maxDepth = depth; psSave(); track('depth', { depth: String(depth) }); }
+  if (tut.fin) { // the last word, once the upgrades screen is closed again
+    if (tut.fin === 1 && !tree.open) { tut.fin = 2; tut.finT = 6; tutT.innerHTML = 'That’s a trip! Deeper walls hide <b>gems</b>, <b>geodes</b> and <b>fossils</b>.'; tutN.textContent = ''; tutSkipEl.hidden = true; tutEl.hidden = false; tutEl.classList.remove('pop'); void tutEl.offsetWidth; tutEl.classList.add('pop'); }
+    if (tut.fin === 2 && (tut.finT -= dt) <= 0) { tut.fin = 0; tutEl.hidden = true; }
+    return;
+  }
+  if (!tut.on) return;
+  const S = TUT[tut.i];
+  if (S.done()) {
+    track('tutorial', { step: S.id, result: 'done' });
+    sfx('tink', 1, 0.05); buzz(15);
+    if (++tut.i >= TUT.length) { tutEnd('done'); return; }
+    tutShow(true);
+  } else tutShow(false);
+}
+function pxDown(x, y, col, ol) { // a pixel arrow pointing down, tip at (x, y)
+  const P = 2, cells = [];
+  for (let j = 0; j < 6; j++) for (let i = -j; i <= j; i++) cells.push([i, -j]);
+  for (let j = 6; j < 11; j++) for (let i = -1; i <= 1; i++) cells.push([i, -j]);
+  x = Math.round(x / 2) * 2; y = Math.round(y / 2) * 2;
+  ctx.fillStyle = ol; for (const [i, j] of cells) ctx.fillRect(x + i * P - P, y + j * P - P, P * 3, P * 3);
+  for (const [i, j] of cells) { ctx.fillStyle = i < 0 ? '#fffbe6' : col; ctx.fillRect(x + i * P, y + j * P, P, P); }
+}
+function tutDraw() {
+  if (!tut.on || depthSlide) return;
+  const id = TUT[tut.i].id, p = 0.5 + 0.5 * Math.sin(tNow * 5), bob = Math.round(p * 3) * 2, col = p > 0.5 ? '#ffe08a' : '#f3b54a', ol = '#5a3208';
+  const label = (t, x, y, al) => { ctx.font = '700 14px "Pixelify Sans", system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = al; ctx.fillStyle = '#ffd37a'; pxText(ctx, t, x, y); ctx.textAlign = 'left'; };
+  const inShop = bag.cen.x < 0;
+  if (tut.i >= 2 && tut.i <= 4 && !inShop) { // carry the pouch over
+    if (camTarget === 0) { if (!bagFull()) { const x = camX + 14 - bob, y = Math.round(Math.min(bag.cen.y - 50, H * 0.6) / 2) * 2; pxArrow(x, y, -1, col, ol); label('Shop', x + 38, y + 1, 'left'); } }
+    return;
+  }
+  if (id === 'swing') {
+    if ((tut.faceT -= 1 / 60) <= 0) { tut.faceT = 0.5; const y = H * 0.45; let x = 0; while (x < W && !solidPx(x, y)) x += 4; tut.face = x; }
+    if (tut.face > 60 && tut.face < W) { const x = tut.face - 10 + bob, y = Math.round(H * 0.45 / 2) * 2; pxArrow(x, y, 1, col, ol); label('Rock wall', x - 38, y + 1, 'right'); }
+  } else if (id === 'grab' && bag.bbox) pxDown(bag.mouth.x, bag.bbox.y0 - 14 - bob, col, ol);
+  else if (id === 'counter' && camTarget < 0) pxDown((shop.benchX0 + shop.benchX1) / 2 * CS + 70, shop.benchRow * CS - 8 - bob, col, ol);
+  else if (id === 'sell' && camTarget < 0 && shop.bubble) { const b = shop.bubble; pxDown((b.x0 + b.x1) / 2, b.y0 - 6 - bob, col, ol); }
+}
+tutSkipEl.addEventListener('click', () => { track('tutorial', { step: TUT[tut.i] ? TUT[tut.i].id : 'end', result: 'skip' }); tutEnd('skip'); hintEl.style.display = ''; sfx('click', 1, 0.05); });
+{ // first start: a short welcome card, then the steps
+  const intro = document.getElementById('intro');
+  document.getElementById('introPriv').innerHTML = ANA_URL
+    ? `No accounts, no ads. Anonymous play-time numbers help make the game better; switch them off any time in Settings (the sign in the shop). <a href="${PRIVACY_URL}" target="_blank" rel="noopener noreferrer">Privacy</a>`
+    : `No accounts, no ads, and nothing about you is collected. <a href="${PRIVACY_URL}" target="_blank" rel="noopener noreferrer">Privacy</a>`;
+  const close = () => { intro.hidden = true; };
+  document.getElementById('introGo').addEventListener('click', () => { audioInit(); sfx('click', 1, 0.05); close(); tutStart(); });
+  document.getElementById('introSkip').addEventListener('click', () => { sfx('click', 1, 0.05); close(); hintEl.style.display = ''; save.tut = 'skip'; persist(); track('tutorial', { step: 'intro', result: 'skip' }); });
+  if (!save.tut) {
+    // anyone who already has progress knows how it works
+    if ((save.sells || 0) > 0 || save.coins > 0 || (save.depth || 1) > 1 || save.owned.length > 1) { save.tut = 'old'; persist(); }
+    else setTimeout(() => { if (!save.tut && !tut.on) { intro.hidden = false; hintEl.style.display = 'none'; document.getElementById('introGo').focus(); } }, 400);
+  }
+}
+
+// ---------- settings: a wooden sign hanging in the shop opens them ----------
+const setg = { open: false };
+function drawSetSign() {
+  const w = 96, h = 30, x0 = Math.round((-SW + 24) / 2) * 2, y0 = Math.round(Math.max(56, H * 0.17) / 2) * 2, R = (x, y, ww, hh, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, ww, hh); };
+  const sw = Math.round(Math.sin(tNow * 1.3) * 1); // a slow sway, one pixel
+  for (let y = 0; y < y0 - 2; y += 6) { R(x0 + 12 + sw, y, 2, 4, '#5c4a38'); R(x0 + w - 14 + sw, y, 2, 4, '#5c4a38'); } // chains
+  const X = x0 + sw;
+  R(X - 2, y0 - 2, w + 4, h + 4, '#170d07'); R(X, y0, w, h, '#6d4325'); R(X, y0, w, 2, '#9a6a3e'); R(X, y0 + h - 2, w, 2, '#4a2b14');
+  R(X, y0 + 10, w, 2, '#5f3a1f'); R(X, y0 + 20, w, 2, '#5f3a1f'); // planks
+  R(X + 4, y0 + 4, 2, 2, '#c8a060'); R(X + w - 6, y0 + 4, 2, 2, '#c8a060'); R(X + 4, y0 + h - 6, 2, 2, '#c8a060'); R(X + w - 6, y0 + h - 6, 2, 2, '#c8a060'); // nails
+  // a pixel gear
+  const gx = X + 17, gy = y0 + h / 2, a0 = tNow * 0.8;
+  ctx.fillStyle = '#d8cbb0'; for (let k = 0; k < 8; k++) { const a = a0 + k * Math.PI / 4; ctx.fillRect(Math.round((gx + Math.cos(a) * 8 - 2) / 2) * 2, Math.round((gy + Math.sin(a) * 8 - 2) / 2) * 2, 4, 4); }
+  ctx.beginPath(); ctx.arc(gx, gy, 6.5, 0, Math.PI * 2); ctx.fill(); R(gx - 2, gy - 2, 4, 4, '#4a2b14');
+  ctx.font = '700 11px "Pixelify Sans", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffe2a0'; pxText(ctx, 'SETTINGS', X + 30, y0 + h / 2 + 1, '#2a1606', 2);
+  ctx.textBaseline = 'alphabetic';
+  shop.setBox = { x0: x0 - 8, x1: x0 + w + 8, y0: 0, y1: y0 + h + 10 };
+}
+function setgUi() {
+  const $ = id => document.getElementById(id); if (!$('setg')) return;
+  const on = (el, v, a = 'On', b = 'Off') => { el.textContent = v ? a : b; el.classList.toggle('on', !!v); };
+  on($('sSnd'), sfxOn); on($('sVib'), save.vib !== false);
+  $('sGfx').textContent = gfx.mode === 'auto' ? `Auto (${GFX_NAME[gfx.lv]})` : gfx.mode;
+  $('sAnaRow').hidden = !ANA_URL; on($('sAna'), !ps.optOut);
+  $('sStats').innerHTML = statsText();
+  $('sPriv').innerHTML = (ANA_URL
+    ? 'No accounts, no ads, no personal data. With the switch on, the game sends anonymous numbers: how long each play lasts, which day since you started, tutorial steps and the deepest depth, plus the game version, platform and language. No name, no device ID, no location. Your save never leaves this device. '
+    : 'No accounts, no ads, and the game sends nothing anywhere. Your save stays on this device. ') + `<a href="${PRIVACY_URL}" target="_blank" rel="noopener noreferrer">Full privacy note</a>`;
+  $('sVer').textContent = `Pickaxe Pit ${GAME_VER}`;
+}
+let setgTick = 0;
+function setgOpen() { setg.open = true; document.getElementById('setg').hidden = false; setgUi(); sfx('click', 1, 0.05); document.getElementById('sOk').focus(); clearInterval(setgTick); setgTick = setInterval(() => { if (setg.open) document.getElementById('sStats').innerHTML = statsText(); }, 1000); }
+function setgClose() { setg.open = false; document.getElementById('setg').hidden = true; clearInterval(setgTick); const w = document.getElementById('sWipe'); w.classList.remove('armed'); w.textContent = 'Delete'; }
+// wipe the save (and the local play stats) and start over. The privacy choice is kept.
+function wipeAll() {
+  wiping = true;
+  try { for (const k of [SAVE_KEY, SAVE_BAK, STATS_KEY, OUTBOX_KEY]) localStorage.removeItem(k); if (ps.optOut) localStorage.setItem(STATS_KEY, JSON.stringify({ first: Date.now(), days: [], sessions: 0, total: 0, longest: 0, recent: [], maxDepth: 1, optOut: true })); } catch (e) { }
+  location.reload();
+}
+{
+  const $ = id => document.getElementById(id);
+  $('setg').addEventListener('click', e => { if (e.target.id === 'setg') setgClose(); });
+  $('sOk').addEventListener('click', () => { sfx('click', 1, 0.05); setgClose(); });
+  $('sSnd').addEventListener('click', () => { window.toggleSound(); setgUi(); });
+  $('sVib').addEventListener('click', () => { save.vib = save.vib === false; persist(); buzz(25); sfx('click', 1, 0.05); setgUi(); });
+  $('sGfx').addEventListener('click', () => { $('devGfx').click(); sfx('click', 1, 0.05); setgUi(); });
+  $('sAna').addEventListener('click', () => { if (!ps.optOut) track('analytics', { choice: 'off' }); /* sent straight away: track flushes */ ps.optOut = !ps.optOut; if (ps.optOut) { outbox = []; obSave(); } psSave(); sfx('click', 1, 0.05); setgUi(); });
+  $('sTut').addEventListener('click', () => { setgClose(); save.tut = null; persist(); hintEl.style.display = 'none'; tutStart(); });
+  let armT = 0; const wb2 = $('sWipe');
+  wb2.addEventListener('click', () => {
+    if (wb2.classList.contains('armed')) { wipeAll(); return; }
+    wb2.classList.add('armed'); wb2.textContent = 'Tap again'; sfx('clang', 0.3, 0.1); clearTimeout(armT);
+    armT = setTimeout(() => { wb2.classList.remove('armed'); wb2.textContent = 'Delete'; }, 3000);
+  });
+  $('devStats').addEventListener('click', () => setgOpen());
+}
+
 // test hooks
 window.__pit = {
+  tut: () => ({ i: tut.i, on: tut.on, id: tut.on && TUT[tut.i] ? TUT[tut.i].id : null, saved: save.tut }), tutGo: () => tutStart(), playStats: () => Object.assign({}, ps, { outbox: outbox.length }), setgOpen: () => setgOpen(), sessEnd: () => sessEnd(), sessBegin: () => sessBegin(),
   fog: () => { let lit = 0, dark = 0, xr = 0; for (let i = 0; i < grid.length; i++) if (grid[i]) { if (fogD[i] <= fogS) lit++; else { dark++; if (fogAll || fogD[i] <= fogS + fogX) xr++; } } return { on: fogOn, S: fogS, X: fogX, all: fogAll, lit, dark, xr, geodes: geoAt ? geoAt.reduce((a, v) => a + v, 0) : 0 }; },
   fogToggle: (on) => { fogOn = on === undefined ? !fogOn : !!on; fogRefresh(); return fogOn; },
   fogBench: (x0, y0, x1, y1) => { for (let y = Math.floor(y0 / CS); y <= Math.floor(y1 / CS); y++) for (let x = Math.floor(x0 / CS); x <= Math.floor(x1 / CS) && x < cols; x++) if (grid[y * cols + x] !== 9) { grid[y * cols + x] = 0; dirty.add(y * 65536 + x); } const t = performance.now(); fogStep(); const t1 = performance.now(); for (const key of dirty) drawCell(key % 65536, Math.floor(key / 65536)); dirty.clear(); return [+(t1 - t).toFixed(2), +(performance.now() - t1).toFixed(2)]; },
