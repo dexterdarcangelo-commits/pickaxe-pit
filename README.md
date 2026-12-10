@@ -71,6 +71,29 @@
   </tr>
 </table>
 
+## Privacy
+
+No accounts, no ads, no personal data. Your save stays on your device. See the [privacy note](PRIVACY.md).
+
+## For the developer: play-time stats
+
+The game always keeps a local play-time log, shown in **Settings** (the wooden sign in the shop) and under **Dev → Play stats**: days played, sessions, average and longest session, and whether this device came back the next day and on day 7.
+
+To see the same numbers for **all players**, switch on anonymous statistics:
+
+1. Sign up at [aptabase.com](https://aptabase.com) (free up to 20,000 events a month) and create an app.
+2. Copy its App Key (it looks like `A-EU-1234567890`; app keys are meant to be public).
+3. In `index.html`, set `const ANALYTICS_KEY = 'A-EU-…';` and push. Until then the game sends nothing.
+
+Reading the numbers in the Aptabase dashboard:
+
+- **Session length:** the `session` event, `seconds` and `length` properties.
+- **Next-day return (D1):** `day_active` events with `day = 1`, divided by `first_open` events with `kind = new` from the day before. Day 7 works the same way with `day = 7`.
+- **Tutorial funnel:** `tutorial` events by `step` and `result`.
+- **How deep people get:** `depth` events.
+
+Your own testing is marked as debug data (kept apart in the dashboard) whenever the Dev panel is open or the game runs from localhost.
+
 ## How to play on your phone
 
 ### Android
