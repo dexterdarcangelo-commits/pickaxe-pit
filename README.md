@@ -83,7 +83,7 @@ To see the same numbers for **all players**, switch on anonymous statistics:
 
 1. Sign up at [aptabase.com](https://aptabase.com) (free up to 20,000 events a month) and create an app.
 2. Copy its App Key (it looks like `A-EU-1234567890`; app keys are meant to be public).
-3. In `index.html`, set `const ANALYTICS_KEY = 'A-EU-…';` and push. Until then the game sends nothing.
+3. In `js/meta.js`, set `const ANALYTICS_KEY = 'A-EU-…';` and push. Until then the game sends nothing.
 
 Reading the numbers in the Aptabase dashboard:
 
@@ -116,21 +116,21 @@ It opens without Safari's bars, works offline after the first load, and keeps it
 
 ## For developers
 
-The whole game is the single file [`index.html`](index.html): a canvas, plain JavaScript and Web Audio, with no libraries and no build step. Open it in a browser to play.
+The game is [`index.html`](index.html) (the page), [`css/style.css`](css/style.css) and the scripts in [`js/`](js), split by system (see [`CLAUDE.md`](CLAUDE.md) for which file holds what): a canvas, plain JavaScript and Web Audio, with no libraries and no build step. Open `index.html` in a browser to play.
 
-Everything else wraps that file:
+Everything else wraps the game:
 
 | Path | What it is |
 | --- | --- |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Makes the website installable and playable offline. |
-| `android/`, `ios/`, `capacitor.config.json` | [Capacitor](https://capacitorjs.com) app projects that bundle `index.html`. |
+| `android/`, `ios/`, `capacitor.config.json` | [Capacitor](https://capacitorjs.com) app projects that bundle the game. |
 | `.github/workflows/android.yml` | Builds the APK on every change to `main` and publishes it as a release. |
 
 **Build the Android app yourself** (Node 24+, JDK 21, Android SDK):
 
 ```sh
 npm ci
-npm run sync          # copies index.html into the apps
+npm run sync          # copies the game into the apps
 cd android && ./gradlew assembleRelease
 ```
 

@@ -1,14 +1,14 @@
 name: Android APK
 
-# Builds the Android app from index.html.
+# Builds the Android app from index.html, css/ and js/.
 # On a pull request it only checks that the build works and keeps the APK as a download on the run.
 # On main it also publishes a GitHub Release with the APK, so the README link always gets the newest one.
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'icons/**', 'manifest.webmanifest', 'android/**', 'capacitor.config.json', 'package.json', 'package-lock.json', 'scripts/**', '.github/workflows/android.yml']
+    paths: ['index.html', 'css/**', 'js/**', 'icons/**', 'manifest.webmanifest', 'android/**', 'capacitor.config.json', 'package.json', 'package-lock.json', 'scripts/**', '.github/workflows/android.yml']
   pull_request:
-    paths: ['index.html', 'icons/**', 'manifest.webmanifest', 'android/**', 'capacitor.config.json', 'package.json', 'package-lock.json', 'scripts/**', '.github/workflows/android.yml']
+    paths: ['index.html', 'css/**', 'js/**', 'icons/**', 'manifest.webmanifest', 'android/**', 'capacitor.config.json', 'package.json', 'package-lock.json', 'scripts/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
