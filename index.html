@@ -275,7 +275,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v59</div>
+  <div id="ver">v61</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -287,6 +287,7 @@ body{position:relative}
       <button id="devAway" type="button">Welcome back test (5 h away)</button>
       <button id="devGfx" type="button">Graphics: Auto</button>
       <button id="devFps" type="button">Show FPS</button>
+      <button id="devFog" type="button">Fog of war: on</button>
       <button id="devReset" type="button">Reset everything</button></div></div>
   <button id="storeBtn" type="button">Upgrades</button>
   <button id="museumBtn" type="button">Museum</button>
@@ -464,12 +465,14 @@ function genGrid(d) {
   if (d >= 4) placeGems(7, 1 + Math.floor((d - 4) / 3));
   placeFossils(d, face0, bandX, floorTop);
   placeHazards(d, face0, bandX, floorTop);
+  placeGeodes(face0, bandX, floorTop);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const i = y * cols + x, m = grid[i]; if (!m) continue;
     maxhp[i] = hp[i] = MAT[m].hp * (0.85 + hash(x, y) * 0.3) * (m === 5 ? 1 + 0.3 * (d - 1) : 1); // and the boulder gets tougher every depth
     if ((m === 3 && hash(x + 9, y + 3) > 0.5) || isGem(m)) goldCells.push({ i, x, y, ph: hash(x + 1, y + 2) * 20, sp: 1.2 + hash(x + 4, y) * 1.6, gem: isGem(m), ruby: m === 7 });
   }
   broken = 0;
+  fogInit();
   return floorTop;
 }
 // rebuild the mine for a depth, keeping the pouch and what's in it
@@ -504,7 +507,7 @@ function setDepth(d, slide, carryBag) {
       const b = bag.bbox, x1 = Math.ceil((bag.bx + 10 + (b.x1 - b.x0) * 0.7 + 12) / CS), y0 = Math.max(1, Math.floor((b.y0 - 10) / CS)), y1 = Math.min(rows - 3, Math.ceil((b.y1 + 4) / CS));
       let changed = false;
       for (let y = y0; y <= y1; y++) for (let x = 0; x <= x1 && x < cols; x++) { const i = y * cols + x; if (grid[i] && grid[i] !== 9 && !(grid[i] === 8)) { grid[i] = 0; changed = true; } }
-      if (changed) { wctx.clearRect(0, 0, cols * CS, rows * CS); for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) drawCell(x, y); }
+      if (changed) { fogInit(); wctx.clearRect(0, 0, cols * CS, rows * CS); for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) drawCell(x, y); }
     } // exactly a screen back, then eased out of the tunnel as the view pans
     for (const q of bag.pts) { q.x += dx; q.px += dx; }
     for (const t of bag.tails) for (const q of t) { q.x += dx; q.px += dx; }
@@ -597,6 +600,7 @@ function drawCell(x, y) {
   const i = y * cols + x, m = grid[i];
   wctx.clearRect(x * CS, y * CS, CS, CS);
   if (!m) return;
+  if (fogD && fogOn && fogD[i] > fogS) { drawFogCell(x, y, i, m); return; } // v61: past your light
   const base = MAT[m].c, v = (hash(x * 3 + 1, y * 7 + 2) - 0.5) * 16;
   let r = base[0] + v, g = base[1] + v, b = base[2] + v;
   if (m === 3 && hash(x + 9, y + 3) > 0.5) { r = 212 + v; g = 160 + v; b = 70; }
@@ -629,6 +633,126 @@ function drawCell(x, y) {
     for (let j = 0; j < 4; j++) if (path[j] >= 0) wctx.fillRect(bx + Math.min(3, path[j]) * 2, by + j * 2, 2, 2);
     if (frac < 0.45) { wctx.fillStyle = 'rgba(255,240,215,.12)'; wctx.fillRect(bx + Math.min(3, path[1]) * 2 + 2, by + 2, 2, 2); }
   }
+  if (geoAt && geoAt[i] && xraySees(i, 'geode')) fogGeodeMark(X, Y, 1); // v61: x-ray finds the geode inside the stone
+}
+
+// ---------- v61: fog of war (Dexter: you can't see past the outer rock of the wall, and vision upgrades let you) ----------
+// fogD[i] = how far block i is from open air, in blocks (straight-line, from the nearest open block). Your light reaches
+// fogS blocks in (1.5 with no lamp: the face of the wall and its corners); past that the rock is dark and shows nothing:
+// no gold, gems, dark rock, bones, gas or water. Light only ever spreads: dig a block out and everything within fogS of
+// it lights up for good (on this wall). X-ray reaches fogX blocks further and shows only some things (see xraySees);
+// the canary and the dowsing rod show gas and water through the fog anywhere in the wall.
+let fogD = null, fogOpen = null, geoAt = null, fogOn = true, fogS = 1.5, fogX = 0, fogAll = false;
+const FOG_MAXR = 24;
+function fogLevels() {
+  fogS = 1.5 + (save.lv.lamp ? lvOf('lamp').S : 0) + 0.5 * rankSum('lamp');
+  const xl = save.lv.xray || 0; fogX = xl ? lvOf('xray').X + rankSum('xray') : 0; fogAll = xl >= 4;
+}
+// what the x-ray (and the senses) let you see in block i
+function xraySees(i, kind) {
+  if (!fogD) return false;
+  if (kind === 'gas') return (save.lv.senses || 0) >= 1;
+  if (kind === 'water') return (save.lv.senses || 0) >= 2;
+  const xl = save.lv.xray || 0; if (!xl) return false;
+  if ((kind === 'bone' || kind === 'geode') && xl < 2) return false;
+  return fogAll || fogD[i] <= fogS + fogX;
+}
+// a whole-wall distance transform (two chamfer passes, steps of 1 and 1.414): run for a new wall or a new lamp
+function fogInit() {
+  const n = cols * rows;
+  if (!fogD || fogD.length !== n) { fogD = new Float32Array(n); fogOpen = new Uint8Array(n); }
+  fogLevels();
+  const D = fogD, R2 = Math.SQRT2;
+  for (let i = 0; i < n; i++) { D[i] = grid[i] ? 1e6 : 0; fogOpen[i] = grid[i] ? 0 : 1; }
+  // the left edge of the mine is open air above the floor (the shop is that way)
+  for (let y = 0; y < rows; y++) if (!grid[y * cols] && y > 0) D[y * cols] = 0;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = y * cols + x; let d = D[i]; if (!d) continue;
+    if (x > 0) d = Math.min(d, D[i - 1] + 1); if (y > 0) { d = Math.min(d, D[i - cols] + 1); if (x > 0) d = Math.min(d, D[i - cols - 1] + R2); if (x < cols - 1) d = Math.min(d, D[i - cols + 1] + R2); } D[i] = d; }
+  for (let y = rows - 1; y >= 0; y--) for (let x = cols - 1; x >= 0; x--) { const i = y * cols + x; let d = D[i]; if (!d) continue;
+    if (x < cols - 1) d = Math.min(d, D[i + 1] + 1); if (y < rows - 1) { d = Math.min(d, D[i + cols] + 1); if (x < cols - 1) d = Math.min(d, D[i + cols + 1] + R2); if (x > 0) d = Math.min(d, D[i + cols - 1] + R2); } D[i] = d; }
+}
+// a new upgrade: light the wall again with it and repaint (once, in the shop)
+function fogRefresh() { if (!fogD || !wctx) return; fogLevels(); for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) drawCell(x, y); dirty.clear(); }
+// called with the frame's changed blocks, before they're redrawn: any block that has just opened spreads light round it
+function fogStep() {
+  if (!fogD || !dirty.size) return;
+  const keys = [...dirty], lim = Math.min(FOG_MAXR, Math.ceil(fogS + Math.max(fogAll ? 0 : fogX, 4)) + 1), lim2 = lim * lim;
+  for (const key of keys) {
+    const x = key % 65536, y = Math.floor(key / 65536); if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+    const i = y * cols + x; if (grid[i] || fogOpen[i]) continue;
+    fogOpen[i] = 1; fogD[i] = 0;
+    if (geoAt && geoAt[i]) { geoAt[i] = 0; geoFind(x * CS + CS / 2, y * CS + CS / 2); }
+    for (let dy = -lim; dy <= lim; dy++) { const yy = y + dy; if (yy < 0 || yy >= rows) continue;
+      for (let dx = -lim; dx <= lim; dx++) { const xx = x + dx; if (xx < 0 || xx >= cols) continue;
+        const j = yy * cols + xx, o = fogD[j], d2 = dx * dx + dy * dy; if (d2 > lim2 || d2 >= o * o) continue;
+        const d = Math.sqrt(d2); fogD[j] = d;
+        // repaint only where what you can see has changed: it came into the light, or into x-ray reach
+        if ((o > fogS && d <= fogS) || (o > fogS + fogX && d <= fogS + fogX && fogX > 0 && !fogAll) || (d > fogS && fogBand(o) !== fogBand(d))) { dirty.add(yy * 65536 + xx); if (d <= fogS) { dirty.add(yy * 65536 + xx + 1); dirty.add(yy * 65536 + xx - 1); dirty.add((yy + 1) * 65536 + xx); dirty.add((yy - 1) * 65536 + xx); } }
+      } }
+  }
+}
+const fogLit = i => !fogD || !fogOn || fogD[i] <= fogS;
+// the dark: flat, cold, faintly mottled, so it reads as "can't see in there" and never as dark rock (which is near-black
+// and glints). Where it meets lit rock, a dither of 2 px pixels softens the edge of the light. X-ray reach is tinted cool,
+// and what the x-ray shows is drawn as a checker of its colour, half there, like a picture through the stone.
+// The dark deepens away from the light in four steps, so the lit face fades into the rock instead of stopping at a line.
+const FOG_C = [[66, 56, 50], [52, 44, 40], [40, 34, 32], [30, 26, 26]], FOG_XR = [[60, 60, 68], [48, 50, 60], [39, 41, 52], [31, 33, 44]];
+const fogBand = d => Math.min(3, Math.max(0, Math.floor(d - fogS)));
+function drawFogCell(x, y, i, m) {
+  const X = x * CS, Y = y * CS, k = 1 - 0.3 * depthT(depth), xr = fogAll || (fogX > 0 && fogD[i] <= fogS + fogX);
+  const v = (hash(x * 3 + 11, y * 5 + 7) - 0.5) * 6, B = (xr ? FOG_XR : FOG_C)[fogBand(fogD[i])];
+  const col = (c, d = 0) => `rgb(${clamp((c[0] + v + d) * k, 0, 255) | 0},${clamp((c[1] + v + d) * k, 0, 255) | 0},${clamp((c[2] + v + d) * k, 0, 255) | 0})`;
+  wctx.fillStyle = col(B); wctx.fillRect(X, Y, CS, CS);
+  // a soft mottle: blotches of 2 px a shade lighter, joined across blocks by noise so it looks like haze, not tiles
+  wctx.fillStyle = col(B, 7);
+  for (let py = 0; py < 4; py++) for (let px = 0; px < 4; px++) if (vnoise((X + px * 2) * 0.09 + 300, (Y + py * 2) * 0.09) > 0.62) wctx.fillRect(X + px * 2, Y + py * 2, 2, 2);
+  // the edge of the light: lit rock next door spills a dither into this block, two art pixels deep
+  const lit = (xx, yy) => xx >= 0 && yy >= 0 && xx < cols && yy < rows && grid[yy * cols + xx] && fogD[yy * cols + xx] <= fogS;
+  const L = lit(x - 1, y), Rr = lit(x + 1, y), U = lit(x, y - 1), Dn = lit(x, y + 1);
+  if (L || Rr || U || Dn) {
+    wctx.fillStyle = col([96, 86, 76]);
+    for (let py = 0; py < 4; py++) for (let px = 0; px < 4; px++) {
+      const e = Math.min(L ? px : 9, Rr ? 3 - px : 9, U ? py : 9, Dn ? 3 - py : 9);
+      if (e === 0 ? ((px + py) & 1) === 0 : e === 1 ? ((px + py + y) & 3) === 0 : false) wctx.fillRect(X + px * 2, Y + py * 2, 2, 2);
+    }
+  }
+  // what the x-ray and the senses pick out
+  let g = null, pat = 1;
+  if (m === 3 && hash(x + 9, y + 3) > 0.5 && xraySees(i, 'gold')) g = [212, 160, 70];
+  else if (m === 6 && xraySees(i, 'gem')) g = [62, 200, 140];
+  else if (m === 7 && xraySees(i, 'gem')) g = [220, 52, 80];
+  else if (m === 8 && xraySees(i, 'bone')) { g = BONE; pat = 0; }
+  else if (m === 10 && xraySees(i, 'gas')) { g = [176, 188, 92]; pat = 2; }
+  else if (m === 11 && xraySees(i, 'water')) { g = [120, 170, 226]; pat = 2; }
+  if (g) {
+    wctx.fillStyle = `rgba(${g[0]},${g[1]},${g[2]},${pat === 0 ? 0.55 : pat === 2 ? 0.5 : 0.7})`;
+    for (let py = 0; py < 4; py++) for (let px = 0; px < 4; px++) {
+      const on = pat === 0 ? ((px + py) & 1) === 0 : pat === 2 ? ((px + 2 * py + x + y) % 3) === 0 : ((px + py) & 1) === 0 && !((px === 0 || px === 3) && (py === 0 || py === 3));
+      if (on) wctx.fillRect(X + px * 2, Y + py * 2, 2, 2);
+    }
+  }
+  if (geoAt && geoAt[i] && xraySees(i, 'geode')) fogGeodeMark(X, Y, 0);
+}
+// a geode seen by x-ray: a little ring of violet pixels round a dark core
+function fogGeodeMark(X, Y, lit) {
+  wctx.fillStyle = lit ? 'rgba(200,150,255,.85)' : 'rgba(186,140,246,.8)';
+  for (const [px, py] of [[1, 0], [2, 0], [0, 1], [3, 1], [0, 2], [3, 2], [1, 3], [2, 3]]) wctx.fillRect(X + px * 2, Y + py * 2, 2, 2);
+  wctx.fillStyle = 'rgba(30,16,46,.8)'; wctx.fillRect(X + 2, Y + 2, 4, 4);
+  wctx.fillStyle = 'rgba(240,220,255,.9)'; wctx.fillRect(X + 2, Y + 2, 2, 2);
+}
+// v61: geodes sit in the wall now (one or two per wall, in plain stone, never on the face), instead of a 1-in-450 roll
+// on every block broken: the same few per wall, but now there's something for the x-ray to find
+function placeGeodes(face0, bandX, floorTop) {
+  if (!geoAt || geoAt.length !== cols * rows) geoAt = new Uint8Array(cols * rows); else geoAt.fill(0);
+  let n = 1 + (Math.random() < 0.5 ? 1 : 0);
+  for (let tries = 0; n > 0 && tries < 400; tries++) {
+    const x = Math.floor(face0 + 3 + Math.random() * Math.max(1, bandX - face0 - 6)), y = 3 + Math.floor(Math.random() * Math.max(1, floorTop - 4)), i = y * cols + x;
+    if (grid[i] !== 1 || geoAt[i]) continue;
+    let ok = true; for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1; dx++) if (!grid[i + dy * cols + dx]) { ok = false; break; }
+    if (!ok) continue;
+    geoAt[i] = 1; n--;
+  }
+  geoFindsLeft = 0;
 }
 
 // ---------- the cave behind everything: chunky pixel rock with real light and shade ----------
@@ -836,6 +960,23 @@ const LADDERS = {
     { name: 'Rock vacuum', price: 350, em: 1, info: 'A nozzle on a hose that runs into the pouch. Hold it near loose rocks and they are sucked straight into the pouch.', R: 70, pow: 1 },
     { name: 'Turbo vacuum', price: 900, ru: 1, info: 'Sucks much harder, from further away.', R: 105, pow: 1.8 },
     { name: 'Gem filter', price: 1800, em: 3, ru: 2, info: 'A filter in the nozzle: only gold and gems get sucked up; plain rock stays where it is.', R: 125, pow: 2, filter: true }],
+  // v61: fog of war. Your light only reaches the outer rock; each lamp lights further in (S = extra blocks of light)
+  lamp: [
+    { name: 'Tallow candle', price: 25, info: 'A candle stub on your helmet. Your light reaches one block further into the rock.', S: 1 },
+    { name: 'Oil lantern', price: 80, info: 'Lights two blocks further in than bare eyes.', S: 2 },
+    { name: 'Carbide lamp', price: 220, em: 1, info: 'A hissing white flame: three blocks further in.', S: 3 },
+    { name: 'Helmet lamp', price: 520, ru: 1, info: 'A lamp with a polished reflector: four and a half blocks further in.', S: 4.5 },
+    { name: 'Arc lamp', price: 1200, em: 2, ru: 2, info: 'A crackling arc light: six blocks further in. Little stays hidden near the face.', S: 6 }],
+  // off the lantern: see some things through the dark (X = blocks past your light)
+  xray: [
+    { name: 'Ore glass', price: 300, em: 1, info: 'A tinted lens: gold and gems show through 3 blocks of the dark past your light.', X: 3 },
+    { name: 'X-ray goggles', price: 700, em: 2, info: 'Sees 5 blocks past your light, and now bones and geodes inside the rock too, even in rock you can see.', X: 5 },
+    { name: 'Deep goggles', price: 1500, ru: 2, info: 'Sees 9 blocks past your light.', X: 9 },
+    { name: "Seer's lens", price: 3000, em: 4, ru: 4, info: 'Sees right through the whole wall: every gold block, gem, bone and geode in it.', X: 99 }],
+  // off the carbide lamp: warnings about what's in the rock
+  senses: [
+    { name: 'Canary', price: 120, info: 'A canary in a little cage. Gas pockets (from depth 5) show through the dark anywhere in the wall.' },
+    { name: 'Dowsing rod', price: 260, em: 1, info: 'Water seeps (from depth 7) show through the dark anywhere in the wall too.' }],
   belt: [
     { name: 'Dynamite belt', price: 0, info: 'Carries 3 sticks.', slots: 3, R: 88 },
     { name: 'Bigger belt', price: 160, em: 1, info: 'Carries 4 sticks, and blasts are wider.', slots: 4, R: 100 },
@@ -973,7 +1114,7 @@ function sprStick() {
 const dyn = { mode: null, stick: null, match: null, blasts: [] }; // mode: null | 'stick' | 'match'
 try { const d = JSON.parse(localStorage.getItem('pickaxe-pit-save') || 'null'); if (d && Array.isArray(d.owned)) Object.assign(save, d); } catch (e) { }
 // levels: 0 = don't have it yet. Older saves: owning a tool means level 1; the old separate sieve becomes the shovel's sieve level.
-save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0, drill: 0, vacuum: 0 }, save.lv || {});
+save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0, drill: 0, vacuum: 0, lamp: 0, xray: 0, senses: 0 }, save.lv || {});
 if (save.owned.includes('sieve')) { save.lv.shovel = 3; if (!save.owned.includes('shovel')) save.owned.push('shovel'); save.owned = save.owned.filter(k => k !== 'sieve'); if (save.tool === 'sieve') save.tool = 'shovel'; }
 const lvOf = k => LADDERS[k][Math.max(0, (save.lv[k] || 1) - 1)];
 // Every hexagon has its own ranks: after unlocking a level you can top it up a few times, cheaper than the next level,
@@ -982,7 +1123,8 @@ const RANK = { pick: { n: 3, txt: '+8% hitting power', tot: r => `+${8 * r}% hit
   belt: { n: 2, txt: 'blasts 6 px wider', tot: r => `blasts ${6 * r} px wider` }, magnet: { n: 3, txt: 'pulls 15 px further', tot: r => `pulls ${15 * r} px further` },
   trade: { n: 3, txt: '+2% on every sale', tot: r => `+${2 * r}% on every sale` }, luck: { n: 3, txt: 'cracks start 25% more often', tot: r => `cracks start ${25 * r}% more often` },
   shovel: { n: 2, txt: '+4 rocks per scoop', tot: r => `+${4 * r} rocks per scoop` },
-  drill: { n: 3, txt: 'heats up 8% slower', tot: r => `heats up ${8 * r}% slower` }, vacuum: { n: 3, txt: 'reaches 12 px further', tot: r => `reaches ${12 * r} px further` }, chisel: { n: 2, txt: '+10% chisel force', tot: r => `+${10 * r}% chisel force` } };
+  drill: { n: 3, txt: 'heats up 8% slower', tot: r => `heats up ${8 * r}% slower` }, vacuum: { n: 3, txt: 'reaches 12 px further', tot: r => `reaches ${12 * r} px further` }, chisel: { n: 2, txt: '+10% chisel force', tot: r => `+${10 * r}% chisel force` },
+  lamp: { n: 3, txt: 'light reaches half a block further', tot: r => `light reaches ${r / 2} block${r > 2 ? 's' : ''} further` }, xray: { n: 3, txt: 'x-ray sees 1 block further', tot: r => `x-ray sees ${r} block${r > 1 ? 's' : ''} further` } };
 const rankMax = n => n && n.k && RANK[n.k] ? RANK[n.k].n : 1;
 const rankOf = n => (save.lv[n.k] || 0) >= n.lv ? 1 + ((save.rk || {})[n.id] || 0) : 0;
 const rankMemo = new Map(); // v49: rankSum ran per rock per physics step (string splits -> GC); cleared every step()
@@ -1426,7 +1568,6 @@ function damageCell(gx, gy, dmg, vx, vy) {
   if (m === 8) { const br = hp[i] <= 0; if (br) { grid[i] = 0; broken++; } boneHit(i, br); return br; }
   if (hp[i] <= 0) {
     grid[i] = 0; broken++;
-    if (m === 1 && geoFindsLeft > 0 && Math.random() < 1 / 450) geoFind(gx * CS + CS / 2, gy * CS + CS / 2); // v41: now and then a geode
     if (Math.random() < 0.6) spawnSmoke(gx * CS + CS / 2, gy * CS + CS / 2, 1);
     const gl = chiselling ? (save.lv.gold || 0) : 0; // the prospector's chisels get more out of gold and gems
     // v51 (Dexter: the chisel dropped too much): a plain chisel no longer splits gems, the prospector's splits one in four,
@@ -2205,6 +2346,9 @@ function placePiece(P, face0, bandX, floorTop, relaxed) {
 }
 const fossilOf = i => boneOf && boneOf[i] ? fossils[boneOf[i] - 1] : null;
 const BONE = [226, 212, 180], BONE_D = [168, 150, 118];
+// v60: a bone's condition as a colour: red at the crumbling point (35%), amber in the middle, green when perfect
+function condCol(cnd) { const t = clamp((cnd - 0.35) / 0.65, 0, 1), A = [226, 74, 52], B = [236, 184, 60], C = [96, 200, 96];
+  const m = t < 0.5 ? mixc(A, B, t * 2) : mixc(B, C, (t - 0.5) * 2); return m.map(v => Math.round(v)); }
 function boneCol(i, m) { // the colour of a bone block: pale, with darker detail; buried, it only tints the rock
   const f = fossilOf(i); const x = i % cols, y = (i / cols) | 0, v = (hash(x * 3 + 1, y * 7 + 2) - 0.5) * 12;
   const ch = f ? f.F.mask[y - f.y][x - f.x] : '#';
@@ -2310,7 +2454,7 @@ function drawFossilMarks() {
     ctx.font = '700 10px "Pixelify Sans", system-ui, sans-serif'; ctx.textAlign = 'center';
     const label = `${f.seen ? pieceLabel(f.F) : 'Fossil'} ${pct}%`, tw = ctx.measureText(label).width + 10;
     ctx.fillStyle = 'rgba(20,14,10,.75)'; rr(c.x - tw / 2, top - 9, tw, 20, 4); ctx.fill();
-    ctx.fillStyle = pct >= 90 ? '#b6f5a0' : pct >= 65 ? '#ffe08a' : '#ff9a7a'; ctx.fillText(label, c.x, top - 1);
+    { const cc = mixc(condCol(f.cond), [255, 255, 255], 0.35); ctx.fillStyle = `rgb(${cc[0] | 0},${cc[1] | 0},${cc[2] | 0})`; } ctx.fillText(label, c.x, top - 1); // v60: colour by condition
     ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(c.x - tw / 2 + 5, top + 6, tw - 10, 2);
     ctx.fillStyle = '#f3c25a'; ctx.fillRect(c.x - tw / 2 + 5, top + 6, (tw - 10) * f.loose, 2);
   }
@@ -2324,9 +2468,14 @@ function drawFossilMarks() {
       const cx = cx0 + (tx - cx0) * e, cy = cy0 + (ty - cy0) * e - Math.sin(e * Math.PI) * 60, x0 = cx - w * S / 2, y0 = cy - h * S / 2;
       ctx.globalAlpha = 1 - clamp((t - 1.35) / 0.25, 0, 1);
       if (go < 1) { const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(w, h) * S); g.addColorStop(0, `rgba(255,240,200,${0.35 * (1 - e)})`); g.addColorStop(1, 'rgba(255,240,200,0)'); ctx.fillStyle = g; ctx.fillRect(cx - Math.max(w, h) * S, cy - Math.max(w, h) * S, Math.max(w, h) * S * 2, Math.max(w, h) * S * 2); }
-      let n = 0;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; if (b.keep[n++] === '0') continue;
-        const v = (hash(x + 40, y + 40) - 0.5) * 14, B = ch === 'o' ? BONE_D : BONE; ctx.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; ctx.fillRect(x0 + x * S, y0 + y * S, S + 0.4, S + 0.4); }
+      // v60: as it lifts out of the wall the rock-dust falls off it: the blocky wall bone fades into the detailed
+      // museum piece (the same picture it lands as in the museum), so it never jumps from one to the other
+      const ga = ctx.globalAlpha, clean = clamp((t - 0.1) / 0.5, 0, 1); let n = 0;
+      if (clean < 1) { ctx.globalAlpha = ga * (1 - clean);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; if (b.keep[n++] === '0') continue;
+          const v = (hash(x + 40, y + 40) - 0.5) * 14, B = ch === 'o' ? BONE_D : BONE; ctx.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; ctx.fillRect(x0 + x * S, y0 + y * S, S + 0.4, S + 0.4); } }
+      if (clean > 0) { const cv = b.cv || (b.cv = muPieceSprite(P.sp, P, { m: b.keep })); ctx.globalAlpha = ga * clean; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, x0, y0, w * S, h * S); }
+      if (clean > 0 && clean < 1 && Math.random() < 0.5) spawnDust(x0 + Math.random() * w * S, y0 + Math.random() * h * S, 0, 40, 1, 'rgb(150,140,128)'); // the dust shaking off
       ctx.globalAlpha = 1;
     }
   }
@@ -3246,13 +3395,16 @@ const TREE_BRANCHES = [
   { k: 'trade', ang: 1.9, icon: 'coin', from: 'pouch:2' },
   { k: 'luck', ang: -0.62, icon: 'clover', from: 'pick:1' },
   { k: 'drill', ang: 0.62, icon: 'drill', from: 'pick:2' },
-  { k: 'vacuum', ang: -0.3, icon: 'vacuum', from: 'shovel:2' }
+  { k: 'vacuum', ang: -0.3, icon: 'vacuum', from: 'shovel:2' },
+  { k: 'lamp', ang: 2.64, icon: 'lamp', d0: 175 }, // v61: starts further out, in the gap between the belt and the magnet
+  { k: 'xray', ang: -3.1, icon: 'eye', from: 'lamp:2' },
+  { k: 'senses', ang: 1.5, icon: 'bird', from: 'lamp:3' }
 ];
 function treeBuild() {
   const N = [{ id: 'root', k: null, lv: 0, x: 0, y: 0, icon: 'fist', parent: null }];
   for (const b of TREE_BRANCHES) {
     const lad = LADDERS[b.k], ux = Math.cos(b.ang), uy = Math.sin(b.ang), nx = -uy, ny = ux;
-    const o = b.from ? N.find(n => n.id === b.from) : { x: 0, y: 0 }, d0 = b.from ? 130 : 110, step = b.from ? 105 : 100;
+    const o = b.from ? N.find(n => n.id === b.from) : { x: 0, y: 0 }, d0 = b.d0 || (b.from ? 130 : 110), step = b.from ? 105 : 100;
     lad.forEach((L, i) => {
       const d = d0 + i * step, wob = Math.sin((i + 1) * 1.3 + b.ang * 2) * (b.from ? 8 : 16);
       N.push({ id: `${b.k}:${i + 1}`, k: b.k, lv: i + 1, x: o.x + ux * d + nx * wob, y: o.y + uy * d + ny * wob, icon: b.icon, parent: i ? `${b.k}:${i}` : (b.from || 'root') });
@@ -3393,12 +3545,12 @@ function treeBuy(n) {
   const d = b.d;
   save.coins -= d.price || 0; save.emeralds = (save.emeralds || 0) - (d.em || 0); save.rubies = (save.rubies || 0) - (d.ru || 0);
   if (b.kind === 'rank') {
-    save.rk = save.rk || {}; save.rk[n.id] = (save.rk[n.id] || 0) + 1; persist(); updateHud(); buzz(40);
+    save.rk = save.rk || {}; save.rk[n.id] = (save.rk[n.id] || 0) + 1; persist(); updateHud(); buzz(40); rankMemo.clear(); if (n.k === 'lamp' || n.k === 'xray') fogRefresh();
     treeFlair(n, `${d.name} rank ${rankOf(n)}: ${RANK[n.k].txt}`, 0.8); treeInfo(); return;
   }
   if (b.kind === 'stick') { save.dynamite = (save.dynamite || 0) + 1; persist(); updateHud(); buzz(15); tree.pop[n.id] = 1.2; sfx('tick', 1, 0.02); sfx('unlock', 0.4, 0.05); treeFlair(n, null, 0.25); treeInfo(); return; }
   {
-    save.lv[n.k] = n.lv;
+    save.lv[n.k] = n.lv; if (n.k === 'lamp' || n.k === 'xray' || n.k === 'senses') fogRefresh();
     if (TOOLS[n.k]) { if (!save.owned.includes(n.k)) save.owned.push(n.k); save.tool = n.k; resetPick(); }
   }
   persist(); updateHud(); buzz(40);
@@ -3471,6 +3623,9 @@ function treeIcon(c, icon, r, col) {
   else if (icon === 'clover') { for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2 + Math.PI / 4); c.beginPath(); c.arc(0, -6, 4.5, 0, Math.PI * 2); c.fill(); c.restore(); } c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(3, 9, 7, 12); c.stroke(); }
   else if (icon === 'drill') { c.fillRect(-11, -8, 13, 8); c.fillRect(-7, 0, 5, 11); c.lineWidth = 3; c.beginPath(); c.moveTo(2, -4); c.lineTo(13, -4); c.stroke(); c.lineWidth = 1.4; for (let x = 4; x < 13; x += 3) { c.beginPath(); c.moveTo(x, -7); c.lineTo(x + 2, -1); c.stroke(); } }
   else if (icon === 'vacuum') { c.lineWidth = 4; c.beginPath(); c.moveTo(-8, -11); c.lineTo(4, 5); c.stroke(); c.beginPath(); c.moveTo(1, 7); c.lineTo(12, 1); c.lineTo(13, 10); c.closePath(); c.fill(); c.lineWidth = 2; c.beginPath(); c.moveTo(-8, -11); c.quadraticCurveTo(-16, -2, -12, 10); c.stroke(); }
+  else if (icon === 'lamp') { c.beginPath(); c.moveTo(-6, -8); c.lineTo(6, -8); c.lineTo(8, 8); c.lineTo(-8, 8); c.closePath(); c.stroke(); c.beginPath(); c.arc(0, -11, 4, Math.PI, 0); c.stroke(); c.beginPath(); c.moveTo(0, 5); c.quadraticCurveTo(-4, 0, 0, -5); c.quadraticCurveTo(4, 0, 0, 5); c.fill(); }
+  else if (icon === 'eye') { c.beginPath(); c.moveTo(-12, 0); c.quadraticCurveTo(0, -11, 12, 0); c.quadraticCurveTo(0, 11, -12, 0); c.closePath(); c.stroke(); c.beginPath(); c.arc(0, 0, 4.5, 0, Math.PI * 2); c.fill(); c.lineWidth = 1.4; for (const a of [-2.4, -1.57, -0.74]) { c.beginPath(); c.moveTo(Math.cos(a) * 12, Math.sin(a) * 12); c.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); c.stroke(); } }
+  else if (icon === 'bird') { c.beginPath(); c.ellipse(-1, 2, 8, 6, -0.2, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(6, -5, 4.5, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(10, -6); c.lineTo(14, -4); c.lineTo(10, -3); c.fill(); c.beginPath(); c.moveTo(-8, 4); c.lineTo(-14, 9); c.lineTo(-7, 8); c.fill(); }
   else if (icon === 'fist') { c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.stroke(); for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 5 - 2, -6); c.lineTo(i * 5 - 2, -1); c.stroke(); } }
   c.restore();
 }
@@ -4180,11 +4335,32 @@ function muBoard(c, sp, L, ch) {
     c.drawImage(cv, x, y, w * S, h * S);
     for (const f of [-0.22, 0.22]) { c.fillStyle = '#e6be62'; c.fillRect(R(L.ox + (P.x0 + w / 2) * S + f * w * S) - 2, y - 2, 6, 4); } // the hooks
   }
-  for (const P of found) { // a paper tag on a string with how much of it survived
-    const st = save.bones[P.id], w = P.mask[0].length, h = P.mask.length, tx = R(L.ox + (P.x0 + w) * S - 4), ty = R(L.oy + (P.y0 + h) * S - 6), t = `${Math.round(st.c * 100)}%`;
-    c.font = '700 9px "Pixelify Sans", system-ui, sans-serif'; const tw = R(c.measureText(t).width + 8);
-    c.fillStyle = '#20140a'; c.fillRect(tx - 1, ty - 1, tw + 2, 14); c.fillStyle = st.c >= 0.85 ? '#e9e0c2' : st.c >= 0.6 ? '#ddd0aa' : '#e8c2a8'; c.fillRect(tx, ty, tw, 12);
-    c.fillStyle = '#9a8a6a'; c.fillRect(tx, ty + 10, tw, 2); c.fillStyle = '#3a2410'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(t, tx + 4, ty + 6);
+  // v60 (Dexter: the % tags covered each other): each tag is placed where it overlaps no other tag (and no tag
+  // already placed), trying spots round its bone, then hangs from a thin string to the bone. Its paper is tinted from
+  // red (crumbling) through amber to green (perfect).
+  const tags = [], hit = (r) => tags.some(o => r.x < o.x + o.w + 3 && r.x + r.w + 3 > o.x && r.y < o.y + o.h + 3 && r.y + r.h + 3 > o.y);
+  c.font = '700 9px "Pixelify Sans", system-ui, sans-serif';
+  for (const P of found.slice().sort((p1, p2) => (p1.y0 + p1.mask.length) - (p2.y0 + p2.mask.length) || p1.x0 - p2.x0)) {
+    const st = save.bones[P.id], w = P.mask[0].length, h = P.mask.length, t = `${Math.round(st.c * 100)}%`, tw = R(c.measureText(t).width + 8), th = 12;
+    const ax = L.ox + (P.x0 + w * 0.75) * S, ay = L.oy + (P.y0 + h * 0.75) * S; // where the string ties on
+    const bL = L.ox + P.x0 * S, bR = L.ox + (P.x0 + w) * S, bT = L.oy + P.y0 * S, bB = L.oy + (P.y0 + h) * S;
+    const cand = [[bR - 4, bB - 6], [bR + 4, (bT + bB) / 2 - 6], [bL - tw - 4, bB - 6], [bR - tw, bB + 4], [bL, bB + 4], [bR + 4, bT], [bL - tw - 4, bT], [(bL + bR) / 2 - tw / 2, bT - th - 4]];
+    let best = null;
+    find: for (let ring = 0; ring < 6; ring++) for (const [x, y] of cand) for (const dy of ring ? [ring * 14, -ring * 14] : [0]) {
+      const r = { x: R(clamp(x, bx0 + 12, bx1 - 12 - tw)), y: R(clamp(y + dy, rail + 6, by1 - 12 - th)), w: tw, h: th };
+      if (!hit(r)) { best = r; break find; } }
+    if (!best) best = { x: R(clamp(bR - 4, bx0 + 12, bx1 - 12 - tw)), y: R(clamp(bB - 6, rail + 6, by1 - 12 - th)), w: tw, h: th };
+    tags.push(Object.assign(best, { t, cnd: st.c, ax, ay }));
+  }
+  for (const g of tags) { // strings first, so tags sit on top of them
+    const sx = clamp(g.ax, g.x, g.x + g.w), sy = clamp(g.ay, g.y, g.y + g.h), n = Math.ceil(Math.hypot(sx - g.ax, sy - g.ay) / 2);
+    c.fillStyle = 'rgba(220,205,170,.55)'; for (let k = 0; k <= n; k++) c.fillRect(R(g.ax + (sx - g.ax) * k / n), R(g.ay + (sy - g.ay) * k / n), 2, 2);
+    c.fillStyle = '#c9973d'; c.fillRect(R(g.ax) - 1, R(g.ay) - 1, 4, 4); }
+  for (const g of tags) {
+    const [pr, pg, pb] = condCol(g.cnd), paper = mixc([236, 228, 204], [pr, pg, pb], 0.55);
+    c.fillStyle = '#20140a'; c.fillRect(g.x - 1, g.y - 1, g.w + 2, g.h + 2); c.fillStyle = `rgb(${paper[0] | 0},${paper[1] | 0},${paper[2] | 0})`; c.fillRect(g.x, g.y, g.w, g.h);
+    c.fillStyle = `rgb(${pr},${pg},${pb})`; c.fillRect(g.x, g.y + g.h - 2, Math.max(2, R(g.w * g.cnd)), 2); // a strip as long as how much survived
+    c.fillStyle = '#2a1808'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(g.t, g.x + 4, g.y + 5);
   }
   c.restore(); c.textAlign = 'center'; c.textBaseline = 'middle';
 }
@@ -4216,11 +4392,9 @@ function muFlyPiece(c, sp, L, f, toCrate) {
   const cx = tx, cy = ty + (mu.h - ty + h * S) * (1 - e), sc = (1 + 0.35 * (1 - e)) * (toCrate ? 1 - u * 0.5 : 1), rot = 0.35 * (1 - e) * (P.k % 2 ? 1 : -1);
   c.save(); c.translate(cx, cy); c.rotate(rot); c.scale(sc, sc);
   const g = c.createRadialGradient(0, 0, 4, 0, 0, Math.max(w, h) * S * 0.8); g.addColorStop(0, `rgba(255,236,190,${0.35 * (1 - u * 0.6)})`); g.addColorStop(1, 'rgba(255,236,190,0)'); c.fillStyle = g; c.fillRect(-w * S, -h * S, w * S * 2, h * S * 2);
-  let n = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; const X = P.x0 + x, Y = P.y0 + y, i = Y * sp.w + X;
-    const kept = st.m[n++] !== '0', v = (hash(X * 3 + sp.w, Y * 7 + 2) - 0.5) * 12, under = Y + 1 >= sp.h || !sp.g[i + sp.w];
-    const B = kept ? (sp.far[i] ? [150, 136, 110] : under ? BONE_D : BONE) : (sp.far[i] ? [110, 110, 108] : [158, 156, 150]); c.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`;
-    c.fillRect((x - w / 2) * S, (y - h / 2) * S, S + 0.5, S + 0.5); }
+  // v60 (Dexter: pieces popped from blocky to detailed when they landed): the piece flies in as its finished,
+  // detailed self, the same picture it hangs as, so nothing changes when it settles
+  { const cv = muPieceSprite(sp, P, st); c.imageSmoothingEnabled = false; c.globalAlpha = 0.35; c.drawImage(silhouette(cv), -w * S / 2 + 4 * (1 - e), -h * S / 2 + 6 * (1 - e), w * S, h * S); c.globalAlpha = 1; c.drawImage(cv, -w * S / 2, -h * S / 2, w * S, h * S); }
   c.restore();
 }
 // the plaque, close up: the name, when it lived, a fact most people know and one even fans might not
@@ -5621,6 +5795,7 @@ navEl.addEventListener('click', () => { camTarget = camTarget < 0 ? 0 : -SW; });
   document.getElementById('devUp').addEventListener('click', () => go(1));
   document.getElementById('devGfx').addEventListener('click', () => { const order = ['auto', 'High', 'Medium', 'Low'], m = order[(order.indexOf(gfx.mode) + 1) % order.length];
     gfx.mode = m; save.gfx = m; persist(); gfx.stuck = 0; gfx.prev = null; gfx.slow = 0; gfx.upT = 0; if (m !== 'auto') gfxSet(GFX_NAME.indexOf(m)); else gfxSet(0); gfxUi(); });
+  document.getElementById('devFog').addEventListener('click', e => { fogOn = !fogOn; fogRefresh(); e.target.textContent = `Fog of war: ${fogOn ? 'on' : 'off'}`; });
   document.getElementById('devFps').addEventListener('click', e => { gfx.show = !gfx.show; document.getElementById('fps').hidden = !gfx.show; e.target.textContent = gfx.show ? 'Hide FPS' : 'Show FPS'; });
   gfxUi();
   document.getElementById('devAway').addEventListener('click', () => { if (!museumRate().perH) { const P = PIECES[0]; bankPiece(P, 0.9, '1'.repeat(P.n), depth); } wbCheck(5 * 3600000); });
@@ -6893,9 +7068,11 @@ function glint(x, y, a, col) {
   ctx.fillRect(cx - 2 * l, cy, 2 * (2 * l + 1), 2); ctx.fillRect(cx, cy - 2 * l, 2, 2 * (2 * l + 1)); ctx.globalAlpha = ga;
 }
 function drawGold() {
-  for (const g of gemSpots) { let n = 0; for (const i of g.cells) if (isGem(grid[i])) n++; if (n) gemRays(g.x, g.y, 52 + n * 9, g.seed, 1.3, g.m === 7); }
+  // v61: only what your light reaches shines; gold and gems the x-ray sees twinkle faintly through the dark
+  for (const g of gemSpots) { let n = 0, lit = 0; for (const i of g.cells) if (isGem(grid[i])) { n++; if (fogLit(i)) lit++; } if (lit) gemRays(g.x, g.y, 52 + n * 9, g.seed, 1.3, g.m === 7); }
   for (const g of goldCells) {
     if (!grid[g.i]) continue;
+    if (!fogLit(g.i)) { if (xraySees(g.i, 'gold')) { const a = Math.pow(Math.max(0, Math.sin(tNow * g.sp * 0.7 + g.ph)), 18); if (a > 0.05) { ctx.globalAlpha = 0.55; glint(g.x * CS + CS * 0.5, g.y * CS + CS * 0.5, a, g.ruby ? '#ffb0c0' : g.gem ? '#b0ffd8' : '#fff0c0'); ctx.globalAlpha = 1; } } continue; }
     const s = Math.sin(tNow * g.sp + g.ph), q = Math.round((s * 0.5 + 0.5) * 7); // v49: 8 steps of shimmer, colours made once
     ctx.fillStyle = GOLD_SHIM[g.ruby ? 2 : g.gem ? 1 : 0][q];
     ctx.fillRect(g.x * CS, g.y * CS, CS, CS);
@@ -7940,6 +8117,7 @@ function tick(now) {
   if (pick.tool === 'pick' && pick.heat > 0.9 && Math.random() < (pick.heat - 0.9) * 0.5) { const h = wpt(pick.Lg, 0); spawnSmoke(h.x, h.y - 3, 1); }
   shake *= Math.pow(0.0005, dt); hurtT = Math.max(0, hurtT - dt);
   if (dirty.size) {
+    fogStep();
     for (const key of dirty) drawCell(key % 65536, Math.floor(key / 65536));
     dirty.clear();
   }
@@ -8076,6 +8254,10 @@ setTimeout(() => wbCheck(), 700);
 
 // test hooks
 window.__pit = {
+  fog: () => { let lit = 0, dark = 0, xr = 0; for (let i = 0; i < grid.length; i++) if (grid[i]) { if (fogD[i] <= fogS) lit++; else { dark++; if (fogAll || fogD[i] <= fogS + fogX) xr++; } } return { on: fogOn, S: fogS, X: fogX, all: fogAll, lit, dark, xr, geodes: geoAt ? geoAt.reduce((a, v) => a + v, 0) : 0 }; },
+  fogToggle: (on) => { fogOn = on === undefined ? !fogOn : !!on; fogRefresh(); return fogOn; },
+  fogBench: (x0, y0, x1, y1) => { for (let y = Math.floor(y0 / CS); y <= Math.floor(y1 / CS); y++) for (let x = Math.floor(x0 / CS); x <= Math.floor(x1 / CS) && x < cols; x++) if (grid[y * cols + x] !== 9) { grid[y * cols + x] = 0; dirty.add(y * 65536 + x); } const t = performance.now(); fogStep(); const t1 = performance.now(); for (const key of dirty) drawCell(key % 65536, Math.floor(key / 65536)); dirty.clear(); return [+(t1 - t).toFixed(2), +(performance.now() - t1).toFixed(2)]; },
+  geoSpots: () => { const r = []; if (geoAt) for (let i = 0; i < geoAt.length; i++) if (geoAt[i]) r.push([(i % cols) * CS + CS / 2, ((i / cols) | 0) * CS + CS / 2]); return r; },
   pdbg: () => { const g = wpt(0, 0); return { ptrs: [pickPtr, turnPtr, grabPtr], aimA: +(pick.aim||0).toFixed(2), g: [g.x | 0, g.y | 0], f: fingerCur && [fingerCur.x | 0, fingerCur.y | 0], fsolid: fingerCur && solidPx(fingerCur.x, fingerCur.y), gsolid: solidPx(g.x, g.y), ghost: +(pick.ghost || 0).toFixed(2), touch: pick.touchAny, trap: +(pick.trapT || 0).toFixed(2), stuck: !!pick.stuck, held: pick.held, th: +pick.th.toFixed(2), v: [pick.vx | 0, pick.vy | 0] }; },
   crackOnly: (x, y) => { const p0 = pick.tool; pick.tool = 'pick'; fractureCrit(x, y, 1, true); pick.tool = p0; return fractures.length; },
   aim: () => ({ f: fingerCur && { x: fingerCur.x | 0, y: fingerCur.y | 0 }, held: pick.held, ptr: pickPtr }),
@@ -8137,7 +8319,7 @@ window.__pit = {
   insideKinds: () => rocks.filter(r => r.inside).map(r => r.ore ? 'gold' : r.gem ? 'gem' : r.mat === 2 ? 'dark' : 'stone'),
   muTray: (on) => { if (on) { const sp = SPECIES[mu.page]; mu.tray = { sp, t: 1, sel: null }; } else mu.tray = null; return !!mu.tray; },
   bones: () => ({ bones: save.bones, fresh: save.boneNew, done: save.boneDone }), pieceIds: () => PIECES.map(P => P.id), museum: () => ({ open: mu.open, page: mu.page, x: +mu.x.toFixed(3), sel: mu.sel && mu.sel.id, fly: mu.fly.length, hide: [...mu.hide], cheer: !!mu.cheer, plaque: !!mu.plaque }), museumOpen: (p) => museumOpen(p), museumLayout: (k) => { const sp = SPECIES[k == null ? mu.page : k], L = muLayout(sp); return { S: L.S, ox: L.ox, oy: L.oy, plaque: L.plaque, P: sp.P.map(P => ({ id: P.id, x: L.ox + (P.x0 + P.mask[0].length / 2) * L.S, y: L.oy + (P.y0 + P.mask.length / 2) * L.S })) }; }, givePiece: (id, cond, keep) => { const P = PIECE_BY[id]; return bankPiece(P, cond, keep || '1'.repeat(P.n), depth); }, sortOpen: () => sortOpen(), sortState: () => ({ open: so.open, n: so.items.length, where: so.items.reduce((a, it) => { const k = it.where || 'table'; a[k] = (a[k] || 0) + 1; return a; }, {}), q: so.open ? soQuote() : null }), sortAuto: (wrong) => { const L = soLayout(); for (const it of so.items) if (!it.where) soDrop(it, it.kind === 'stone' ? (wrong ? 'gold' : 'lava') : it.kind, L); }, sortItems: () => so.items.filter(it => !it.where).map(it => ({ kind: it.kind, x: +it.x.toFixed(1), y: +it.y.toFixed(1), r: +it.r.toFixed(1) })), sortLayout: () => soLayout(), sortClose: (s) => sortClose(s), clearBones: () => { save.bones = {}; save.boneNew = []; save.boneDone = {}; persist(); },
-  setLv: (k, n) => { save.lv[k] = n; persist(); updateHud(); },
+  setLv: (k, n) => { save.lv[k] = n; rankMemo.clear(); fogRefresh(); persist(); updateHud(); return n; },
   chiselCell: (gx, gy, k) => { chiselHit(gx * CS + CS / 2, gy * CS + CS / 2, 300, 0, 130 + k * 1000, matAt(gx * CS + CS / 2, gy * CS + CS / 2)); },
   cellMat: (gx, gy) => grid[gy * cols + gx],
   spawnOre: (x, y) => { chiselling = true; spawnRock(x, y, 0, 0, 3); chiselling = false; },
