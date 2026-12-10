@@ -275,7 +275,7 @@ body{position:relative}
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v59</div>
+  <div id="ver">v60</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span></div>
   <div id="tools" hidden></div>
@@ -2205,6 +2205,9 @@ function placePiece(P, face0, bandX, floorTop, relaxed) {
 }
 const fossilOf = i => boneOf && boneOf[i] ? fossils[boneOf[i] - 1] : null;
 const BONE = [226, 212, 180], BONE_D = [168, 150, 118];
+// v60: a bone's condition as a colour: red at the crumbling point (35%), amber in the middle, green when perfect
+function condCol(cnd) { const t = clamp((cnd - 0.35) / 0.65, 0, 1), A = [226, 74, 52], B = [236, 184, 60], C = [96, 200, 96];
+  const m = t < 0.5 ? mixc(A, B, t * 2) : mixc(B, C, (t - 0.5) * 2); return m.map(v => Math.round(v)); }
 function boneCol(i, m) { // the colour of a bone block: pale, with darker detail; buried, it only tints the rock
   const f = fossilOf(i); const x = i % cols, y = (i / cols) | 0, v = (hash(x * 3 + 1, y * 7 + 2) - 0.5) * 12;
   const ch = f ? f.F.mask[y - f.y][x - f.x] : '#';
@@ -2310,7 +2313,7 @@ function drawFossilMarks() {
     ctx.font = '700 10px "Pixelify Sans", system-ui, sans-serif'; ctx.textAlign = 'center';
     const label = `${f.seen ? pieceLabel(f.F) : 'Fossil'} ${pct}%`, tw = ctx.measureText(label).width + 10;
     ctx.fillStyle = 'rgba(20,14,10,.75)'; rr(c.x - tw / 2, top - 9, tw, 20, 4); ctx.fill();
-    ctx.fillStyle = pct >= 90 ? '#b6f5a0' : pct >= 65 ? '#ffe08a' : '#ff9a7a'; ctx.fillText(label, c.x, top - 1);
+    { const cc = mixc(condCol(f.cond), [255, 255, 255], 0.35); ctx.fillStyle = `rgb(${cc[0] | 0},${cc[1] | 0},${cc[2] | 0})`; } ctx.fillText(label, c.x, top - 1); // v60: colour by condition
     ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(c.x - tw / 2 + 5, top + 6, tw - 10, 2);
     ctx.fillStyle = '#f3c25a'; ctx.fillRect(c.x - tw / 2 + 5, top + 6, (tw - 10) * f.loose, 2);
   }
@@ -2324,9 +2327,14 @@ function drawFossilMarks() {
       const cx = cx0 + (tx - cx0) * e, cy = cy0 + (ty - cy0) * e - Math.sin(e * Math.PI) * 60, x0 = cx - w * S / 2, y0 = cy - h * S / 2;
       ctx.globalAlpha = 1 - clamp((t - 1.35) / 0.25, 0, 1);
       if (go < 1) { const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(w, h) * S); g.addColorStop(0, `rgba(255,240,200,${0.35 * (1 - e)})`); g.addColorStop(1, 'rgba(255,240,200,0)'); ctx.fillStyle = g; ctx.fillRect(cx - Math.max(w, h) * S, cy - Math.max(w, h) * S, Math.max(w, h) * S * 2, Math.max(w, h) * S * 2); }
-      let n = 0;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; if (b.keep[n++] === '0') continue;
-        const v = (hash(x + 40, y + 40) - 0.5) * 14, B = ch === 'o' ? BONE_D : BONE; ctx.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; ctx.fillRect(x0 + x * S, y0 + y * S, S + 0.4, S + 0.4); }
+      // v60: as it lifts out of the wall the rock-dust falls off it: the blocky wall bone fades into the detailed
+      // museum piece (the same picture it lands as in the museum), so it never jumps from one to the other
+      const ga = ctx.globalAlpha, clean = clamp((t - 0.1) / 0.5, 0, 1); let n = 0;
+      if (clean < 1) { ctx.globalAlpha = ga * (1 - clean);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; if (b.keep[n++] === '0') continue;
+          const v = (hash(x + 40, y + 40) - 0.5) * 14, B = ch === 'o' ? BONE_D : BONE; ctx.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; ctx.fillRect(x0 + x * S, y0 + y * S, S + 0.4, S + 0.4); } }
+      if (clean > 0) { const cv = b.cv || (b.cv = muPieceSprite(P.sp, P, { m: b.keep })); ctx.globalAlpha = ga * clean; ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, x0, y0, w * S, h * S); }
+      if (clean > 0 && clean < 1 && Math.random() < 0.5) spawnDust(x0 + Math.random() * w * S, y0 + Math.random() * h * S, 0, 40, 1, 'rgb(150,140,128)'); // the dust shaking off
       ctx.globalAlpha = 1;
     }
   }
@@ -4180,11 +4188,32 @@ function muBoard(c, sp, L, ch) {
     c.drawImage(cv, x, y, w * S, h * S);
     for (const f of [-0.22, 0.22]) { c.fillStyle = '#e6be62'; c.fillRect(R(L.ox + (P.x0 + w / 2) * S + f * w * S) - 2, y - 2, 6, 4); } // the hooks
   }
-  for (const P of found) { // a paper tag on a string with how much of it survived
-    const st = save.bones[P.id], w = P.mask[0].length, h = P.mask.length, tx = R(L.ox + (P.x0 + w) * S - 4), ty = R(L.oy + (P.y0 + h) * S - 6), t = `${Math.round(st.c * 100)}%`;
-    c.font = '700 9px "Pixelify Sans", system-ui, sans-serif'; const tw = R(c.measureText(t).width + 8);
-    c.fillStyle = '#20140a'; c.fillRect(tx - 1, ty - 1, tw + 2, 14); c.fillStyle = st.c >= 0.85 ? '#e9e0c2' : st.c >= 0.6 ? '#ddd0aa' : '#e8c2a8'; c.fillRect(tx, ty, tw, 12);
-    c.fillStyle = '#9a8a6a'; c.fillRect(tx, ty + 10, tw, 2); c.fillStyle = '#3a2410'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(t, tx + 4, ty + 6);
+  // v60 (Dexter: the % tags covered each other): each tag is placed where it overlaps no other tag (and no tag
+  // already placed), trying spots round its bone, then hangs from a thin string to the bone. Its paper is tinted from
+  // red (crumbling) through amber to green (perfect).
+  const tags = [], hit = (r) => tags.some(o => r.x < o.x + o.w + 3 && r.x + r.w + 3 > o.x && r.y < o.y + o.h + 3 && r.y + r.h + 3 > o.y);
+  c.font = '700 9px "Pixelify Sans", system-ui, sans-serif';
+  for (const P of found.slice().sort((p1, p2) => (p1.y0 + p1.mask.length) - (p2.y0 + p2.mask.length) || p1.x0 - p2.x0)) {
+    const st = save.bones[P.id], w = P.mask[0].length, h = P.mask.length, t = `${Math.round(st.c * 100)}%`, tw = R(c.measureText(t).width + 8), th = 12;
+    const ax = L.ox + (P.x0 + w * 0.75) * S, ay = L.oy + (P.y0 + h * 0.75) * S; // where the string ties on
+    const bL = L.ox + P.x0 * S, bR = L.ox + (P.x0 + w) * S, bT = L.oy + P.y0 * S, bB = L.oy + (P.y0 + h) * S;
+    const cand = [[bR - 4, bB - 6], [bR + 4, (bT + bB) / 2 - 6], [bL - tw - 4, bB - 6], [bR - tw, bB + 4], [bL, bB + 4], [bR + 4, bT], [bL - tw - 4, bT], [(bL + bR) / 2 - tw / 2, bT - th - 4]];
+    let best = null;
+    find: for (let ring = 0; ring < 6; ring++) for (const [x, y] of cand) for (const dy of ring ? [ring * 14, -ring * 14] : [0]) {
+      const r = { x: R(clamp(x, bx0 + 12, bx1 - 12 - tw)), y: R(clamp(y + dy, rail + 6, by1 - 12 - th)), w: tw, h: th };
+      if (!hit(r)) { best = r; break find; } }
+    if (!best) best = { x: R(clamp(bR - 4, bx0 + 12, bx1 - 12 - tw)), y: R(clamp(bB - 6, rail + 6, by1 - 12 - th)), w: tw, h: th };
+    tags.push(Object.assign(best, { t, cnd: st.c, ax, ay }));
+  }
+  for (const g of tags) { // strings first, so tags sit on top of them
+    const sx = clamp(g.ax, g.x, g.x + g.w), sy = clamp(g.ay, g.y, g.y + g.h), n = Math.ceil(Math.hypot(sx - g.ax, sy - g.ay) / 2);
+    c.fillStyle = 'rgba(220,205,170,.55)'; for (let k = 0; k <= n; k++) c.fillRect(R(g.ax + (sx - g.ax) * k / n), R(g.ay + (sy - g.ay) * k / n), 2, 2);
+    c.fillStyle = '#c9973d'; c.fillRect(R(g.ax) - 1, R(g.ay) - 1, 4, 4); }
+  for (const g of tags) {
+    const [pr, pg, pb] = condCol(g.cnd), paper = mixc([236, 228, 204], [pr, pg, pb], 0.55);
+    c.fillStyle = '#20140a'; c.fillRect(g.x - 1, g.y - 1, g.w + 2, g.h + 2); c.fillStyle = `rgb(${paper[0] | 0},${paper[1] | 0},${paper[2] | 0})`; c.fillRect(g.x, g.y, g.w, g.h);
+    c.fillStyle = `rgb(${pr},${pg},${pb})`; c.fillRect(g.x, g.y + g.h - 2, Math.max(2, R(g.w * g.cnd)), 2); // a strip as long as how much survived
+    c.fillStyle = '#2a1808'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(g.t, g.x + 4, g.y + 5);
   }
   c.restore(); c.textAlign = 'center'; c.textBaseline = 'middle';
 }
@@ -4216,11 +4245,9 @@ function muFlyPiece(c, sp, L, f, toCrate) {
   const cx = tx, cy = ty + (mu.h - ty + h * S) * (1 - e), sc = (1 + 0.35 * (1 - e)) * (toCrate ? 1 - u * 0.5 : 1), rot = 0.35 * (1 - e) * (P.k % 2 ? 1 : -1);
   c.save(); c.translate(cx, cy); c.rotate(rot); c.scale(sc, sc);
   const g = c.createRadialGradient(0, 0, 4, 0, 0, Math.max(w, h) * S * 0.8); g.addColorStop(0, `rgba(255,236,190,${0.35 * (1 - u * 0.6)})`); g.addColorStop(1, 'rgba(255,236,190,0)'); c.fillStyle = g; c.fillRect(-w * S, -h * S, w * S * 2, h * S * 2);
-  let n = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; const X = P.x0 + x, Y = P.y0 + y, i = Y * sp.w + X;
-    const kept = st.m[n++] !== '0', v = (hash(X * 3 + sp.w, Y * 7 + 2) - 0.5) * 12, under = Y + 1 >= sp.h || !sp.g[i + sp.w];
-    const B = kept ? (sp.far[i] ? [150, 136, 110] : under ? BONE_D : BONE) : (sp.far[i] ? [110, 110, 108] : [158, 156, 150]); c.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`;
-    c.fillRect((x - w / 2) * S, (y - h / 2) * S, S + 0.5, S + 0.5); }
+  // v60 (Dexter: pieces popped from blocky to detailed when they landed): the piece flies in as its finished,
+  // detailed self, the same picture it hangs as, so nothing changes when it settles
+  { const cv = muPieceSprite(sp, P, st); c.imageSmoothingEnabled = false; c.globalAlpha = 0.35; c.drawImage(silhouette(cv), -w * S / 2 + 4 * (1 - e), -h * S / 2 + 6 * (1 - e), w * S, h * S); c.globalAlpha = 1; c.drawImage(cv, -w * S / 2, -h * S / 2, w * S, h * S); }
   c.restore();
 }
 // the plaque, close up: the name, when it lived, a fact most people know and one even fans might not
