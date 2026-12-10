@@ -1,7 +1,7 @@
-// Copies the game (index.html plus icons and manifest) into www/, which Capacitor bundles into the apps.
+// Copies the game (index.html, css/, js/, icons and manifest) into www/, which Capacitor bundles into the apps.
 import { cpSync, rmSync, mkdirSync } from 'node:fs';
 rmSync('www', { recursive: true, force: true });
 mkdirSync('www');
 for (const f of ['index.html', 'manifest.webmanifest']) cpSync(f, `www/${f}`);
-cpSync('icons', 'www/icons', { recursive: true });
+for (const d of ['icons', 'css', 'js']) cpSync(d, `www/${d}`, { recursive: true });
 console.log('Copied the game into www/');
