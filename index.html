@@ -1687,6 +1687,7 @@ function damageCell(gx, gy, dmg, vx, vy) {
   hp[i] -= dmg;
   markDirty(gx, gy);
   if (m === 8) { const br = hp[i] <= 0; if (br) { grid[i] = 0; broken++; } boneHit(i, br); return br; }
+  if (m === 10 && gasOf) gasStruck(i, hp[i] <= 0);
   if (hp[i] <= 0) {
     grid[i] = 0; broken++;
     if (Math.random() < 0.6) spawnSmoke(gx * CS + CS / 2, gy * CS + CS / 2, 1);
@@ -7908,7 +7909,7 @@ function updateDust(dt) {
 // It drains off the floor toward the shop and slowly soaks away.
 const GAS_FROM = 5, WATER_FROM = 7;
 const pockets = [], gas = [], springs = [];
-let gasOf = null, water = null, wnx = null, wetN = 0, wT = 0, wFlip = 0, gasT = 0, springT = 0, gasHurtT = 0;
+let gasOf = null, water = null, wnx = null, wetN = 0, wT = 0, wFlip = 0, gasT = 0, gasNearT = 0, springT = 0, gasHurtT = 0;
 const waterIdx = (px, py) => { const x = Math.floor(px / CS), y = Math.floor(py / CS); return (x < 0 || y < 0 || x >= cols || y >= rows) ? -1 : y * cols + x; };
 const wetAt = (px, py) => { if (!wetN || !water) return 0; const i = waterIdx(px, py); return i < 0 ? 0 : water[i]; };
 function hazardArrays() { const N = cols * rows; gasOf = new Int16Array(N); water = new Float32Array(N); wnx = new Float32Array(N); }
@@ -7933,7 +7934,7 @@ function placeHazards(d, face0, bandX, floorTop) {
       if (cells.length >= 4) { made(cells, x, y); n--; }
     } };
   if (d >= GAS_FROM) place(Math.min(3, 1 + Math.floor((d - GAS_FROM) / 3)), 10, 2.2, 3.6, 4, floorTop - 4, (cells, x, y) => {
-    const P = { cells, amt: Math.min(36, Math.round(cells.length * 1.2)), max: 0, open: false, x: (x + 0.5) * CS, y: (y + 0.5) * CS, jet: null, jetAcc: 0, torch: -1, hole: 0 }; P.max = P.amt;
+    const P = { cells, amt: Math.min(36, Math.round(cells.length * 1.2)), max: 0, open: false, x: (x + 0.5) * CS, y: (y + 0.5) * CS, jet: null, jetAcc: 0, torch: -1, hole: 0, careless: false, fuse: false, near: 0, rad: Math.sqrt(cells.length) * CS * 0.6 }; P.max = P.amt;
     pockets.push(P); for (const i of cells) gasOf[i] = pockets.length; });
   if (d >= WATER_FROM) place(Math.min(3, 1 + Math.floor((d - WATER_FROM) / 3)), 11, 1.4, 2.4, 3, Math.max(5, floorTop * 0.55), cells => {
     springs.push({ cells, res: Math.min(46, cells.length * 4), open: false }); });
@@ -7950,11 +7951,22 @@ function gasTip(text) {
   const h = save.hz || (save.hz = {}); if ((h.gasTip || 0) >= 3) return; h.gasTip = (h.gasTip || 0) + 1; persist();
   popups.push({ x: camX + W / 2, y: H * 0.26, text, t: 0, big: true, life: 3.2 });
 }
+// v63 (Dexter): the pick and fists throw sparks, so smashing into gas rock itself sets the pocket off. The chisel and the
+// drill make a clean little hole instead: the gas jets out, and a match flares it off safely.
+let fireDmg = false; // set while flame or a blast is doing the damage, not your tool
+function gasStruck(i, broke) {
+  if (fireDmg) return;
+  const P = pockets[gasOf[i] - 1]; if (!P || P.amt <= 0) return;
+  const clean = chiselling || pick.tool === 'chisel' || pick.tool === 'drill';
+  if (!clean && broke) P.careless = true;
+  if (!clean && !P.open) gasTip('Gas rock! Pick sparks set it off. Chisel a small hole, then light the jet with a match');
+}
 function ventPocket(P) {
   P.amt = 0;
   for (const i of P.cells) { gasOf[i] = 0; if (grid[i] === 10) { grid[i] = 1; markDirty(i % cols, (i / cols) | 0); } }
-  P.jet = null; P.torch = -1;
-  popups.push({ x: P.x, y: P.y - 16, text: 'Pocket vented', t: 0 });
+  const flared = P.torch >= 0; P.jet = null; P.torch = -1;
+  popups.push({ x: P.x, y: P.y - 16, text: flared ? 'Flared off safely' : 'Pocket vented', t: 0, big: flared });
+  if (flared) { sfx('fizz', 1, 0.2); spawnSmoke(P.x, P.y, 4); }
   updateHud();
 }
 // the whole pocket goes up at once: a blast scaled by how much gas was still in it (v63: bigger, with a fireball)
@@ -7978,7 +7990,7 @@ function gasBlast(x, y, R, fill) {
   for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
     if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
     const i = gy * cols + gx, d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y);
-    if (grid[i] === 8) { if (d < R * 1.5) damageCell(gx, gy, 0.5 * (1 - d / (R * 1.5)) * MAT[8].hp, 0, 0); continue; } // the shock cracks bone
+    if (grid[i] === 8) { if (d < R * 1.8) damageCell(gx, gy, 0.85 * (1 - d / (R * 1.8)) * MAT[8].hp, 0, 0); continue; } // the shock cracks bone (v63: harder and farther)
     if (d < R * (0.62 + 0.35 * vnoise(gx * 0.45 + x, gy * 0.45))) breakLoose(i, 0.25);
     if (water && water[i] && d < R) { water[i] *= 0.3; }
   }
@@ -7986,7 +7998,7 @@ function gasBlast(x, y, R, fill) {
     const kick = (1 - d / (R * 2)) * 900 * DT; r.sl = false; r.held = false; r.px = r.x - dx / d * kick; r.py = r.y - dy / d * kick - 200 * DT * (1 - d / (R * 2)); }
   { const g = wpt(0, 0), d = Math.hypot(g.x - x, g.y - y), t = wpt(pick.tipLoc.a, pick.tipLoc.b), d2 = Math.hypot(t.x - x, t.y - y);
     if (Math.min(d, d2) < R * 1.5) knockTool(1 - Math.min(d, d2) / (R * 1.5)); }
-  if (bag.cen) { const dx = bag.cen.x - x, dy = bag.cen.y - y, d = Math.hypot(dx, dy); if (d < R * 1.6 && d > 1) { const k = 1 - d / (R * 1.6), kick = k * 500 * DT; if (bag.carry !== null) { bag.carry = null; bag.carryAt = null; bag.carryIdx = null; } bag.moved = true;
+  if (bag.cen) { const dx = bag.cen.x - x, dy = bag.cen.y - y, d = Math.hypot(dx, dy); if (d < R * 2.2 && d > 1) { const k = 1 - d / (R * 2.2), kick = k * 700 * DT; if (bag.carry !== null) { bag.carry = null; bag.carryAt = null; bag.carryIdx = null; } bag.moved = true;
       for (const q of bag.pts) { q.px = q.x - dx / d * kick; q.py = q.y - dy / d * kick; } for (const r of rocks) if (r.inside) { r.px = r.x - dx / d * kick; r.py = r.y - dy / d * kick; } } }
   spawnSparks(x, y, 0, -300, 40, true); spawnSparks(x, y, 0, 300, 20, false);
   // v63: a rolling fireball: burning gas thrown out in a ring and a hot core that billows up, then smoke
@@ -8010,21 +8022,21 @@ function igniteGas(p) {
   if (p.fx) return;
   // a flash of flame where the puff was: it scorches the rock it touches and throws what's loose
   const R = p.r + 5, cx = Math.floor(p.x / CS), cy = Math.floor(p.y / CS), cr = Math.ceil(R / CS);
-  for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) if (Math.hypot(gx * CS + CS / 2 - p.x, gy * CS + CS / 2 - p.y) < R) damageCell(gx, gy, 0.35, 0, -100);
+  fireDmg = true; for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) if (Math.hypot(gx * CS + CS / 2 - p.x, gy * CS + CS / 2 - p.y) < R) damageCell(gx, gy, 0.35, 0, -100); fireDmg = false;
   for (const r of rocks) { if (r.inside) continue; const dx = r.x - p.x, dy = r.y - p.y, d = Math.hypot(dx, dy); if (d > 34 || d < 1) continue; const kick = (1 - d / 34) * 300 * DT; r.sl = false; r.px = r.x - dx / d * kick; r.py = r.y - dy / d * kick - 60 * DT; }
   const g = wpt(0, 0), t = wpt(pick.tipLoc.a, pick.tipLoc.b);
   if (Math.hypot(g.x - p.x, g.y - p.y) < p.r + 16 || Math.hypot(t.x - p.x, t.y - p.y) < p.r + 12) knockTool(0.5);
   for (const P of pockets) if (P.amt > 0 && P.open) {
     // v63: a jetting pocket catches at its hole and roars as a torch for a moment, then the flame gets inside: boom
-    if (P.torch >= 0) continue; // already roaring: it goes off when the torch is done
+    if (P.torch >= 0) continue; // already flaring
     if (P.jet) { if (P.torch < 0 && Math.hypot(p.x - P.jet.x, p.y - P.jet.y) < P.jet.reach + p.r + 10) torchOn(P); continue; }
     for (const i of P.cells) { const dx = (i % cols) * CS + CS / 2 - p.x, dy = ((i / cols) | 0) * CS + CS / 2 - p.y; if (dx * dx + dy * dy < (p.r + 10) ** 2) { setTimeout(() => pocketBlow(P), 90); break; } }
   }
   shake = Math.min(10, shake + 1.2); sfx('whoomph', 0.6, 0.06);
 }
 function torchOn(P) {
-  P.torch = 0.6 + 0.5 * (P.amt / (P.max || 1)); sfx('whoomph', 1, 0.05); sfx('ignite', 1, 0.1); shake = Math.min(12, shake + 4); buzz(60);
-  popups.push({ x: P.jet.x, y: P.jet.y - 18, text: 'It caught!', t: 0, big: true });
+  P.torch = 1; sfx('whoomph', 1, 0.05); sfx('ignite', 1, 0.1); shake = Math.min(12, shake + 4); buzz(60);
+  popups.push({ x: P.jet.x, y: P.jet.y - 18, text: 'Flaring it off', t: 0, big: true });
 }
 // a blast nearby (dynamite) sets off every pocket it reaches and every puff in the air round it
 function gasNearBlast(x, y, R) {
@@ -8052,24 +8064,24 @@ function gasTick(dt) {
         let ox = 0, oy = 0; for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; if (!solidPx(hx + Math.cos(a) * 10, hy + Math.sin(a) * 10)) { ox += Math.cos(a); oy += Math.sin(a); } }
         ux = ox; uy = oy; ul = Math.hypot(ux, uy) || 1; if (ul < 0.01) { ux = 0; uy = -1; ul = 1; } }
       ux /= ul; uy /= ul;
-      if (!P.open) { P.open = true; sfx('hiss', 1.4, 0.3); gasTip(!(save.hz && save.hz.gasTip) ? 'Gas under pressure! A match lights the jet, or let it run out' : 'Gas! Keep sparks away'); }
+      if (!P.open) { P.open = true; sfx('hiss', 1.4, 0.3); gasTip(!(save.hz && save.hz.gasTip) ? 'Gas! Light the jet with a match to flare it off safely' : 'Gas! Keep sparks away'); }
       P.hole = holes;
       const press = P.amt / (P.max || 1);
-      if (holes <= 3 + (P.cells.length > 30 ? 1 : 0) || (P.torch >= 0 && P.jet)) {
+      if (P.careless || (holes > 3 + (P.cells.length > 30 ? 1 : 0) && !(P.torch >= 0 && P.jet))) {
+        // smashed into, or broken wide open: the sparks are already in it
+        if (!P.fuse) { P.fuse = true; P.jet = null; sfx('hiss', 1.6, 0.05); popups.push({ x: hx, y: hy - 14, text: 'Hssss...', t: 0, big: true }); setTimeout(() => pocketBlow(P), 280); }
+        continue;
+      }
+      {
         // the pressure behind the hole sets the speed and reach of the jet
         const sp = 170 + 380 * press;
         P.jet = { x: hx + ux * 3, y: hy + uy * 3, ux, uy, sp, press, reach: sp * 0.3 + 10 };
-      } else {
-        P.jet = null;
-        // broken wide open: it all comes out in a rush
-        const n = Math.min(P.amt, 1 + Math.round(3 * press));
-        for (let k = 0; k < n; k++) { const a = Math.atan2(uy, ux) + (Math.random() - 0.5) * 1.6, v = 80 + 200 * press * Math.random();
-          gasPuff(hx + (Math.random() - 0.5) * 8, hy + (Math.random() - 0.5) * 8, Math.cos(a) * v, Math.sin(a) * v - 10, false, { jet: true, r: 5 + Math.random() * 4 }); P.amt--; }
-        sfx('hiss', 1, 0.2);
-        if (P.amt <= 0) ventPocket(P);
       }
     }
   }
+  // v63: a closed pocket gives itself away when your tool gets close: a faint hiss and a shimmer over the gas rock
+  if (pockets.length && (gasNearT -= dt) <= 0) { gasNearT = 0.25; const t = wpt(pick.tipLoc.a, pick.tipLoc.b);
+    for (const P of pockets) { const n = P.amt > 0 && !P.open && Math.hypot(t.x - P.x, t.y - P.y) < P.rad + 30; P.near = n ? Math.min(1, P.near + 0.5) : Math.max(0, P.near - 0.25); if (n && Math.random() < 0.3) sfx('hiss', 0.25, 1); } }
   // the jets themselves run every frame: a steady stream of fast, thin gas that slows and spreads as it goes
   for (const P of pockets) {
     const J = P.jet; if (!J || P.amt <= 0) continue;
@@ -8079,7 +8091,7 @@ function gasTick(dt) {
     while (P.jetAcc >= 1) {
       P.jetAcc--; const a = Math.atan2(J.uy, J.ux) + (Math.random() - 0.5) * 0.16, v = J.sp * (0.85 + Math.random() * 0.3);
       gasPuff(J.x, J.y, Math.cos(a) * v, Math.sin(a) * v, torch, torch ? { jet: true, r: 4 + Math.random() * 2, r1: 10 + Math.random() * 5, bl: 0.45 + Math.random() * 0.25 } : { jet: true, r: 2.5 + Math.random() * 1.5, r1: 7 + Math.random() * 5, life: 2.5 + Math.random() * 2 });
-      P.amt -= 0.09;
+      P.amt -= torch ? 0.22 : 0.09;
     }
     // it pushes loose rocks along
     const R = J.reach;
@@ -8089,11 +8101,9 @@ function gasTick(dt) {
     if (Math.random() < dt * 8) sfx('hiss', 0.5 + press, 0.12);
     if (torch) {
       // a roaring torch: it scorches the rock it plays on, then the flame gets back into the pocket
-      P.torch -= dt;
-      if (Math.random() < dt * 10) { const t = R * (0.5 + Math.random() * 0.5), x = J.x + J.ux * t, y = J.y + J.uy * t; const gx = Math.floor(x / CS), gy = Math.floor(y / CS); if (solidCell(gx, gy)) damageCell(gx, gy, 0.3, J.ux * 60, J.uy * 60); }
+      if (Math.random() < dt * 10) { const t = R * (0.5 + Math.random() * 0.5), x = J.x + J.ux * t, y = J.y + J.uy * t; const gx = Math.floor(x / CS), gy = Math.floor(y / CS); if (solidCell(gx, gy) && grid[gy * cols + gx] !== 10) { fireDmg = true; damageCell(gx, gy, 0.3, J.ux * 60, J.uy * 60); fireDmg = false; } }
       if (Math.random() < dt * 14) sfx('whoomph', 0.35, 0.08);
       if (fxQ()) { if (!P.tg || !glows.includes(P.tg)) { P.tg = { x: 0, y: 0, R: 0, t: 0, life: 0.2, col: RAY_C.au[1] }; glows.push(P.tg); } P.tg.t = 0.06 * Math.random(); P.tg.x = J.x + J.ux * R * 0.35; P.tg.y = J.y + J.uy * R * 0.35; P.tg.R = 24 + R * 0.45; }
-      if (P.torch <= 0) { P.torch = -1; pocketBlow(P); continue; }
     }
     if (P.amt <= 0) ventPocket(P);
   }
@@ -8169,6 +8179,10 @@ function drawGas() {
 // v63: the core of a jet: a tight stream of 2 px blocks out of the hole, flickering, paler and wider as it goes;
 // a torch is the same stream in white-yellow-orange
 function drawJets() {
+  for (const P of pockets) if (P.near > 0 && P.amt > 0) { // the shimmer over a closed pocket you're close to
+    ctx.fillStyle = `rgba(226,240,150,${(0.5 * P.near).toFixed(2)})`;
+    for (const i of P.cells) { if (grid[i] !== 10 || !fogLit(i) || hash(i, Math.floor(tNow * 6)) > 0.35) continue; const x = (i % cols) * CS, y = ((i / cols) | 0) * CS - ((tNow * 8 + i) % 6);
+      ctx.fillRect(x + 2 + Math.round(Math.sin(tNow * 5 + i) * 1) * 2, Math.round(y / 2) * 2, 2, 2); } }
   for (const P of pockets) {
     const J = P.jet; if (!J || P.amt <= 0) continue;
     const torch = P.torch >= 0, L = J.reach * (0.8 + 0.2 * Math.random()), n = Math.round(L / 2);
@@ -8934,6 +8948,7 @@ window.__pit = {
     if (wide) for (const i of P.cells.slice(0, 8)) { grid[i] = 0; markDirty(i % cols, (i / cols) | 0); }
     return { x: (best % cols) * CS, y: y * CS, n: out.length, px: P.x | 0, py: P.y | 0 }; },
   gasLight: (k = 0) => { const P = pockets[k]; if (!P || !P.jet) return false; const J = P.jet; for (const p of gas) if (p.burn < 0 && Math.hypot(p.x - J.x, p.y - J.y) < J.reach) { igniteGas(p); return true; } return false; },
+  gasSmash: (k = 0, tool = 'pick') => { const P = pockets[k]; const i = P.cells[0]; const t0 = pick.tool; pick.tool = tool; damageCell(i % cols, (i / cols) | 0, 1e6, 0, 0); pick.tool = t0; return P.careless; },
   gasJets: () => pockets.map(P => P.jet ? { press: +P.jet.press.toFixed(2), reach: P.jet.reach | 0, torch: +P.torch.toFixed(2), amt: +P.amt.toFixed(1), ux: +P.jet.ux.toFixed(2), uy: +P.jet.uy.toFixed(2) } : { amt: +P.amt.toFixed(1), open: P.open, hole: P.hole }),
   gemSpotsAt: () => gemSpots.map(g => [g.x | 0, g.y | 0, g.m]), goldSpotsAt: () => goldSpots.map(g => [g.x | 0, g.y | 0, g.cells.length]), view: () => ({ W, H, vs, vox, voy, camX, DPR }),
   geoSpots: () => { const r = []; if (geoAt) for (let i = 0; i < geoAt.length; i++) if (geoAt[i]) r.push([(i % cols) * CS + CS / 2, ((i / cols) | 0) * CS + CS / 2]); return r; },
