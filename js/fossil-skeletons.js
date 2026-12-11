@@ -459,6 +459,8 @@ const ERAS = [
   { name: 'Devonian', from: 12, ids: ['tiktaalik', 'dunkleosteus'] },
   { name: 'Ordovician', from: 13, ids: ['sacabambaspis'] }
 ];
+// v64: depth ranges for the eras are set in fossil-wall.js, once the pieces are laid out one site per depth
+let SITE_N = ERAS.reduce((a, E) => a + E.ids.length, 0);
 const eraOfDepth = d => { let e = ERAS[0]; for (const E of ERAS) if (d >= E.from) e = E; return e; };
 // the finished skeleton for the museum: the same drawing at 3 pixels a block, shaded like the geode art
 function skelArt(sp, R = 3) {

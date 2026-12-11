@@ -480,7 +480,7 @@ function render() {
   ctx.globalAlpha = 1;
   if (camX < -0.5 && !depthSlide) drawShopFront();
   drawFractures();
-  if (camX > -SW + 0.5 && !depthSlide) drawFossilMarks();
+  if (camX > -SW + 0.5 && !depthSlide) { drawFossilMarks(); drawBoneSense(); }
   drawFx(); if (camX > -SW + 0.5) { drawGas(); drawJets(); } drawGeoFly();
   if (!dyn.mode) { drawHose(); drawTool(); }
   drawItems();

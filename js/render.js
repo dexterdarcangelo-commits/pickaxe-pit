@@ -81,10 +81,15 @@ function drawPick() {
   if (skin && skin.molten) hd = hd.map(c => mixc(c, [255, 140, 30], 0.15 + 0.15 * q4(0.5 + 0.5 * Math.sin(tNow * 5))));
   if (skin && skin.voidy) hd = hd.map(c => mixc(c, [150, 90, 255], 0.1 + 0.12 * q4(0.5 + 0.5 * Math.sin(tNow * 2.3))));
   const hl = pick.locked ? 0.15 + 0.35 * q4(0.5 + 0.5 * Math.sin(tNow * 9)) : 0;
-  const S = sprGet('pick:' + Math.round(pick.Lg) + ':' + Math.round(pick.hw) + ':' + hd.join('/') + ':' + hl, () => sprPick(hd, hl));
+  // v64: the gilded and glass picks catch the light: a band of shine sweeps across the head every couple of seconds
+  let sh = -1; if (skin && skin.shine) { const per = skin.glass ? 3.4 : 2.4, ph = (tNow % per) / per; if (ph < 0.4) sh = Math.round(ph / 0.4 * 12) / 12; }
+  const glass = !!(skin && skin.glass && heat < 0.3);
+  const S = sprGet('pick:' + Math.round(pick.Lg) + ':' + Math.round(pick.hw) + ':' + hd.join('/') + ':' + hl + ':' + sh + ':' + glass, () => sprPick(hd, hl, sh, glass));
   const B2 = wpt(Lg, hw * 0.3);
   if (heat > 0.15) { const rg = ctx.createRadialGradient(B2.x, B2.y, 2, B2.x, B2.y, 20 + heat * 26); rg.addColorStop(0, `rgba(255,70,20,${heat * 0.6})`); rg.addColorStop(1, 'rgba(255,70,20,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(B2.x, B2.y, 20 + heat * 26, 0, Math.PI * 2); ctx.fill(); }
+  if (glass) drawGlassUnder(S, Gp.x, Gp.y, pick.th);
   drawSprite(ctx, S, Gp.x, Gp.y, pick.th);
+  if (sh > 0.3 && sh < 0.7 && skin.shine && !glass && Math.random() < 0.15) { const q = P(Lg + (Math.random() - 0.5) * thk * 2, -hf * Math.random()); spawnSparks(q[0], q[1], 0, -20, 1, true); } // the gold glints as the shine passes
   if (skin && skin.molten && Math.random() < 0.06) spawnSparks(tipP[0], tipP[1], 0, -80, 1, true);
   if (skin && skin.sparkle && Math.random() < 0.05) { const q = P(Lg + (Math.random() - 0.5) * thk * 2, -hf * Math.random()); spawnSparks(q[0], q[1], 0, -30, 1, false); }
   ctx.restore();

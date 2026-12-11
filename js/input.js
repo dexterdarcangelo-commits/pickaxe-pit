@@ -226,7 +226,7 @@ function buildWheel() {
   const n = save.dynamite || 0, st = dyn.stick, waiting = st && st.planted && st.fuse < 0;
   if (n > 0 || waiting) items.push({ k: 'dyn', label: waiting ? 'Match' : 'Dynamite', icon: waiting ? 'match' : 'stick', on: !!dyn.mode && !(dyn.mode === 'match' && !waiting), badge: waiting ? undefined : n, match: waiting });
   // v63: free matches whenever there's gas in the wall, to light it on purpose
-  let gasHere = false; try { gasHere = pockets.some(P => P.amt > 0); } catch (e) { } // (pockets is set up further down the script)
+  let gasHere = false; try { gasHere = pockets.some(P => P.amt > 0) || gasSum > GAS_IGN; } catch (e) { } // (pockets is set up further down the script)
   if (!waiting && (gasHere || dyn.mode === 'match')) items.push({ k: 'match', label: 'Match', icon: 'match', on: dyn.mode === 'match' });
   const sig = JSON.stringify(items);
   if (belt.dataset.sig === sig && !beltBump) return; // nothing changed: leave the buttons alone so a press isn't cut short

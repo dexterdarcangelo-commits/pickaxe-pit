@@ -150,7 +150,7 @@ function setDepth(d, slide, carryBag) {
     if (dyn.stick && dyn.stick.planted && dyn.stick.fuse < 0) save.dynamite = Math.min(dynMax(), (save.dynamite || 0) + 1);
     dyn.stick = null; dyn.match = null; dyn.mode = null; if (typeof updateHud === 'function' && W) setTimeout(updateHud, 0);
   }
-  depth = d; genGrid(d); save.depth = d; persist(); buildBg();
+  depth = d; genGrid(d); save.depth = d; save.deep = Math.max(save.deep || 1, d); persist(); buildBg();
   wctx.clearRect(0, 0, cols * CS, rows * CS);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) drawCell(x, y);
   dirty.clear();
