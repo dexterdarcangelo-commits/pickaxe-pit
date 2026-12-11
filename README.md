@@ -75,25 +75,6 @@
 
 No accounts, no ads, no personal data. Your save stays on your device. See the [privacy note](PRIVACY.md).
 
-## For the developer: play-time stats
-
-The game always keeps a local play-time log, shown in **Settings** (the wooden sign in the shop) and under **Dev → Play stats**: days played, sessions, average and longest session, and whether this device came back the next day and on day 7.
-
-To see the same numbers for **all players**, switch on anonymous statistics:
-
-1. Sign up at [aptabase.com](https://aptabase.com) (free up to 20,000 events a month) and create an app.
-2. Copy its App Key (it looks like `A-EU-1234567890`; app keys are meant to be public).
-3. In `js/meta.js`, set `const ANALYTICS_KEY = 'A-EU-…';` and push. Until then the game sends nothing.
-
-Reading the numbers in the Aptabase dashboard:
-
-- **Session length:** the `session` event, `seconds` and `length` properties.
-- **Next-day return (D1):** `day_active` events with `day = 1`, divided by `first_open` events with `kind = new` from the day before. Day 7 works the same way with `day = 7`.
-- **Tutorial funnel:** `tutorial` events by `step` and `result`.
-- **How deep people get:** `depth` events.
-
-Your own testing is marked as debug data (kept apart in the dashboard) whenever the Dev panel is open or the game runs from localhost.
-
 ## How to play on your phone
 
 ### Android
@@ -112,7 +93,7 @@ You can also skip the APK: open the [browser version](https://dexterdarcangelo-c
 2. Tap the **Share** button, then **Add to Home Screen**.
 3. Open **Pickaxe Pit** from your home screen and turn the phone sideways.
 
-It opens without Safari's bars, works offline after the first load, and keeps its own save. There is no App Store version yet (see below).
+It opens without Safari's bars, works offline after the first load, and keeps its own save. There is no App Store version.
 
 ## For developers
 
@@ -136,6 +117,6 @@ cd android && ./gradlew assembleRelease
 
 **Build the iOS app** needs a Mac with Xcode 27 or newer: run `npm ci && npm run sync`, open `ios/App/App.xcodeproj` in Xcode, pick your team under Signing, and run it on your phone. A free Apple ID can install it on your own phone for 7 days at a time; the App Store or TestFlight needs a paid Apple Developer account.
 
-**Signing.** APKs are signed with `android/pickaxe-pit-public.keystore`, a key that is public on purpose so every build installs over the last one. Before sharing widely or going to Google Play, make a private key and add it as the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; the workflow uses it automatically. Switching keys means players uninstall once.
+**Signing.** APKs are signed with `android/pickaxe-pit-public.keystore`, a key that is public on purpose so every build installs over the last one. If the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set, the workflow signs with that key instead.
 
 The bundled Pixelify Sans font is under the SIL Open Font License.

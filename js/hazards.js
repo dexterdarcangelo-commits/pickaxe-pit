@@ -44,7 +44,7 @@ function placeHazards(d, face0, bandX, floorTop) {
     springs.push({ cells, res: Math.min(46, cells.length * 4), open: false }); });
 }
 // ---- gas ----
-// v64 (Dexter): a punctured pocket just keeps leaking. What leaks out hangs in the dug-out rock as a cloud (gasF: how
+// v64: a punctured pocket just keeps leaking. What leaks out hangs in the dug-out rock as a cloud (gasF: how
 // much gas each open block holds) that rises and spreads to fill the space. ANY spark lights it: the pick's or the
 // drill's sparks, a match, a fuse, dynamite. A thin cloud only flares off with a whoosh, but once a cloud holds
 // GAS_BOOM or more it all goes up, and the blast leaves nothing but plain grey rock. Nothing blows by itself any more:
@@ -472,7 +472,7 @@ function waterStep() {
 }
 // a rock or tool plunging in throws up a few droplets
 function splash(x, y, k) { spawnDust(x, y, 0, -120, 3 + (k * 6 | 0), 'rgb(150,206,250)'); sfx('splash', k, 0.08); }
-// v64 (Dexter: the water looked choppy): the sim still moves water a block at a time, 30 times a second, but what's
+// v64 (the water looked choppy): the sim still moves water a block at a time, 30 times a second, but what's
 // drawn eases toward it (wDisp), so levels rise and fall smoothly instead of jumping. The surface is one line per
 // pool, joined between blocks, with small rolling waves; highlights glide along it; falls run downward in streaks.
 let wDisp = null, wDrawT = 0;

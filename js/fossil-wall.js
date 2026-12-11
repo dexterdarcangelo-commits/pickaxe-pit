@@ -1,7 +1,7 @@
 "use strict";
 // Part of Pickaxe Pit. All js/ files share one global scope, loaded in the order index.html lists them. See CLAUDE.md.
 // ---------- skeleton pieces in the wall ----------
-// Every wall holds one piece of a skeleton (for now: later it becomes one a day), buried, with only a faint pale tint
+// Every wall holds one piece of a skeleton, buried, with only a faint pale tint
 // in the rock to give it away. Uncover any of it and the whole piece shows. The pick, fists and dynamite chip and
 // smash bone; the chisel works the rock away from it safely (only a hard ram chips it, until you have the fine point).
 // Clear most of the rock around it and it comes away and goes off to the museum, which pays a finder's fee.
@@ -15,7 +15,7 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 // v44: the rock at each depth is from one era, so it's the first unfinished one from the era you're digging in
 const spDone = sp => sp.P.every(P => save.bones[P.id]);
 const eraSpecies = d => { const E = eraOfDepth(d); return SPECIES.filter(sp => E.ids.includes(sp.id)); };
-// v64 (Dexter: one bone per depth, with longer eras; now and then two or three small ones together): every piece
+// v64 (one bone per depth, with longer eras; now and then two or three small ones together): every piece
 // of every skeleton has its own depth, in era order. Where small pieces (30 blocks or less) come together, a depth
 // sometimes holds two or three of them (fixed by a hash, so the layout is the same for every player and session).
 // Each era spans the depths its pieces take up.
@@ -28,7 +28,7 @@ const SITES = [], SITE_OF = {};
     const g = L.slice(k, k + n); for (const P of g) SITE_OF[P.id] = SITES.length + 1; SITES.push(g); k += n; } }
   for (const E of ERAS) { const i = SITES.findIndex(g => E.ids.includes(g[0].sp.id)); E.from = i + 1; }
   SITE_N = SITES.length; }
-// v65 (Dexter: a clearer word between depths and eras): an ERA is a long stretch of rock from one time; each era is
+// v65 (a clearer word between depths and eras): an ERA is a long stretch of rock from one time; each era is
 // made of LAYERS (the walls you dig through one after another, the code's "depth"), numbered from 1 inside the era.
 // A boulder is the way from one layer to the next; a mine cart is the way from one era to the next.
 const layerOf = d => d - eraOfDepth(d).from + 1;
@@ -46,12 +46,12 @@ const pieceLabel = P => spDone(P.sp) ? P.name : 'Mystery ' + P.short.toLowerCase
 // which pieces the next wall holds. v64: the missing ones of this depth's site (one, now and then two or three);
 // once they're all found this depth holds no more bones (the map shows which depths still do). Past the last site:
 // any missing piece, then the worst-kept ones come round again for a better copy.
-// v65 (Dexter: bones never repeat unless you choose to redo a depth): a wall holds only pieces you haven't found yet;
+// v65 (bones never repeat unless you choose to redo a depth): a wall holds only pieces you haven't found yet;
 // redoing a depth from the map (save.redo) brings back that depth's own pieces, so you can dig a better copy of each,
 // up to 100%. Past the last site: only pieces still missing anywhere.
 function pieceOrder() {
   const d = typeof depth === 'number' ? depth : 1, miss = P => !save.bones[P.id];
-  if (save.redo === d && d <= SITES.length) return sitePieces(d).filter(P => !boneFull(P)); // Dexter: a piece already at 100% doesn't come back
+  if (save.redo === d && d <= SITES.length) return sitePieces(d).filter(P => !boneFull(P)); // a piece already at 100% doesn't come back
   if (d <= SITES.length) return sitePieces(d).filter(miss);
   return shuffle(PIECES.filter(miss)).slice(0, 1);
 }
@@ -252,7 +252,7 @@ function drawFossilMarks() {
   }
   ctx.restore();
 }
-// v65 (Dexter: durability should visibly damage the bone): each saved block is '1' sound, '2' cracked, '3' badly
+// v65 (durability should visibly damage the bone): each saved block is '1' sound, '2' cracked, '3' badly
 // cracked and stained, or '0' lost (grey plaster). Old saves only have '1' and '0'.
 const boneWearCh = r => r > 0.9 ? '1' : r > 0.55 ? '2' : '3';
 // the crack through a worn block: a jagged diagonal of art pixels (n x n per block), one or two of them
@@ -296,7 +296,7 @@ function drawMuseumCase() {
   // v44: only a finished skeleton is shown in the glass (the most recent one); otherwise a crate of mystery bones
   const fin = SPECIES.filter(s2 => spDone(s2) && save.boneDone[s2.id] === 2), last = fin.length ? fin.reduce((a, b) => (save.boneOrder || []).indexOf(b.id) > (save.boneOrder || []).indexOf(a.id) ? b : a) : null;
   const lg = ctx.createRadialGradient((x0 + x1) / 2, y0, 4, (x0 + x1) / 2, y0 + 20, (x1 - x0) * 0.7); lg.addColorStop(0, 'rgba(255,220,160,.16)'); lg.addColorStop(1, 'rgba(255,220,160,0)'); ctx.fillStyle = lg; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-  // v58 (Dexter: the doors should open onto "the actual thing", not a box): the glass now shows the museum hall itself,
+  // v58 (the doors should open onto the actual thing, not a box): the glass now shows the museum hall itself,
   // the very page the dive opens on, cropped to the glass the same way the museum is while you dive into it
   { const snap = caseSnap(); if (snap) { const r = caseCover(x1 - x0, y1 - y0, snap.width, snap.height); ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(snap, x0 + r.x, y0 + r.y, r.w, r.h); ctx.restore();

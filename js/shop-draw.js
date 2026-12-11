@@ -311,7 +311,7 @@ function updateLava(dt) {
     const b = shop.bubbles[k]; b.t += dt; b.r = b.R * Math.min(1, b.t / b.life);
     if (b.t >= b.life) { // pop
       shop.bubbles.splice(k, 1);
-      // v55 (Dexter: the sparks only fell back in): most drops are thrown hard enough to clear the rim and land on the rock
+      // v55 (the sparks only fell back in): most drops are thrown hard enough to clear the rim and land on the rock
       // round the pit or the floor; a few small ones fall back in. (They used to be deleted on their first step, because
       // they start inside the band that counts as lava.)
       const rimH = (shop.lavaRow - shop.mouthRow) * CS + b.R;
@@ -353,7 +353,7 @@ function drawShopBack() {
     ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${a * 0.8})`; ctx.fillRect(x | 0, y | 0, 2, 2); if (a > 0.85) { ctx.fillRect((x | 0) - 2, y | 0, 6, 2); ctx.fillRect(x | 0, (y | 0) - 2, 2, 6); } }
   ctx.restore();
   drawMuseumCase(); drawSetSign();
-  { const G = golemGeom(); shop.keeperBox = { x0: G.gx0, y0: G.gy0, x1: G.gx0, y1: G.gy0 }; } // v40: the golem is gone for now (Dexter asked); the sign sells
+  { const G = golemGeom(); shop.keeperBox = { x0: G.gx0, y0: G.gy0, x1: G.gx0, y1: G.gy0 }; } // v40: the golem is gone; the sign sells
   ctx.drawImage(shopFrontCv, -SW, 0, SW, H);
   drawSorter();
   drawGeoCrate();

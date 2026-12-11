@@ -1,7 +1,7 @@
 "use strict";
 // Part of Pickaxe Pit. All js/ files share one global scope, loaded in the order index.html lists them. See CLAUDE.md.
 // ---------- v65: the mine cart ----------
-// Dexter: boulders are between layers, mine carts are between eras. Once every bone of an era is found, a mine cart
+// Boulders are between layers, mine carts are between eras. Once every bone of an era is found, a mine cart
 // comes and asks for your tools. Drop your tool into it and the map opens: pick where to go (the next era's first
 // layer, or any layer you've reached) and the cart takes you there in a short ride through the tunnels. Throw your
 // tool past the cart instead and you just keep digging.
@@ -9,7 +9,7 @@
 // bounce off it and go over. Taking the lift from the shop map plays the same ride.
 const cart = { on: false, x0: 0, base: 0, t: 0, cells: [], inT: 0, loaded: false, tip: false };
 const CART_W = 8;
-// v65 (Dexter: boulders are between layers, mine carts between eras): the cart comes once every bone of this era has
+// v65 (boulders are between layers, mine carts between eras): the cart comes once every bone of this era has
 // been found, on any layer of it whose wall has nothing left to dig out. The era's last layer ends in bedrock, so
 // the cart is the only way on to the next era.
 function cartWanted() {

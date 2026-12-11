@@ -54,7 +54,7 @@ let broken = 0;
 let depth = 1, depthBanner = 0, depthSlide = null, gemSpots = [], goldSpots = [], mouthTop = null;
 const fractures = [], popups = [], flashes = [], glows = []; let boomFlash = 0;
 let prevGrid = null, settleBroken = -1, settleT = 0;
-// v45 (Dexter: the deeper, the more the hard rock takes over): dark rock keeps spreading with depth instead of levelling
+// v45 (the deeper, the more the hard rock takes over): dark rock keeps spreading with depth instead of levelling
 // off at depth 9. About a quarter of the wall at depth 1, close to half by depth 10, about 60% from depth 14 on.
 const darkT = d => 0.68 - Math.min(0.32, 0.024 * (d - 1));
 // one depth's wall: the further in you are, the more gold, and from depth 2 on, emeralds

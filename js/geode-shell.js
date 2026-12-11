@@ -1,14 +1,14 @@
 "use strict";
 // Part of Pickaxe Pit. All js/ files share one global scope, loaded in the order index.html lists them. See CLAUDE.md.
 // ---------- v49: the geode shell as a grid of 2 px cells ----------
-// Dexter: "more simulated or dynamic rather than just breaking in half and losing progress". The shell is now a grid
+// The shell is a grid
 // of pixel cells. A strike knocks out a little crater and sends cracks running cell by cell from it; a crack that
 // meets another crack (or the rim, or a hole) joins it, and any piece of shell that ends up cut off from the main body
 // breaks away and tumbles onto the bench, so the crystal inside shows through more with every hit. Nothing resets:
 // the last hit cracks whatever's left into pieces that fall away and the open geode stays on the bench with the find
 // in its hollow. Every strike is saved (where it landed, and if it was perfect) and replayed with the same random
 // numbers when the bench opens again, so a half-cracked geode comes back exactly as you left it.
-// v56 (Dexter: the rim had "jagged arcs protruding or just dipping down"): the outline's 24 bumps were used as flat
+// v56 (the rim had jagged arcs protruding or just dipping down): the outline's 24 bumps were used as flat
 // steps, so each 15 degree slice had its own radius with a cliff between slices. Now it eases smoothly from bump to bump.
 function geoLumpAt(g, a) { const u = ((a + Math.PI) / (Math.PI * 2)) * 24, k = Math.floor(u) % 24, f = u - Math.floor(u), e = f * f * (3 - 2 * f);
   return g.lump[k] * (1 - e) + g.lump[(k + 1) % 24] * e; }
@@ -38,7 +38,7 @@ function geoShellInit(g, R) {
   return S;
 }
 // what you see where the shell has gone: the broken edge of the rind, a pale band, then the inside.
-// v56 (Dexter: "make the inside different than just a row of spikes"): each geode has one of five insides, picked from
+// v56 (make the inside different than just a row of spikes): each geode has one of five insides, picked from
 // its seed (so a saved geode keeps its look): a ring of crystal points, a few long "cathedral" crystals, banded agate
 // with a tiny hollow, a druzy lining of glittering facets round a hollow, or a water-line geode (flat agate layers
 // settled in the bottom, crystals above).
@@ -95,7 +95,7 @@ function geoShellHit(g, ux, uy, perfect, k, fx, L) {
   const ci = Math.round(ux * n) + n, cj = Math.round(uy * n) + n, A = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
   const out = []; // cells that came away this strike
   // the crater
-  const rc = n * ((perfect ? 0.17 : 0.125) + k * 0.015); // v59 (Dexter: "not enough breaking"): bigger craters (were 0.13 / 0.085)
+  const rc = n * ((perfect ? 0.17 : 0.125) + k * 0.015); // v59 (not enough breaking): bigger craters (were 0.13 / 0.085)
   for (let j = Math.floor(cj - rc - 1); j <= cj + rc + 1; j++) for (let i = Math.floor(ci - rc - 1); i <= ci + rc + 1; i++) {
     if (!A(i, j)) continue; const q = j * N + i; if (!S.alive[q]) continue;
     if (Math.hypot(i - ci, j - cj) < rc * (0.75 + 0.5 * hash(i + k * 31, j + g.seed))) { S.alive[q] = 0; S.crack[q] = 0; out.push(q); }
@@ -157,7 +157,7 @@ function geoShellRelease(g, fx, L, out, all, hit) {
     if (!all) for (const r of [q - 1, q + 1, q - N, q + N, q - N - 1, q - N + 1, q + N - 1, q + N + 1]) { const ri = r % N; if (r >= 0 && r < N * N && Math.abs(ri - i) <= 1 && S.alive[r] && !S.crack[r]) { keep = true; break; } }
     if (!keep) { S.alive[q] = 0; let best = null, bd = 9; for (const p of pieces) { const t = p[p.length >> 1], d = Math.hypot(t % N - i, (t / N | 0) - j); if (d < bd) { bd = d; best = p; } } if (best && bd < 6) best.push(q); else out.push(q); }
   }
-  // v56 (Dexter: pieces "too big to roll away or show actual breakage"): no piece is bigger than about 2.5% of the shell.
+  // v56 (pieces too big to roll away or show actual breakage): no piece is bigger than about 2.5% of the shell.
   // A bigger one is split along new cracks into chunks; on an ordinary hit only the chunks near the strike come away
   // and the rest stay on, cracked all over, to fall on later hits. Seeded, so replaying the saved hits gives the same shell.
   if (hit) {

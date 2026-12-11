@@ -27,7 +27,7 @@ function reinAim() {
   fingerTo = padTarget(sp); if (!fingerFrom) fingerFrom = fingerTo;
 }
 let grabPtr = null, grabAt = null, turnPtr = null, turnA = 0, turnedOnce = false;
-const TURN_GAIN = 2.5; // v45 (Dexter: the chisel took too long to turn): a quarter twist of your fingers turns it more than half way round
+const TURN_GAIN = 2.5; // v45 (the chisel took too long to turn): a quarter twist of your fingers turns it more than half way round
 const pointers = new Map();
 let usedPick = false, usedGrab = false;
 const screenPts = new Map();

@@ -421,7 +421,7 @@ function resetPick() {
   const d2 = (p) => (p.a - pick.com.a) ** 2 + (p.b - pick.com.b) ** 2;
   pick.I = mHead * (d2(head) + hw * hw / 5) + mRod * (Lh * Lh / 12 + d2(rod));
   pick.tipLoc = { a: Lg - back, b: hw };
-  // v42: only the head touches the rock; the handle passes through it (Dexter: the handle kept catching)
+  // v42: only the head touches the rock; the handle passes through it (the handle kept catching)
   pick.samples = [
     { a: -Lb, b: 0, handle: true }, { a: -Lb * 0.5, b: 0, handle: true }, { a: 0, b: 0, handle: true }, { a: Lg * 0.35, b: 0, handle: true }, { a: Lg * 0.7, b: 0, handle: true }, // v44: the handle collides again once you let go
     { a: Lg, b: 0 }, { a: Lg - thk, b: -hf * 0.5 }, { a: Lg + thk, b: -hf * 0.5 },

@@ -208,7 +208,7 @@ function bagRaster() {
   for (const B of [Bk, Bc, Bl]) B.c.putImageData(B.img, 0, 0, 0, 0, w, h);
   bagPix = { x0, y0, w, h };
 }
-// v48 (Dexter: the drawstring at the hole was too blocky and read wrong at 3 px): the opening, the rope round it, the
+// v48 (the drawstring at the hole was too blocky and read wrong at 3 px): the opening, the rope round it, the
 // knot and the two loose ends are drawn on their own 1 px grid, three times finer than the cloth. The rope is twisted
 // (light and dark strands slanting round it), the cloth puckers into it in short folds, and the loose ends are 2 px cords.
 // v49: the opening on the sack's own 2 px grid (v48 had it on a 1 px grid, which looked finer than everything else).

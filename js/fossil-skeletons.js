@@ -1,7 +1,7 @@
 "use strict";
 // Part of Pickaxe Pit. All js/ files share one global scope, loaded in the order index.html lists them. See CLAUDE.md.
 // ---------- v50: skeletons rebuilt bone by bone ----------
-// Dexter: "those bones don't look accurate at all". The old body plans were sticks and blobs. beast() now builds a
+// The old body plans were sticks and blobs. beast() now builds a
 // skeleton the way a mount is put together: a vertebral column (centra with neural spines, chevrons under the tail,
 // elongated neck vertebrae), ribs that curve back and are longest mid-chest, a real pelvis (ilium blade, pubis and
 // ischium, bird-hipped or lizard-hipped as the animal really was), a scapula, limb bones with knobbly joints set at

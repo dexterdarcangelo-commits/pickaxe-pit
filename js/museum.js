@@ -183,7 +183,7 @@ function muDraw() {
   if (mu.plaque) muDrawPlaque(c, mu.plaque.sp, Math.min(1, mu.plaque.t * 6));
   if (mu.tray) muDrawTray(c, mu.tray.sp, Math.min(1, mu.tray.t * 6));
 }
-// ---- v45 (Dexter: see the bones you've collected so far): the crate opened up, every piece in it laid out on velvet.
+// ---- v45 (see the bones you've collected so far): the crate opened up, every piece in it laid out on velvet.
 // Until the skeleton is whole the pieces stay "mystery" bones, so the species is still a surprise.
 function muTrayLayout(sp) {
   const n = sp.P.length, pw = Math.min(mu.w - 24, 680), ph = Math.min(mu.h - 24, 360), x0 = (mu.w - pw) / 2, y0 = (mu.h - ph) / 2, top = 46, pad = 14;
@@ -303,7 +303,7 @@ function muBrass(c, x, y, w, h) {
   c.fillStyle = 'rgba(255,248,220,.6)'; c.fillRect(x + 1, y + 1, w - 2, 1); c.fillStyle = 'rgba(60,36,8,.5)'; c.fillRect(x + 1, y + h - 2, w - 2, 1);
   c.fillStyle = '#7a5418'; for (const [sx, sy] of [[x + 3, y + 3], [x + w - 5, y + 3], [x + 3, y + h - 5], [x + w - 5, y + h - 5]]) c.fillRect(sx, sy, 2, 2); // screws
 }
-// v49 (Dexter: "instead of a crate full of the bones have them hanging on the wall, with detail"): until a skeleton is
+// v49 (instead of a crate full of the bones have them hanging on the wall, with detail): until a skeleton is
 // whole, the bones you've found hang on a specimen board on the wall, each in the place it goes, on brass hooks and
 // wires from the board's top rail, with a paper tag. Lost blocks show as grey plaster. Missing bones are an empty hook
 // with a "?" tag where they'll hang. You watch it come together; its name stays a mystery until the last piece.
@@ -354,7 +354,7 @@ function muBoard(c, sp, L, ch) {
     c.drawImage(cv, x, y, w * S, h * S);
     for (const f of [-0.22, 0.22]) { c.fillStyle = '#e6be62'; c.fillRect(R(L.ox + (P.x0 + w / 2) * S + f * w * S) - 2, y - 2, 6, 4); } // the hooks
   }
-  // v60 (Dexter: the % tags covered each other): each tag is placed where it overlaps no other tag (and no tag
+  // v60 (the % tags covered each other): each tag is placed where it overlaps no other tag (and no tag
   // already placed), trying spots round its bone, then hangs from a thin string to the bone. Its paper is tinted from
   // red (crumbling) through amber to green (perfect).
   const tags = [], hit = (r) => tags.some(o => r.x < o.x + o.w + 3 && r.x + r.w + 3 > o.x && r.y < o.y + o.h + 3 && r.y + r.h + 3 > o.y);
@@ -411,7 +411,7 @@ function muFlyPiece(c, sp, L, f, toCrate) {
   const cx = tx, cy = ty + (mu.h - ty + h * S) * (1 - e), sc = (1 + 0.35 * (1 - e)) * (toCrate ? 1 - u * 0.5 : 1), rot = 0.35 * (1 - e) * (P.k % 2 ? 1 : -1);
   c.save(); c.translate(cx, cy); c.rotate(rot); c.scale(sc, sc);
   const g = c.createRadialGradient(0, 0, 4, 0, 0, Math.max(w, h) * S * 0.8); g.addColorStop(0, `rgba(255,236,190,${0.35 * (1 - u * 0.6)})`); g.addColorStop(1, 'rgba(255,236,190,0)'); c.fillStyle = g; c.fillRect(-w * S, -h * S, w * S * 2, h * S * 2);
-  // v60 (Dexter: pieces popped from blocky to detailed when they landed): the piece flies in as its finished,
+  // v60 (pieces popped from blocky to detailed when they landed): the piece flies in as its finished,
   // detailed self, the same picture it hangs as, so nothing changes when it settles
   { const cv = muPieceSprite(sp, P, st); c.imageSmoothingEnabled = false; c.globalAlpha = 0.35; c.drawImage(silhouette(cv), -w * S / 2 + 4 * (1 - e), -h * S / 2 + 6 * (1 - e), w * S, h * S); c.globalAlpha = 1; c.drawImage(cv, -w * S / 2, -h * S / 2, w * S, h * S); }
   c.restore();
