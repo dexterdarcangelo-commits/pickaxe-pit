@@ -282,6 +282,8 @@ body{position:relative}
 #mapInfo b{color:var(--lamp)}
 #mapGo{font:700 12px var(--display);color:#2a1606;background:var(--lamp);border:0;padding:7px 12px;border-radius:6px;white-space:nowrap}
 #mapGo[hidden]{display:none}
+.mapPg{position:absolute;top:50%;transform:translateY(-50%);font:700 14px var(--display);color:var(--ink);background:var(--panel);border:0;padding:10px 8px;border-radius:6px}
+#mapPrev{left:calc(2px + env(safe-area-inset-left,0px))}#mapNext{right:calc(2px + env(safe-area-inset-right,0px))}
 #mapBtn{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));font:600 12px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.45);padding:8px 12px;border-radius:8px;letter-spacing:.03em;min-height:36px;display:none}
 #mapX{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));font:400 12px var(--display);color:var(--ink);background:var(--panel);border:0;padding:7px 12px}
 /* v63: the next goal: a slim plate that drops in at the top when the goal changes, then tucks into the coin plate */
