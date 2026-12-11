@@ -42,6 +42,8 @@ const inLava = (x, y) => { const gx = Math.floor(x / CS); return gx >= shop.lava
 const solidPx = (px, py) => solidCell(Math.floor(px / CS), Math.floor(py / CS));
 const matAt = (px, py) => { const x = Math.floor(px / CS), y = Math.floor(py / CS); return (x < 0 || y < 0 || x >= cols || y >= rows) ? 9 : grid[y * cols + x]; };
 
+// v66: how soaked each block of the wall is, 0..1 (see wet rock in hazards.js)
+let soak = null;
 function drawCell(x, y) {
   if (x < 0 || y < 0 || x >= cols || y >= rows) return;
   const i = y * cols + x, m = grid[i];
@@ -58,7 +60,9 @@ function drawCell(x, y) {
   if (m === 8) [r, g, b] = boneCol(i, m);
   const hzFleck = m === 10 ? (hash(x * 5 + 7, y * 9 + 1) > 0.55 ? [176, 188, 92] : null) : m === 11 ? (hash(x * 5 + 7, y * 9 + 1) > 0.5 ? [150, 192, 226] : null) : null;
   const frac = UNBREAKABLE(m) ? 1 : Math.max(0, hp[i] / maxhp[i]);
-  const k = (0.62 + 0.38 * frac) * (1 - 0.32 * depthT(depth));
+  const wl = soak ? soakLv(soak[i]) : 0; // v66: soaked rock goes darker and a little blue
+  if (wl) { r -= 8 * wl; g -= 4 * wl; b += 4 * wl; }
+  const k = (0.62 + 0.38 * frac) * (1 - 0.32 * depthT(depth)) * (1 - 0.09 * wl);
   const col = (dr, dg, db) => `rgb(${clamp((r + dr) * k, 0, 255) | 0},${clamp((g + dg) * k, 0, 255) | 0},${clamp((b + db) * k, 0, 255) | 0})`;
   // v49: each 8 px block is 4x4 art pixels of 2 px: a flat fill, a lit 2 px rim where it faces open air above or to
   // the left, a shaded rim below and to the right, and a speckle or two, so the wall shares the sack's and rocks' grid
@@ -85,6 +89,13 @@ function drawCell(x, y) {
     const o = Math.floor(hash(x + 41, y + 9) * 3); for (let j = 0; j < 4; j++) if (j < 2 || frac < 0.7) wctx.fillRect(X + Math.min(3, (o + j) % 4) * 2, Y + j * 2, 2, 2);
     if (frac < 0.6) { const cx = hash(x, y + 5) > 0.5 ? CS - 2 : 0, cy = hash(x + 3, y) > 0.5 ? CS - 2 : 0; wctx.fillStyle = 'rgba(30,20,14,.85)'; wctx.fillRect(X + cx, Y + cy, 2, 2);
       if (frac < 0.45) wctx.fillRect(X + (cx ? cx - 2 : 2), Y + cy, 2, 2); }
+  }
+  if (wl) { // v66: and glossy: a wet sheen along its open faces and a glint or two
+    wctx.fillStyle = `rgba(190,224,255,${(0.12 + 0.1 * wl).toFixed(2)})`;
+    if (up) wctx.fillRect(X, Y, CS, 2); if (lf) wctx.fillRect(X, Y, 2, CS);
+    wctx.fillStyle = `rgba(225,242,255,${(0.3 + 0.15 * wl).toFixed(2)})`;
+    wctx.fillRect(X + (Math.floor(h2 * 3) << 1), Y + 2 + (Math.floor(h1 * 2) << 1), 2, 2);
+    if (wl > 1 && h1 > 0.4) wctx.fillRect(X + 4 - (Math.floor(h1 * 2) << 1), Y + (Math.floor(h2 * 2) << 1), 2, 2);
   }
   if (geoAt && geoAt[i] && xraySees(i, 'geode')) fogGeodeMark(X, Y, 1); // v61: x-ray finds the geode inside the stone
 }

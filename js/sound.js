@@ -225,6 +225,10 @@ function damageCell(gx, gy, dmg, vx, vy) {
   if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return false;
   const i = gy * cols + gx, m = grid[i];
   if (!m || UNBREAKABLE(m)) return false;
+  if (m !== 8 && soak && soak[i] >= SOAK_MIN) { // v66: wet rock breaks with less, but a hard hit turns it to mud
+    if (wetHard) { mudCell(i, m, vx, vy); return true; }
+    dmg *= 1 + 1.5 * soak[i]; wetTouch(gx, gy);
+  }
   hp[i] -= dmg;
   markDirty(gx, gy);
   if (m === 8) { const br = hp[i] <= 0; if (br) { grid[i] = 0; broken++; } boneHit(i, br); return br; }
@@ -249,11 +253,13 @@ function impact(x, y, vx, vy, s, charge) {
   const rad = CS * (0.9 + Math.min(4.2, power * 0.55));
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
   const centreMat = matAt(x, y);
+  wetHard = charge >= 0.9 || s > WET_HARD_S; // v66: judged by the swing itself, so a better pick isn't punished
   for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
     const d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y);
     if (d > rad) continue;
     damageCell(gx, gy, (0.9 + power * 1.6) * (1 - d * 0.7 / rad), vx, vy);
   }
+  wetHard = false;
   crumbleCrumbs(cx, cy, cr + 2, vx, vy);
   if (charge >= 0.9) chargedBurst(x, y, vx, vy);
   const sk = clamp(power / 2, 0.15, 1);
@@ -281,6 +287,7 @@ function breakLoose(i, chance) {
   let m = grid[i]; if (!m || m === 9) return;
   const x = i % cols, y = (i / cols) | 0, px = x * CS + CS / 2, py = y * CS + CS / 2;
   if (m !== 8 && typeof grayOut === 'function' && grayOut(px, py)) m = 1; // v64: a gas blast leaves only grey rock
+  if (m !== 8 && soak && soak[i] >= SOAK_MIN) { mudCell(i, m, 0, 0); return; } // v66: shaken loose while soaked: it slumps into mud
   grid[i] = 0; broken++; markDirty(x, y);
   if (m === 8) { boneHit(i, true); return; }
   if (isGem(m) || Math.random() < chance * (m === 1 ? 0.5 : 1)) spawnRock(px, py, (Math.random() - 0.5) * 140, -60 - Math.random() * 90, m);
