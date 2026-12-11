@@ -278,8 +278,9 @@ function chargedBurst(x, y, vx, vy) {
 }
 // a cell knocked loose by settling or a fracture: it crumbles, and sometimes leaves a rock
 function breakLoose(i, chance) {
-  const m = grid[i]; if (!m || m === 9) return;
+  let m = grid[i]; if (!m || m === 9) return;
   const x = i % cols, y = (i / cols) | 0, px = x * CS + CS / 2, py = y * CS + CS / 2;
+  if (m !== 8 && typeof grayOut === 'function' && grayOut(px, py)) m = 1; // v64: a gas blast leaves only grey rock
   grid[i] = 0; broken++; markDirty(x, y);
   if (m === 8) { boneHit(i, true); return; }
   if (isGem(m) || Math.random() < chance * (m === 1 ? 0.5 : 1)) spawnRock(px, py, (Math.random() - 0.5) * 140, -60 - Math.random() * 90, m);

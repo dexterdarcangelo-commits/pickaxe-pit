@@ -176,29 +176,59 @@ const STEEL = [[78, 86, 94], [142, 152, 160], [205, 212, 218]], STEEL_OL = [27, 
 const grain = (x, y, c) => hash(x >> 1, y * 7 + 3) > 0.8 ? mixc(c, [40, 24, 12], 0.25) : null;
 // the buffer a sprite is turned into
 const sprBuf = { cv: null, c: null, img: null, w: 0, h: 0 };
-function drawSprite(c, S, gx, gy, th, ap = TAP, alpha = 1) {
+// turn a sprite into sprBuf (square to the screen) and say where it goes; mask: only its glass pixels, solid white
+function sprRaster(S, gx, gy, th, ap, mask) {
   const cs = Math.cos(th), sn = Math.sin(th);
   let mx0 = 1e9, my0 = 1e9, mx1 = -1e9, my1 = -1e9;
   for (const [lx, ly] of [[-S.ox, -S.oy], [S.w - S.ox, -S.oy], [-S.ox, S.h - S.oy], [S.w - S.ox, S.h - S.oy]]) { const x = gx + (lx * cs - ly * sn) * ap, y = gy + (lx * sn + ly * cs) * ap; mx0 = Math.min(mx0, x); my0 = Math.min(my0, y); mx1 = Math.max(mx1, x); my1 = Math.max(my1, y); }
   const bx0 = Math.floor(mx0 / ap), by0 = Math.floor(my0 / ap), bw = Math.ceil(mx1 / ap) - bx0 + 1, bh = Math.ceil(my1 / ap) - by0 + 1;
-  if (bw > 400 || bh > 400) return;
+  if (bw > 400 || bh > 400) return null;
   const B = sprBuf; if (!B.cv) { B.cv = document.createElement('canvas'); B.c = B.cv.getContext('2d'); }
   if (bw > B.w || bh > B.h) { B.w = Math.max(B.w, bw); B.h = Math.max(B.h, bh); B.cv.width = B.w; B.cv.height = B.h; B.img = B.c.createImageData(B.w, B.h); }
   const D = B.img.data, Wd = B.w; D.fill(0, 0, Wd * bh * 4);
   for (let j = 0; j < bh; j++) { const Y = (by0 + j + 0.5) * ap - gy;
     for (let i = 0; i < bw; i++) { const X = (bx0 + i + 0.5) * ap - gx, sx = Math.floor((X * cs + Y * sn) / ap + S.ox), sy = Math.floor((-X * sn + Y * cs) / ap + S.oy);
-      if (sx < 0 || sy < 0 || sx >= S.w || sy >= S.h) continue; const si = (sy * S.w + sx) * 4; if (!S.d[si + 3]) continue; const di = (j * Wd + i) * 4;
+      if (sx < 0 || sy < 0 || sx >= S.w || sy >= S.h) continue; const di = (j * Wd + i) * 4;
+      if (mask) { if (!S.glass || !S.glass[sy * S.w + sx]) continue; D[di] = D[di + 1] = D[di + 2] = D[di + 3] = 255; continue; }
+      const si = (sy * S.w + sx) * 4; if (!S.d[si + 3]) continue;
       D[di] = S.d[si]; D[di + 1] = S.d[si + 1]; D[di + 2] = S.d[si + 2]; D[di + 3] = S.d[si + 3]; } }
   B.c.putImageData(B.img, 0, 0, 0, 0, bw, bh);
-  const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; const ga = c.globalAlpha; c.globalAlpha = ga * alpha;
-  c.drawImage(B.cv, 0, 0, bw, bh, bx0 * ap, by0 * ap, bw * ap, bh * ap); c.imageSmoothingEnabled = sm; c.globalAlpha = ga;
+  return { bx0, by0, bw, bh };
+}
+function drawSprite(c, S, gx, gy, th, ap = TAP, alpha = 1) {
+  const r = sprRaster(S, gx, gy, th, ap); if (!r) return;
+  const B = sprBuf, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; const ga = c.globalAlpha; c.globalAlpha = ga * alpha;
+  c.drawImage(B.cv, 0, 0, r.bw, r.bh, r.bx0 * ap, r.by0 * ap, r.bw * ap, r.bh * ap); c.imageSmoothingEnabled = sm; c.globalAlpha = ga;
+}
+// v64: the clear-glass pick. What's behind the head is copied from the frame drawn so far, magnified a little and
+// rippled row by row (like looking through a lens of real glass), then cut to the head's shape; the sprite's pale
+// rim and highlights go over it.
+const glassBuf = { cv: null, c: null };
+function drawGlassUnder(S, gx, gy, th) {
+  const r = sprRaster(S, gx, gy, th, TAP, true); if (!r) return;
+  const ap = TAP, X = r.bx0 * ap, Y = r.by0 * ap, w = r.bw * ap, h = r.bh * ap, G = glassBuf;
+  if (!G.cv) { G.cv = document.createElement('canvas'); G.c = G.cv.getContext('2d'); }
+  if (G.cv.width < w || G.cv.height < h) { G.cv.width = Math.max(G.cv.width, w); G.cv.height = Math.max(G.cv.height, h); }
+  const g = G.c, m = ctx.getTransform(), src = ctx.canvas, mag = 0.78, cx = X + w / 2, cy = Y + h / 2;
+  g.globalCompositeOperation = 'copy'; g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = true;
+  for (let y = 0; y < h; y += 2) {
+    const wy = Y + y, off = Math.sin(wy * 0.16 + tNow * 1.4) * 2.2 + Math.sin(wy * 0.05 - tNow * 0.7) * 1.5;
+    const sx = cx + (X - cx) * mag + off, sy = cy + (wy - cy) * mag;
+    const dx = m.a * sx + m.e, dy = m.d * sy + m.f, dw = m.a * w * mag, dh = Math.max(1, m.d * 2 * mag);
+    if (dx + dw <= 0 || dy + dh <= 0 || dx >= src.width || dy >= src.height) continue;
+    g.drawImage(src, dx, dy, dw, dh, 0, y, w, 2);
+  }
+  g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = false; g.drawImage(sprBuf.cv, 0, 0, r.bw, r.bh, 0, 0, w, h);
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = 'rgba(200,236,255,0.10)'; g.globalCompositeOperation = 'source-atop'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; // a faint cool tint
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(G.cv, 0, 0, w, h, X, Y, w, h); ctx.imageSmoothingEnabled = sm;
 }
 // a sprite as a plain canvas (for the belt icons)
 function sprCanvas(S) { if (S.cv) return S.cv; const cv = document.createElement('canvas'); cv.width = S.w; cv.height = S.h; const id = cv.getContext('2d').createImageData(S.w, S.h); id.data.set(S.d); cv.getContext('2d').putImageData(id, 0, 0); return S.cv = cv; }
 const sprCache = new Map();
 function sprGet(key, make) { let S = sprCache.get(key); if (!S) { if (sprCache.size > 200) sprCache.clear(); S = make(); sprCache.set(key, S); } return S; }
 // the pickaxe: a wooden haft with a leather grip, the steel head with its curved point and flat poll
-function sprPick(head, hl) {
+function sprPick(head, hl, sh = -1, glass = false) {
   const p = pick, Lg = p.Lg / TAP, thk = p.thk / TAP, hf = p.hf / TAP, tx = (p.Lg - p.back) / TAP, ty = p.hw / TAP, Lb = p.Lb / TAP;
   const S = sprNew(-Math.ceil(Lb) - 2, -Math.ceil(hf) - 2, Math.ceil(Lg + thk * 1.6) + 2, Math.ceil(ty) + 2);
   sprRect(S, -Math.round(Lb), -2, Math.round(Lg + 2), 2, TWOOD, { ol: TWOOD_OL, tex: grain });
@@ -207,8 +237,22 @@ function sprPick(head, hl) {
   const ramp = [head[0], head[2], head[1]].map(c => hl ? mixc(c, [255, 246, 214], hl) : c);
   const right = qbez([Lg + thk + 0.5, 0], [Lg + thk * 1.4, ty * 0.62], [tx, ty]), left = qbez([tx, ty], [Lg - thk * 1.2, ty * 0.5], [Lg - thk - 0.5, 0]);
   const pts = [[Lg - thk - 0.5, -hf + 1], [Lg - thk - 1.2, -hf], [Lg + thk + 1.2, -hf], [Lg + thk + 0.5, -hf + 1], ...right, ...left];
-  sprPoly(S, pts, ramp, { ol: STEEL_OL });
+  const hid = sprPoly(S, pts, ramp, { ol: STEEL_OL });
   for (let x = Math.floor(Lg - thk); x <= Math.ceil(Lg + thk); x++) { const X = x + S.ox, Y = 2 + S.oy; if (S.d[(Y * S.w + X) * 4 + 3]) sprSet(S, x, 2, mixc(ramp[0], [0, 0, 0], 0.35)); } // the eye band
+  // v64: the head's pixels, from the poll at the top to the point, as 0..1 along a diagonal (for the shine)
+  let u0 = 1e9, u1 = -1e9; const U = (X, Y) => (X - S.ox) * 0.8 + (Y - S.oy);
+  for (let Y = 0; Y < S.h; Y++) for (let X = 0; X < S.w; X++) if (S.part[Y * S.w + X] === hid) { const u = U(X, Y); u0 = Math.min(u0, u); u1 = Math.max(u1, u); }
+  if (glass) { // clear glass: only the rim and the lit edges stay; the inside is see-through (drawGlassUnder fills it)
+    S.glass = new Uint8Array(S.w * S.h); const same = (i, c) => S.d[i] === c[0] && S.d[i + 1] === c[1] && S.d[i + 2] === c[2];
+    for (let k = 0; k < S.w * S.h; k++) { if (S.part[k] !== hid) continue; const i = k * 4; S.glass[k] = 1;
+      if (same(i, STEEL_OL)) { S.d[i] = 176; S.d[i + 1] = 214; S.d[i + 2] = 232; S.d[i + 3] = 235; }
+      else if (same(i, ramp[2])) { S.d[i] = 255; S.d[i + 1] = 255; S.d[i + 2] = 255; S.d[i + 3] = 190; }
+      else if (same(i, ramp[0])) { S.d[i] = 150; S.d[i + 1] = 196; S.d[i + 2] = 224; S.d[i + 3] = 110; }
+      else { S.d[i] = 214; S.d[i + 1] = 240; S.d[i + 2] = 255; S.d[i + 3] = (hash(k, 7) > 0.93 ? 120 : 0); } } }
+  if (sh >= 0) { // a band of light that sweeps across the head
+    const c0 = u0 + (u1 - u0 + 8) * sh - 4;
+    for (let k = 0; k < S.w * S.h; k++) { if (S.part[k] !== hid) continue; const d = Math.abs(U(k % S.w, (k / S.w) | 0) - c0); if (d > 2.2) continue;
+      const i = k * 4, t = d < 1 ? 0.75 : 0.4, c = mixc([S.d[i], S.d[i + 1], S.d[i + 2]], [255, 252, 230], t); S.d[i] = c[0]; S.d[i + 1] = c[1]; S.d[i + 2] = c[2]; if (glass) S.d[i + 3] = Math.max(S.d[i + 3], 210); } }
   return S;
 }
 function sprChisel(L) {

@@ -15,26 +15,52 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 // v44: the rock at each depth is from one era, so it's the first unfinished one from the era you're digging in
 const spDone = sp => sp.P.every(P => save.bones[P.id]);
 const eraSpecies = d => { const E = eraOfDepth(d); return SPECIES.filter(sp => E.ids.includes(sp.id)); };
-const curSpecies = () => eraSpecies(typeof depth === 'number' ? depth : 1).find(sp => !spDone(sp)) || SPECIES.find(sp => !spDone(sp)) || SPECIES[SPECIES.length - 1];
+// v64: the skeleton buried at a depth (SPECIES is sorted in era order, so depth d is SPECIES[d - 1]); none past the last
+const siteSpecies = d => d >= 1 && d <= SPECIES.length ? SPECIES[d - 1] : null;
+const siteOpen = d => { const sp = siteSpecies(d); return !!sp && !spDone(sp); }; // this depth still holds bones
+const curSpecies = () => { const d = typeof depth === 'number' ? depth : 1, sp = siteSpecies(d); return sp && !spDone(sp) ? sp : SPECIES.find(q => !spDone(q)) || SPECIES[SPECIES.length - 1]; };
 // until a skeleton is whole the museum doesn't tell you what it is: a found piece is just a "mystery skull"
 const pieceLabel = P => spDone(P.sp) ? P.name : 'Mystery ' + P.short.toLowerCase();
-// which piece the next wall holds: one you're missing from the skeleton you're working on; if none of those fit in
-// this wall, one missing from another; once every skeleton is whole, the worst-kept pieces come round again
+// which piece the next wall holds. v64: one of the pieces still missing from this depth's skeleton; once it's whole,
+// this depth holds no more bones (the map shows which depths still do). Past the last skeleton's depth, any missing
+// piece, then the worst-kept ones come round again for a better copy.
 function pieceOrder() {
-  const cur = curSpecies(), miss = P => !save.bones[P.id];
-  const era = new Set(eraSpecies(typeof depth === 'number' ? depth : 1)), inEra = P => era.has(P.sp);
-  const a = shuffle(cur.P.filter(miss)), b = shuffle(PIECES.filter(P => miss(P) && P.sp !== cur && inEra(P)));
-  const c = PIECES.filter(P => !miss(P) && inEra(P)).sort((p, q) => save.bones[p.id].c - save.bones[q.id].c + (Math.random() - 0.5) * 0.3);
-  const d = shuffle(PIECES.filter(P => miss(P) && !inEra(P))); // only if nothing from this era fits the wall
-  return [...a, ...b, ...c, ...d];
+  const d = typeof depth === 'number' ? depth : 1, sp = siteSpecies(d), miss = P => !save.bones[P.id];
+  if (sp) return shuffle(sp.P.filter(miss));
+  return [...shuffle(PIECES.filter(miss)), ...PIECES.filter(P => !miss(P)).sort((p, q) => save.bones[p.id].c - save.bones[q.id].c + (Math.random() - 0.5) * 0.3)];
 }
 function placeFossils(d, face0, bandX, floorTop) {
-  fossils = []; boneOf = new Int16Array(cols * rows);
-  const order = pieceOrder(), cur = order.filter(P => !save.bones[P.id] && P.sp === order[0].sp);
-  // the skeleton you're working on comes first, even if a big piece has to squeeze in next to dark rock or the face
-  for (const P of cur) if (placePiece(P, face0, bandX, floorTop, false)) return;
-  for (const P of cur) if (placePiece(P, face0, bandX, floorTop, true)) return;
+  fossils = []; boneOf = new Int16Array(cols * rows); boneSense.t = 0; boneSense.on = false;
+  const order = pieceOrder(); if (!order.length) return;
+  // the one you need comes first, even if a big piece has to squeeze in next to dark rock or the face
+  for (const P of order.slice(0, 4)) if (placePiece(P, face0, bandX, floorTop, false)) return;
+  for (const P of order.slice(0, 4)) if (placePiece(P, face0, bandX, floorTop, true)) return;
   for (const P of order) if (placePiece(P, face0, bandX, floorTop, false)) return;
+  for (const P of order) if (placePiece(P, face0, bandX, floorTop, true)) return;
+}
+// v64: bone sense. After a while on a wall without uncovering its bone, a faint pale shimmer rises from the rock
+// somewhere near it (never exactly on it) so a missed bone doesn't stay lost.
+const BONE_SENSE_AT = 75;
+const boneSense = { t: 0, on: false, x: 0, y: 0 };
+function boneSenseTick(dt) {
+  const f = fossils[0]; if (!f || f.done || f.seen) { boneSense.on = false; return; }
+  if (camTarget !== 0 || depthSlide) return;
+  boneSense.t += dt;
+  if (!boneSense.on && boneSense.t >= BONE_SENSE_AT) {
+    const c = fossilCentre(f), a = Math.random() * 6.283, r = 14 + Math.random() * 22;
+    boneSense.on = true; boneSense.x = c.x + Math.cos(a) * r; boneSense.y = c.y + Math.sin(a) * r;
+    const h = save.hz || (save.hz = {}); if ((h.senseTip || 0) < 3) { h.senseTip = (h.senseTip || 0) + 1; persist(); popups.push({ x: camX + W / 2, y: H * 0.26, text: 'Bone sense: something pale is buried near the shimmer', t: 0, big: true, life: 3.4 }); }
+    sfx('tink', 0.6, 0.2);
+  }
+}
+function drawBoneSense() {
+  if (!boneSense.on) return;
+  const R = 46, n = fxQ() ? 22 : 12;
+  for (let k = 0; k < n; k++) { // pale motes drifting up out of the rock, each fading in and out on its own beat
+    const s = hash(k, 77), ph = (tNow * (0.25 + 0.2 * hash(k, 78)) + s) % 1, a = hash(k, 79) * 6.283, r = Math.sqrt(hash(k, 80)) * R;
+    const x = Math.round((boneSense.x + Math.cos(a) * r) / 2) * 2, y = Math.round((boneSense.y + Math.sin(a) * r * 0.8 - ph * 16) / 2) * 2;
+    ctx.fillStyle = `rgba(250,238,206,${(Math.sin(ph * Math.PI) * 0.55).toFixed(2)})`; ctx.fillRect(x, y, 2, 2);
+  }
 }
 // strict: buried in plain rock two blocks deep, with no dark rock right against it (so the chisel can reach all
 // round it). Relaxed: only the block next to it has to be rock; dark rock there and under it is turned to stone.
@@ -133,6 +159,7 @@ function ruinFossil(f) {
 }
 let fossilT = 0;
 function updateFossils(dt) {
+  boneSenseTick(dt);
   for (let k = boneFly.length - 1; k >= 0; k--) { boneFly[k].t += dt; if (boneFly[k].t > 1.6) boneFly.splice(k, 1); }
   if (!fossils.length) return;
   fossilT += dt; const check = fossilT > 0.1; if (check) fossilT = 0;

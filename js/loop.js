@@ -129,7 +129,7 @@ function tick(now) {
     navEl.innerHTML = inShop ? 'Mine &#9654;' : '&#9664; Shop';
     navEl.style.left = inShop ? 'auto' : ''; navEl.style.right = inShop ? 'calc(12px + env(safe-area-inset-right,0px))' : '';
     document.getElementById('reset').style.display = inShop ? 'none' : '';
-    storeBtn.style.display = museumBtn.style.display = inShop ? 'block' : 'none'; }
+    storeBtn.style.display = museumBtn.style.display = document.getElementById('mapBtn').style.display = inShop ? 'block' : 'none'; }
   { const q = shop.quote, show = camTarget < 0 && Math.abs(camX - camTarget) < 4 && !so.open && q && shop.quoteT > 0.5 && (q.stone + q.hard + q.gold + q.gem + q.ruby) > 0 && canSort() && !q.machine;
     setStyle(sortBtn, 'display', show ? 'block' : 'none');
     if (show) { const wx = (shop.benchX0 + shop.benchX1) / 2 * CS, wy = (shop.benchRow + 2) * CS + 14; setStyle(sortBtn, 'left', `${Math.round(vox + (wx - camX) * vs)}px`); setStyle(sortBtn, 'top', `${Math.round(voy + wy * vs)}px`); } }

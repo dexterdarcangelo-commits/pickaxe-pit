@@ -459,6 +459,10 @@ const ERAS = [
   { name: 'Devonian', from: 12, ids: ['tiktaalik', 'dunkleosteus'] },
   { name: 'Ordovician', from: 13, ids: ['sacabambaspis'] }
 ];
+// v64 (Dexter: one bone per depth, with a real map): every depth is the dig site of ONE skeleton, in era order, so an
+// era spans as many depths as it has skeletons (Ice Age 1-3, ... Late Cretaceous 6-16, ... Ordovician 36)
+{ let d = 1; for (const E of ERAS) { E.from = d; d += E.ids.length; } }
+const SITE_N = ERAS.reduce((a, E) => a + E.ids.length, 0);
 const eraOfDepth = d => { let e = ERAS[0]; for (const E of ERAS) if (d >= E.from) e = E; return e; };
 // the finished skeleton for the museum: the same drawing at 3 pixels a block, shaded like the geode art
 function skelArt(sp, R = 3) {

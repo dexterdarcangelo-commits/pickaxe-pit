@@ -277,7 +277,12 @@ body{position:relative}
 #setg .srow[hidden]{display:none}
 #mapv{position:absolute;inset:0;z-index:46;pointer-events:auto;background:#0b0807}
 #mapv[hidden]{display:none}
-#mapv canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#mapv canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+#mapInfo{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px;justify-content:space-between;font:400 12px var(--display);color:var(--ink);background:var(--panel);padding:6px 10px;border-radius:8px}
+#mapInfo b{color:var(--lamp)}
+#mapGo{font:700 12px var(--display);color:#2a1606;background:var(--lamp);border:0;padding:7px 12px;border-radius:6px;white-space:nowrap}
+#mapGo[hidden]{display:none}
+#mapBtn{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));font:600 12px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.45);padding:8px 12px;border-radius:8px;letter-spacing:.03em;min-height:36px;display:none}
 #mapX{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));font:400 12px var(--display);color:var(--ink);background:var(--panel);border:0;padding:7px 12px}
 /* v63: the next goal: a slim plate that drops in at the top when the goal changes, then tucks into the coin plate */
 #goalFlag{width:10px;height:12px;margin-left:2px;background:linear-gradient(#f3c25a 0 0) 2px 0/2px 12px no-repeat,linear-gradient(#e0603a 0 0) 4px 0/6px 6px no-repeat;opacity:.85}

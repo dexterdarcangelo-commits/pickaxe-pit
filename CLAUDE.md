@@ -30,7 +30,7 @@ Read only the file(s) for the system you're changing; grep `js/` for a name to f
 | `js/fossils.js` | Skeleton bone-shape rasteriser (`rasterSpecies`) |
 | `js/fossil-skeletons.js` | Skeletons built bone by bone (v50) |
 | `js/fossil-plaques.js` | Museum fact plaques and sources (v44) |
-| `js/fossil-wall.js` | Skeleton pieces buried in the wall, digging them free |
+| `js/fossil-wall.js` | Skeleton pieces buried in the wall (one skeleton per depth, v64), bone sense, digging them free |
 | `js/fractures.js` | Pickaxe critical hits / cracks |
 | `js/pouch.js` | Pouch/sack physics, gem pocket, sifting mesh |
 | `js/input.js` | Pointer/touch input, tool belt |
@@ -43,9 +43,9 @@ Read only the file(s) for the system you're changing; grep `js/` for a name to f
 | `js/power-tools.js` | Drill (heat), vacuum hose, dynamite |
 | `js/render.js` | Mine rendering, pixel-art sack |
 | `js/shop-draw.js` | Shop stall and lava pit drawing |
-| `js/hazards.js` | Gas pockets, jets, water seeps (v51, v63) |
+| `js/hazards.js` | Gas pockets, jets, leaked-gas cloud `gasF` (v64), water seeps (v51, v63) |
 | `js/loop.js` | Frame loop (`frame`, `tick`, `recover`), adaptive graphics, `resize`, welcome-back payout |
-| `js/meta.js` | Play-time stats / analytics (`ANALYTICS_KEY`), tutorial, settings sign, story goal (v63) |
+| `js/meta.js` | Play-time stats / analytics (`ANALYTICS_KEY`), tutorial, settings sign, story goal (v63), dig map + lift (v64) |
 | `js/test-hooks.js` | `window.__pit` hooks, then starts the game loop |
 
 Other: `sw.js` (offline cache), `manifest.webmanifest`, `icons/`, `scripts/copy-web.mjs` (copies the game into

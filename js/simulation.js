@@ -16,6 +16,22 @@
   document.getElementById('devFps').addEventListener('click', e => { gfx.show = !gfx.show; document.getElementById('fps').hidden = !gfx.show; e.target.textContent = gfx.show ? 'Hide FPS' : 'Show FPS'; });
   document.getElementById('devGoal').addEventListener('click', () => { setgClose(); setTimeout(() => goalShow(null, true), 150); });
   document.getElementById('devAway').addEventListener('click', () => { if (!museumRate().perH) { const P = PIECES[0]; bankPiece(P, 0.9, '1'.repeat(P.n), depth); } wbCheck(5 * 3600000); });
+  // v64: unlock everything: every tool, every upgrade level and rank, masterwork quality, every skin and geode find,
+  // a full dynamite belt, plenty of coins and gems, and every depth on the map reachable by the lift. Bones are left
+  // alone (the museum is the story, and it would hide what still needs testing).
+  document.getElementById('devAll').addEventListener('click', () => {
+    for (const k in TOOLS) if (!save.owned.includes(k)) save.owned.push(k);
+    for (const k in LADDERS) save.lv[k] = LADDERS[k].length;
+    if (!tree.nodes || !tree.nodes.length) treeBuild();
+    save.rk = save.rk || {}; for (const n of tree.nodes || []) if (n.k && RANK[n.k]) save.rk[n.id] = rankMax(n) - 1;
+    save.q = Object.assign(save.q || {}, { pick: 2, chisel: 2 });
+    const G = save.geo; for (const slot in SKINS) for (const sk of SKINS[slot]) if (sk.t >= 0 && !G.skins.includes(skinKey(slot, sk.id))) G.skins.push(skinKey(slot, sk.id));
+    for (const it of GEO_ITEMS) G.items[it.id] = Math.max(1, G.items[it.id] || 0);
+    save.coins += 50000; save.emeralds = (save.emeralds || 0) + 50; save.rubies = (save.rubies || 0) + 50; save.dynamite = dynMax();
+    save.deep = Math.max(save.deep || 1, SITE_N);
+    rankMemo.clear(); persist(); resetPick(); fogRefresh(); updateHud(); coinPop = 1; sfx('unlock', 1, 0.05); buzz(60);
+    popups.push({ x: camX + W / 2, y: H * 0.3, text: 'Everything unlocked', t: 0, big: true, life: 2 });
+  });
   const rb = document.getElementById('devReset'); let armT = 0;
   rb.addEventListener('click', () => {
     if (rb.classList.contains('armed')) { wipeAll(); return; }

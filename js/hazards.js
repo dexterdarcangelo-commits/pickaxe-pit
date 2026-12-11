@@ -16,10 +16,10 @@ const pockets = [], gas = [], springs = [];
 let gasOf = null, water = null, wnx = null, wetN = 0, wT = 0, wFlip = 0, gasT = 0, gasNearT = 0, springT = 0, gasHurtT = 0;
 const waterIdx = (px, py) => { const x = Math.floor(px / CS), y = Math.floor(py / CS); return (x < 0 || y < 0 || x >= cols || y >= rows) ? -1 : y * cols + x; };
 const wetAt = (px, py) => { if (!wetN || !water) return 0; const i = waterIdx(px, py); return i < 0 ? 0 : water[i]; };
-function hazardArrays() { const N = cols * rows; gasOf = new Int16Array(N); water = new Float32Array(N); wnx = new Float32Array(N); }
+function hazardArrays() { const N = cols * rows; gasOf = new Int16Array(N); gasF = new Float32Array(N); gasF2 = new Float32Array(N); water = new Float32Array(N); wnx = new Float32Array(N); }
 function placeHazards(d, face0, bandX, floorTop) {
   if (!gasOf || gasOf.length !== cols * rows) hazardArrays();
-  pockets.length = 0; gas.length = 0; springs.length = 0; gasOf.fill(0); water.fill(0); wnx.fill(0); wetN = 0;
+  pockets.length = 0; gas.length = 0; springs.length = 0; gasOf.fill(0); water.fill(0); wnx.fill(0); wetN = 0; gasF.fill(0); gasSum = 0; gasBox = null; gasThick = false; grayZone = null;
   if (d < GAS_FROM && d < WATER_FROM) return;
   // a spot with solid rock all round it (no air, bone, boulder, gems or other hazards within two blocks)
   const ok = (x, y, R) => { for (let dy = -R - 2; dy <= R + 2; dy++) for (let dx = -R - 2; dx <= R + 2; dx++) {
@@ -44,36 +44,81 @@ function placeHazards(d, face0, bandX, floorTop) {
     springs.push({ cells, res: Math.min(46, cells.length * 4), open: false }); });
 }
 // ---- gas ----
+// v64 (Dexter): a punctured pocket just keeps leaking. What leaks out hangs in the dug-out rock as a cloud (gasF: how
+// much gas each open block holds) that rises and spreads to fill the space. ANY spark lights it: the pick's or the
+// drill's sparks, a match, a fuse, dynamite. A thin cloud only flares off with a whoosh, but once a cloud holds
+// GAS_BOOM or more it all goes up, and the blast leaves nothing but plain grey rock. Nothing blows by itself any more:
+// v63 set a pocket off when it was smashed or opened by more than three holes at once, and a chisel with upgrades
+// (bigger, stronger rams) opened that many in one hit, which is why chiselled pockets kept exploding.
+const GAS_BOOM = 10, GAS_IGN = 0.006, GAS_D = 0.18, GAS_UP = 0.05;
+let gasF = null, gasF2 = null, gasSum = 0, gasStepT = 0, gasBox = null, gasThick = false, grayZone = null, gasCloudN = 0;
+const gasOpen = j => !grid[j] && !(water && water[j] > 0.6);
+function gasGrow(i) { const x = i % cols, y = (i / cols) | 0, B = gasBox; if (!B) { gasBox = { x0: x, y0: y, x1: x, y1: y }; return; }
+  if (x < B.x0) B.x0 = x; if (x > B.x1) B.x1 = x; if (y < B.y0) B.y0 = y; if (y > B.y1) B.y1 = y; }
+// leaked gas settles into the block it's in (or the nearest open one, if it ended up against rock)
+function gasAdd(px, py, a) {
+  if (!gasF || !(a > 0)) return;
+  const x = Math.floor(px / CS), y = Math.floor(py / CS);
+  for (const [dx, dy] of [[0, 0], [0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue;
+    const j = yy * cols + xx; if (!gasOpen(j)) continue; gasF[j] += a; gasSum += a; gasGrow(j); return;
+  }
+}
+// 15 times a second: each open block shares its gas with its open neighbours, a little rises, and it slowly thins out
+// (fast at the edges of the screen, where it drifts away into the cave)
+function gasFieldStep() {
+  const B = gasBox; if (!B) return;
+  const x0 = Math.max(0, B.x0 - 1), x1 = Math.min(cols - 1, B.x1 + 1), y0 = Math.max(0, B.y0 - 1), y1 = Math.min(rows - 1, B.y1 + 1);
+  const F = gasF, G = gasF2; let sum = 0, nb = null;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = y * cols + x, g = F[i];
+    if (!gasOpen(i)) { G[i] = 0; if (g > 0) { const up = y > 0 && gasOpen(i - cols) ? i - cols : -1; if (up >= 0) F[up] += g; F[i] = 0; } continue; } // rock or water came in: it's pushed up
+    let v = g;
+    if (x > 0 && gasOpen(i - 1)) v += GAS_D * (F[i - 1] - g);
+    if (x < cols - 1 && gasOpen(i + 1)) v += GAS_D * (F[i + 1] - g);
+    const upO = y > 0 && gasOpen(i - cols), dnO = y < rows - 1 && gasOpen(i + cols);
+    if (upO) v += GAS_D * (F[i - cols] - g) - GAS_UP * g;
+    if (dnO) v += GAS_D * (F[i + cols] - g) + GAS_UP * F[i + cols];
+    v *= x <= 1 || y <= 1 || x >= cols - 2 ? 0.86 : 0.9994;
+    if (v < 2e-5) v = 0;
+    G[i] = v;
+    if (v) { sum += v; if (!nb) nb = { x0: x, y0: y, x1: x, y1: y }; else { if (x < nb.x0) nb.x0 = x; if (x > nb.x1) nb.x1 = x; if (y < nb.y0) nb.y0 = y; if (y > nb.y1) nb.y1 = y; } }
+  }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * cols + x; F[i] = G[i]; }
+  gasBox = nb; gasSum = sum;
+  // a warning once a cloud is nearly thick enough to blow
+  const thick = sum >= GAS_BOOM * 0.75;
+  if (thick && !gasThick) { gasTip('The gas is building up! One spark now and it all blows'); sfx('hiss', 1.2, 0.2); }
+  gasThick = thick || (gasThick && sum > GAS_BOOM * 0.5);
+}
 function gasPuff(x, y, vx, vy, burn, o) {
-  if (gas.length >= 220) { const k = gas.findIndex(p => p.burn < 0); gas.splice(k >= 0 ? k : 0, 1); }
-  const p = { x, y, vx, vy, r: 7 + Math.random() * 5, r1: 0, t: 0, life: 7 + Math.random() * 4, burn: burn ? 0 : -1, fx: !!burn, bl: 0.4, jet: false, hot: false };
+  if (gas.length >= 220) { const k = gas.findIndex(p => p.burn < 0); const q = gas[k >= 0 ? k : 0]; if (q.amt && q.burn < 0) gasAdd(q.x, q.y, q.amt); gas.splice(k >= 0 ? k : 0, 1); }
+  const p = { x, y, vx, vy, r: 7 + Math.random() * 5, r1: 0, t: 0, life: 7 + Math.random() * 4, burn: burn ? 0 : -1, fx: !!burn, bl: 0.4, jet: false, hot: false, amt: 0, wait: 0, src: null };
   if (o) Object.assign(p, o);
   gas.push(p); return p;
 }
 const gasBlocked = (x, y) => y < 3 || x < 2 || solidPx(x, y) || wetAt(x, y) > 0.6;
 function gasTip(text) {
-  const h = save.hz || (save.hz = {}); if ((h.gasTip || 0) >= 3) return; h.gasTip = (h.gasTip || 0) + 1; persist();
+  const h = save.hz || (save.hz = {}); h.tips = h.tips || {}; if ((h.tips[text] || 0) >= 2) return; h.tips[text] = (h.tips[text] || 0) + 1; persist();
   popups.push({ x: camX + W / 2, y: H * 0.26, text, t: 0, big: true, life: 3.2 });
 }
-// v63 (Dexter): the pick and fists throw sparks, so smashing into gas rock itself sets the pocket off. The chisel and the
-// drill make a clean little hole instead: the gas jets out, and a match flares it off safely.
 let fireDmg = false; // set while flame or a blast is doing the damage, not your tool
 function gasStruck(i, broke) {
   if (fireDmg) return;
-  const P = pockets[gasOf[i] - 1]; if (!P || P.amt <= 0) return;
-  const clean = chiselling || pick.tool === 'chisel' || pick.tool === 'drill';
-  if (!clean && broke) P.careless = true;
-  if (!clean && !P.open) gasTip('Gas rock! Pick sparks set it off. Chisel a small hole, then light the jet with a match');
+  const P = pockets[gasOf[i] - 1]; if (!P || P.amt <= 0 || P.open) return;
+  gasTip('Gas rock! Once it leaks, flare it off with a match before it builds up');
 }
 function ventPocket(P) {
   P.amt = 0;
   for (const i of P.cells) { gasOf[i] = 0; if (grid[i] === 10) { grid[i] = 1; markDirty(i % cols, (i / cols) | 0); } }
   const flared = P.torch >= 0; P.jet = null; P.torch = -1;
-  popups.push({ x: P.x, y: P.y - 16, text: flared ? 'Flared off safely' : 'Pocket vented', t: 0, big: flared });
+  popups.push({ x: P.x, y: P.y - 16, text: flared ? 'Flared off safely' : 'Pocket empty', t: 0, big: flared });
   if (flared) { sfx('fizz', 1, 0.2); spawnSmoke(P.x, P.y, 4); }
   updateHud();
 }
-// the whole pocket goes up at once: a blast scaled by how much gas was still in it (v63: bigger, with a fireball)
+// v64: a blast from gas leaves only plain grey rock behind, whatever was in the wall there
+const grayOut = (px, py) => grayZone && tNow < grayZone.t && Math.hypot(px - grayZone.x, py - grayZone.y) < grayZone.R;
+// the whole pocket goes up at once (dynamite next to it, or a cloud blowing at its hole): scaled by the gas still in it
 function pocketBlow(P) {
   if (P.amt <= 0 || !pockets.includes(P)) return;
   let sx = 0, sy = 0, n = 0; for (const i of P.cells) { sx += (i % cols) * CS + CS / 2; sy += ((i / cols) | 0) * CS + CS / 2; n++; }
@@ -90,7 +135,9 @@ function knockTool(k) {
   hurtT = Math.max(hurtT, 0.35 + 0.4 * k); buzz(160); sfx('hurt', 0.7, 0.3);
 }
 function gasBlast(x, y, R, fill) {
+  grayZone = { x, y, R: R * 2.2, t: tNow + 1 };
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(R / CS) + 1;
+  fireDmg = true;
   for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
     if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
     const i = gy * cols + gx, d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y);
@@ -98,6 +145,7 @@ function gasBlast(x, y, R, fill) {
     if (d < R * (0.62 + 0.35 * vnoise(gx * 0.45 + x, gy * 0.45))) breakLoose(i, 0.25);
     if (water && water[i] && d < R) { water[i] *= 0.3; }
   }
+  fireDmg = false;
   for (const r of rocks) { if (r.inside) continue; const dx = r.x - x, dy = r.y - y, d = Math.hypot(dx, dy); if (d > R * 2 || d < 1) continue;
     const kick = (1 - d / (R * 2)) * 900 * DT; r.sl = false; r.held = false; r.px = r.x - dx / d * kick; r.py = r.y - dy / d * kick - 200 * DT * (1 - d / (R * 2)); }
   { const g = wpt(0, 0), d = Math.hypot(g.x - x, g.y - y), t = wpt(pick.tipLoc.a, pick.tipLoc.b), d2 = Math.hypot(t.x - x, t.y - y);
@@ -119,46 +167,89 @@ function gasBlast(x, y, R, fill) {
   { const m = dyn.match; if (m && m.lit > 0 && Math.hypot(m.x - x, m.y - y) < R * 2) { m.lit = 0; m.rub = 0; spawnSmoke(m.x, m.y - 10, 2); sfx('matchOut', 1, 0.3); } } // the blast blows your match out
   shake = Math.min(24, shake + 12 + 6 * big); buzz(220); sfx('dynamite', 0.6 + 0.4 * big, 0.2); sfx('whoomph', 1.4, 0.05); sfx('rumble', 1, 0.3);
 }
+// a spark in the cloud: the flame runs through every block of it that's joined up. Under GAS_BOOM it's a harmless
+// flare that sweeps out from the spark; at GAS_BOOM or more the whole cloud explodes where it's thickest.
+function gasLight(i0) {
+  if (!gasF || gasF[i0] < GAS_IGN) return;
+  const N = cols * rows, seen = new Uint8Array(N), st = [i0], cells = []; seen[i0] = 1;
+  let amt = 0, sx = 0, sy = 0;
+  while (st.length) {
+    const i = st.pop(), g = gasF[i]; cells.push(i); amt += g; sx += (i % cols) * g; sy += ((i / cols) | 0) * g;
+    const x = i % cols, y = (i / cols) | 0;
+    for (const j of [x > 0 ? i - 1 : -1, x < cols - 1 ? i + 1 : -1, y > 0 ? i - cols : -1, y < rows - 1 ? i + cols : -1]) if (j >= 0 && !seen[j] && gasF[j] > GAS_IGN * 0.3 && gasOpen(j)) { seen[j] = 1; st.push(j); }
+  }
+  for (const i of cells) { gasF[i] = 0; } gasSum = Math.max(0, gasSum - amt);
+  const ix = (i0 % cols + 0.5) * CS, iy = (((i0 / cols) | 0) + 0.5) * CS, boom = amt >= GAS_BOOM;
+  const cx = (sx / amt + 0.5) * CS, cy = (sy / amt + 0.5) * CS;
+  // the flame sweeps out from the spark through the cloud: burning puffs that light up one after another
+  const step = Math.max(1, Math.ceil(cells.length / (fxQ() ? 110 : 60)));
+  for (let k = 0; k < cells.length; k += step) {
+    const i = cells[k], x = (i % cols + 0.5) * CS + (Math.random() - 0.5) * CS, y = (((i / cols) | 0) + 0.5) * CS + (Math.random() - 0.5) * CS;
+    const d = Math.hypot(x - ix, y - iy), dens = Math.min(1, gasF2[i] * 40 + 0.4);
+    gasPuff(x, y, (Math.random() - 0.5) * 30, -20 - Math.random() * 40, true, { r: 5 + 5 * dens, r1: 0, bl: 0.3 + Math.random() * 0.3 * dens, wait: d / (boom ? 700 : 320) });
+  }
+  // an open jet in the cloud catches too: a thin cloud lights it as a torch (it flares the pocket off), a thick one
+  // blows the pocket along with it
+  for (const P of pockets) { const J = P.jet; if (!J || P.amt <= 0 || (P.torch >= 0 && !boom)) continue;
+    const jx = Math.floor(J.x / CS), jy = Math.floor(J.y / CS); let hit = false;
+    for (let dy = -2; dy <= 2 && !hit; dy++) for (let dx = -2; dx <= 2 && !hit; dx++) { const xx = jx + dx, yy = jy + dy; if (xx >= 0 && yy >= 0 && xx < cols && yy < rows && seen[yy * cols + xx]) hit = true; }
+    if (!hit) continue;
+    if (boom) setTimeout(() => pocketBlow(P), 140); else setTimeout(() => { if (P.jet && P.amt > 0 && P.torch < 0) torchOn(P); }, Math.hypot(J.x - ix, J.y - iy) / 320 * 1000);
+  }
+  if (boom) {
+    const R = clamp(24 + Math.sqrt(amt) * 9, 30, 96);
+    setTimeout(() => {
+      gasBlast(cx, cy, R, 1);
+      // the whole cloud burns at once, so the rock all round it is blown out too, not just at the middle
+      let far = 0; for (const i of cells) far = Math.max(far, Math.hypot((i % cols + 0.5) * CS - cx, (((i / cols) | 0) + 0.5) * CS - cy));
+      grayZone = { x: cx, y: cy, R: Math.max(R * 2.2, far + CS * 4), t: tNow + 1 };
+      fireDmg = true;
+      for (const i of cells) { const x = i % cols, y = (i / cols) | 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue;
+          const j = yy * cols + xx, m = grid[j]; if (!m || m === 9 || m === 10) continue; const r = Math.hypot(dx, dy); if (r > 2.2 || Math.random() > (r <= 1.5 ? 0.85 : 0.35)) continue;
+          if (m === 8) damageCell(xx, yy, 0.4 * MAT[8].hp, 0, 0); else breakLoose(j, 0.25); } }
+      fireDmg = false;
+      popups.push({ x: cx, y: cy - R * 0.7, text: 'KABOOM!', t: 0, big: true, life: 1.6 }); updateHud(); }, 90);
+    sfx('whoomph', 1.4, 0.05);
+  } else {
+    popups.push({ x: ix, y: iy - 18, text: 'Whoosh! Flared off', t: 0, big: amt > 2 });
+    sfx('whoomph', 0.5 + Math.min(1, amt / GAS_BOOM), 0.06); shake = Math.min(10, shake + 1 + amt * 0.4); buzz(40);
+  }
+  gasThick = false;
+}
+function gasLightAt(px, py) { if (!gasF || gasSum < GAS_IGN) return false; const i = waterIdx(px, py); if (i < 0 || gasF[i] < GAS_IGN) return false; gasLight(i); return true; }
+// a jet puff caught by a spark: the jet becomes a torch, and the cloud round it goes too
 function igniteGas(p) {
   if (p.burn >= 0) return;
-  if (wetAt(p.x, p.y) > 0.3) { sfx('sizzle', 0.6, 0.2); p.life = p.t; return; } // it just goes out over water
-  p.burn = 0;
-  if (p.fx) return;
-  // a flash of flame where the puff was: it scorches the rock it touches and throws what's loose
-  const R = p.r + 5, cx = Math.floor(p.x / CS), cy = Math.floor(p.y / CS), cr = Math.ceil(R / CS);
-  fireDmg = true; for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) if (Math.hypot(gx * CS + CS / 2 - p.x, gy * CS + CS / 2 - p.y) < R) damageCell(gx, gy, 0.35, 0, -100); fireDmg = false;
-  for (const r of rocks) { if (r.inside) continue; const dx = r.x - p.x, dy = r.y - p.y, d = Math.hypot(dx, dy); if (d > 34 || d < 1) continue; const kick = (1 - d / 34) * 300 * DT; r.sl = false; r.px = r.x - dx / d * kick; r.py = r.y - dy / d * kick - 60 * DT; }
-  const g = wpt(0, 0), t = wpt(pick.tipLoc.a, pick.tipLoc.b);
-  if (Math.hypot(g.x - p.x, g.y - p.y) < p.r + 16 || Math.hypot(t.x - p.x, t.y - p.y) < p.r + 12) knockTool(0.5);
-  for (const P of pockets) if (P.amt > 0 && P.open) {
-    // v63: a jetting pocket catches at its hole and roars as a torch for a moment, then the flame gets inside: boom
-    if (P.torch >= 0) continue; // already flaring
-    if (P.jet) { if (P.torch < 0 && Math.hypot(p.x - P.jet.x, p.y - P.jet.y) < P.jet.reach + p.r + 10) torchOn(P); continue; }
-    for (const i of P.cells) { const dx = (i % cols) * CS + CS / 2 - p.x, dy = ((i / cols) | 0) * CS + CS / 2 - p.y; if (dx * dx + dy * dy < (p.r + 10) ** 2) { setTimeout(() => pocketBlow(P), 90); break; } }
-  }
-  shake = Math.min(10, shake + 1.2); sfx('whoomph', 0.6, 0.06);
+  if (wetAt(p.x, p.y) > 0.3) { sfx('sizzle', 0.6, 0.2); if (p.amt) gasAdd(p.x, p.y, p.amt); p.amt = 0; p.life = p.t; return; } // it just goes out over water
+  p.burn = 0; p.fx = true; p.amt = 0; p.bl = 0.3;
+  const P = p.src; if (P && P.jet && P.amt > 0 && P.torch < 0) torchOn(P);
+  gasLightAt(p.x, p.y);
+  shake = Math.min(10, shake + 0.6); sfx('whoomph', 0.4, 0.06);
 }
 function torchOn(P) {
   P.torch = 1; sfx('whoomph', 1, 0.05); sfx('ignite', 1, 0.1); shake = Math.min(12, shake + 4); buzz(60);
   popups.push({ x: P.jet.x, y: P.jet.y - 18, text: 'Flaring it off', t: 0, big: true });
 }
-// a blast nearby (dynamite) sets off every pocket it reaches and every puff in the air round it
+// a blast nearby (dynamite) lights the cloud and the puffs round it, and sets off every pocket it reaches
 function gasNearBlast(x, y, R) {
   for (const p of gas) if (Math.hypot(p.x - x, p.y - y) < R * 2) igniteGas(p);
+  if (gasF && gasSum > GAS_IGN) { const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(R * 2 / CS); let best = -1, bd = 1e9;
+    for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) { if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue; const i = gy * cols + gx; if (gasF[i] < GAS_IGN) continue; const d = Math.hypot(gx - cx, gy - cy); if (d < bd) { bd = d; best = i; } }
+    if (best >= 0) gasLight(best); }
   for (const P of pockets) if (P.amt > 0) for (const i of P.cells) { if (Math.hypot((i % cols) * CS + CS / 2 - x, ((i / cols) | 0) * CS + CS / 2 - y) < R * 1.35) { setTimeout(() => pocketBlow(P), 160); break; } }
 }
 function gasTick(dt) {
   gasHurtT = Math.max(0, gasHurtT - dt);
-  // v63: pockets are under pressure. Find each open pocket's holes every tenth of a second; a pinhole (one or two
-  // openings) makes a jet that shoots out of it, a pocket broken wide open whooshes out all at once.
+  // v63: pockets are under pressure. Find each open pocket's holes every tenth of a second; the gas jets out of them
   if (pockets.length && (gasT -= dt) <= 0) {
     gasT = 0.1;
     for (const P of pockets) {
       if (P.amt <= 0) continue;
-      let holes = 0, bx = 0, by = 0, brk = 0;
+      let holes = 0, bx = 0, by = 0;
       for (const i of P.cells) {
         const x = i % cols, y = (i / cols) | 0;
-        if (grid[i] !== 10) { holes++; brk++; bx += x; by += y; continue; }
+        if (grid[i] !== 10) { holes++; bx += x; by += y; continue; }
         for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) if (!solidCell(x + dx, y + dy) && x + dx >= 0) { holes++; bx += x + dx * 0.5; by += y + dy * 0.5; }
       }
       if (!holes) { P.jet = null; continue; }
@@ -168,34 +259,27 @@ function gasTick(dt) {
         let ox = 0, oy = 0; for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; if (!solidPx(hx + Math.cos(a) * 10, hy + Math.sin(a) * 10)) { ox += Math.cos(a); oy += Math.sin(a); } }
         ux = ox; uy = oy; ul = Math.hypot(ux, uy) || 1; if (ul < 0.01) { ux = 0; uy = -1; ul = 1; } }
       ux /= ul; uy /= ul;
-      if (!P.open) { P.open = true; sfx('hiss', 1.4, 0.3); gasTip(!(save.hz && save.hz.gasTip) ? 'Gas! Light the jet with a match to flare it off safely' : 'Gas! Keep sparks away'); }
+      if (!P.open) { P.open = true; sfx('hiss', 1.4, 0.3); gasTip('Gas is leaking! Light the jet with a match to flare it off'); }
       P.hole = holes;
-      const press = P.amt / (P.max || 1);
-      if (P.careless || (holes > 3 + (P.cells.length > 30 ? 1 : 0) && !(P.torch >= 0 && P.jet))) {
-        // smashed into, or broken wide open: the sparks are already in it
-        if (!P.fuse) { P.fuse = true; P.jet = null; sfx('hiss', 1.6, 0.05); popups.push({ x: hx, y: hy - 14, text: 'Hssss...', t: 0, big: true }); setTimeout(() => pocketBlow(P), 280); }
-        continue;
-      }
-      {
-        // the pressure behind the hole sets the speed and reach of the jet
-        const sp = 170 + 380 * press;
-        P.jet = { x: hx + ux * 3, y: hy + uy * 3, ux, uy, sp, press, reach: sp * 0.3 + 10 };
-      }
+      const press = P.amt / (P.max || 1), sp = 170 + 380 * press;
+      P.jet = { x: hx + ux * 3, y: hy + uy * 3, ux, uy, sp, press, reach: sp * 0.3 + 10 };
     }
   }
   // v63: a closed pocket gives itself away when your tool gets close: a faint hiss and a shimmer over the gas rock
   if (pockets.length && (gasNearT -= dt) <= 0) { gasNearT = 0.25; const t = wpt(pick.tipLoc.a, pick.tipLoc.b);
     for (const P of pockets) { const n = P.amt > 0 && !P.open && Math.hypot(t.x - P.x, t.y - P.y) < P.rad + 30; P.near = n ? Math.min(1, P.near + 0.5) : Math.max(0, P.near - 0.25); if (n && Math.random() < 0.3) sfx('hiss', 0.25, 1); } }
-  // the jets themselves run every frame: a steady stream of fast, thin gas that slows and spreads as it goes
+  // the jets run every frame. v64: a pocket leaks at a steady rate whatever the graphics level (more holes, faster);
+  // the puffs only carry it out into the open, where it joins the cloud
   for (const P of pockets) {
     const J = P.jet; if (!J || P.amt <= 0) continue;
     const press = P.amt / (P.max || 1); J.press = press; J.sp = 170 + 380 * press; J.reach = J.sp * 0.3 + 10;
-    const torch = P.torch >= 0;
+    const torch = P.torch >= 0, leak = Math.min(P.amt, (0.35 + 0.65 * press) * Math.min(2, 1 + (P.hole - 1) * 0.15) * (torch ? 2.5 : 1) * dt);
+    P.amt -= leak; if (!torch) P.pend = (P.pend || 0) + leak;
     P.jetAcc += dt * (14 + 26 * press) * (fxQ() ? 1 : 0.6) * (torch ? 1.6 : 1);
     while (P.jetAcc >= 1) {
       P.jetAcc--; const a = Math.atan2(J.uy, J.ux) + (Math.random() - 0.5) * 0.16, v = J.sp * (0.85 + Math.random() * 0.3);
-      gasPuff(J.x, J.y, Math.cos(a) * v, Math.sin(a) * v, torch, torch ? { jet: true, r: 4 + Math.random() * 2, r1: 10 + Math.random() * 5, bl: 0.45 + Math.random() * 0.25 } : { jet: true, r: 2.5 + Math.random() * 1.5, r1: 7 + Math.random() * 5, life: 2.5 + Math.random() * 2 });
-      P.amt -= torch ? 0.22 : 0.09;
+      gasPuff(J.x, J.y, Math.cos(a) * v, Math.sin(a) * v, torch, torch ? { jet: true, r: 4 + Math.random() * 2, r1: 10 + Math.random() * 5, bl: 0.45 + Math.random() * 0.25 } : { jet: true, r: 2.5 + Math.random() * 1.5, r1: 7 + Math.random() * 5, life: 2.5 + Math.random() * 2, amt: P.pend || 0, src: P });
+      P.pend = 0;
     }
     // it pushes loose rocks along
     const R = J.reach;
@@ -204,58 +288,74 @@ function gasTick(dt) {
       const k = (1 - t / R) * J.sp * 0.9 * dt * DT; r.sl = false; r.px -= J.ux * k; r.py -= J.uy * k; }
     if (Math.random() < dt * 8) sfx('hiss', 0.5 + press, 0.12);
     if (torch) {
-      // a roaring torch: it scorches the rock it plays on, then the flame gets back into the pocket
+      // a roaring torch: it scorches the rock it plays on
       if (Math.random() < dt * 10) { const t = R * (0.5 + Math.random() * 0.5), x = J.x + J.ux * t, y = J.y + J.uy * t; const gx = Math.floor(x / CS), gy = Math.floor(y / CS); if (solidCell(gx, gy) && grid[gy * cols + gx] !== 10) { fireDmg = true; damageCell(gx, gy, 0.3, J.ux * 60, J.uy * 60); fireDmg = false; } }
       if (Math.random() < dt * 14) sfx('whoomph', 0.35, 0.08);
       if (fxQ()) { if (!P.tg || !glows.includes(P.tg)) { P.tg = { x: 0, y: 0, R: 0, t: 0, life: 0.2, col: RAY_C.au[1] }; glows.push(P.tg); } P.tg.t = 0.06 * Math.random(); P.tg.x = J.x + J.ux * R * 0.35; P.tg.y = J.y + J.uy * R * 0.35; P.tg.R = 24 + R * 0.45; }
+      // and it lights any cloud it reaches
+      for (let k = 1; k <= 4; k++) if (gasLightAt(J.x + J.ux * R * k / 4, J.y + J.uy * R * k / 4)) break;
     }
-    if (P.amt <= 0) ventPocket(P);
+    if (P.amt <= 0.01) { P.amt = 0; ventPocket(P); }
   }
-  if (!gas.length) return;
-  // the vacuum draws the haze in through its nozzle
+  // the cloud spreads
+  if (gasBox && (gasStepT -= dt) <= 0) { gasStepT = 1 / 15; gasFieldStep(); }
+  // the vacuum draws the cloud and the puffs in through its nozzle
   let mo = null, vR = 0;
   if (pick.tool === 'vacuum' && pick.held && !dyn.mode && save.lv.vacuum) { mo = wpt(pick.Lv + 2, 0); vR = vacReach() * 1.2; }
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (let k = gas.length - 1; k >= 0; k--) {
-    const p = gas[k]; p.t += dt;
-    if (p.burn >= 0) { p.burn += dt; if (p.burn > p.bl) { if (Math.random() < 0.5) spawnSmoke(p.x, p.y, 1); gas.splice(k, 1); continue; } }
-    else if (p.t > p.life) { gas.splice(k, 1); continue; }
-    if (p.jet) { // v63: a jet puff: strong drag, it grows as it slows, then it's ordinary drifting gas
-      const f = Math.pow(0.05, dt); p.vx *= f; p.vy *= f; if (p.r1 && p.r < p.r1) p.r = Math.min(p.r1, p.r + dt * 18);
-      if (p.vx * p.vx + p.vy * p.vy < 2500) p.jet = false;
+  if (mo && gasBox) { const cx = Math.floor(mo.x / CS), cy = Math.floor(mo.y / CS), cr = Math.ceil(vR / CS); let got = 0;
+    for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) { if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue; const i = gy * cols + gx, g = gasF[i]; if (!g) continue; const d = Math.hypot(gx - cx, gy - cy) * CS; if (d > vR) continue; const k = g * Math.min(1, dt * 5 * (1 - d / vR)); gasF[i] -= k; got += k; }
+    gasSum = Math.max(0, gasSum - got); if (got > 0.02 && Math.random() < dt * 6) sfx('vac', 0.6, 0.2); }
+  if (gas.length) {
+    for (let k = gas.length - 1; k >= 0; k--) {
+      const p = gas[k];
+      if (p.wait > 0) { p.wait -= dt; continue; }
+      p.t += dt;
+      if (p.burn >= 0) { p.burn += dt; if (p.burn > p.bl) { if (Math.random() < 0.5) spawnSmoke(p.x, p.y, 1); gas.splice(k, 1); continue; } }
+      else if (p.t > p.life || !p.jet) { gasAdd(p.x, p.y, p.amt); gas.splice(k, 1); continue; } // it's slowed down: it joins the cloud
+      if (p.jet) { // a jet puff (or a fireball): strong drag, it grows as it slows
+        const f = Math.pow(0.05, dt); p.vx *= f; p.vy *= f; if (p.r1 && p.r < p.r1) p.r = Math.min(p.r1, p.r + dt * 18);
+        if (p.vx * p.vx + p.vy * p.vy < 2500) p.jet = false;
+        const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
+        if (gasBlocked(nx, ny)) { const s = Math.hypot(p.vx, p.vy) * 0.35, a = Math.atan2(p.vy, p.vx) + (Math.random() < 0.5 ? 1.57 : -1.57); p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s; } // it splashes along the rock it hits
+        else { p.x = nx; p.y = ny; }
+        if (mo && p.burn < 0 && Math.hypot(mo.x - p.x, mo.y - p.y) < 14) { gas.splice(k, 1); continue; }
+        continue;
+      }
+      // a burning puff drifts up as it burns
+      p.vx *= Math.pow(0.4, dt); p.vy = p.vy * Math.pow(0.4, dt) - 30 * dt;
       const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
-      if (gasBlocked(nx, ny)) { const s = Math.hypot(p.vx, p.vy) * 0.35, a = Math.atan2(p.vy, p.vx) + (Math.random() < 0.5 ? 1.57 : -1.57); p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s; } // it splashes along the rock it hits
-      else { p.x = nx; p.y = ny; }
-      if (p.burn < 0) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
-      continue;
+      if (!gasBlocked(nx, p.y)) p.x = nx; if (!gasBlocked(p.x, ny)) p.y = ny;
     }
-    if (mo) { const dx = mo.x - p.x, dy = mo.y - p.y, d = Math.hypot(dx, dy); if (d < vR) { if (d < 14) { gas.splice(k, 1); sfx('vac', 0.6, 0.2); continue; } p.vx += dx / d * 900 * dt; p.vy += dy / d * 900 * dt; } }
-    p.vx = p.vx * Math.pow(0.4, dt) + (Math.random() - 0.5) * 60 * dt; p.vy = p.vy * Math.pow(0.4, dt) - 16 * dt + (Math.random() - 0.5) * 40 * dt;
-    const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
-    if (gasBlocked(nx, p.y)) p.vx *= -0.3; else p.x = nx;
-    if (gasBlocked(p.x, ny)) p.vy *= -0.3; else p.y = ny;
-    if (p.burn < 0) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+    // flame spreads from puff to puff, and into the cloud
+    for (const p of gas) if (p.burn > 0.03 && p.wait <= 0 && p.burn < Math.max(0.25, p.bl * 0.6)) {
+      for (const q of gas) if (q.burn < 0) { const dx = q.x - p.x, dy = q.y - p.y, rr = (p.r + q.r) * 1.15; if (dx * dx + dy * dy < rr * rr) igniteGas(q); }
+      gasLightAt(p.x, p.y);
+    }
   }
-  // flame spreads from puff to puff; sparks, a lit match or a burning fuse start it
-  for (const p of gas) if (p.burn > 0.03 && p.burn < Math.max(0.25, p.bl * 0.6)) for (const q of gas) if (q.burn < 0) { const dx = q.x - p.x, dy = q.y - p.y, rr = (p.r + q.r) * 1.15; if (dx * dx + dy * dy < rr * rr) igniteGas(q); }
-  if (x1 < x0) return;
-  const pad = 14, lit = [];
-  for (const s of sparks) if (s.t < s.life * 0.7 && s.x > x0 - pad - 20 && s.x < x1 + pad + 20 && s.y > y0 - pad - 20 && s.y < y1 + pad + 20) { lit.push(s); lit.push({ x: s.x - s.vx * dt * 0.5, y: s.y - s.vy * dt * 0.5 }); lit.push({ x: s.x - s.vx * dt, y: s.y - s.vy * dt }); } // along its path this frame
+  // sparks, a lit match or a burning fuse in the cloud (or touching a jet) light it
+  const unlit = gas.some(p => p.burn < 0);
+  if (gasSum < GAS_IGN && !unlit) return;
+  const lit = [];
+  for (const s of sparks) if (s.t < s.life * 0.7) { lit.push(s); lit.push({ x: s.x - s.vx * dt * 0.5, y: s.y - s.vy * dt * 0.5 }); }
   const m = dyn.match; if (m && m.lit > 0) lit.push({ x: m.x + Math.cos(m.a) * MATCH_L, y: m.y + Math.sin(m.a) * MATCH_L });
   if (!lit.length) return;
-  for (const p of gas) { if (p.burn >= 0) continue; const rr = Math.max(p.r, 8); for (const s of lit) { const dx = s.x - p.x, dy = s.y - p.y; if (dx * dx + dy * dy < rr * rr) { igniteGas(p); break; } } }
+  if (gasSum >= GAS_IGN) for (const s of lit) if (gasLightAt(s.x, s.y)) break;
+  if (unlit) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of gas) if (p.burn < 0) { x0 = Math.min(x0, p.x - p.r - 8); x1 = Math.max(x1, p.x + p.r + 8); y0 = Math.min(y0, p.y - p.r - 8); y1 = Math.max(y1, p.y + p.r + 8); }
+    for (let k = lit.length - 1; k >= 0; k--) { const s = lit[k]; if (s.x < x0 || s.x > x1 || s.y < y0 || s.y > y1) lit.splice(k, 1); } }
+  if (unlit && lit.length) for (const p of gas) { if (p.burn >= 0) continue; const rr = Math.max(p.r, 8); for (const s of lit) { const dx = s.x - p.x, dy = s.y - p.y; if (dx * dx + dy * dy < rr * rr) { igniteGas(p); break; } } }
 }
 // a haze of 2 px pixels on its own grid (like the smoke): thin yellow-green where it's gas, orange and white where it burns
 const gsk = { cv: null, c: null, img: null, d: null, b: null, w: 0, h: 0 };
 let GAS_NZ = null;
 const GAS_FL = [[255, 246, 196], [255, 206, 92], [246, 128, 40], [178, 60, 20]];
 function drawGas() {
-  if (!gas.length) return;
+  if (!gas.length && !gasBox) return;
   const gw = Math.ceil(W / SMP) + 2, gh = Math.ceil(H / SMP) + 2, ox = Math.floor(camX / SMP) - 1;
   if (gsk.w !== gw || gsk.h !== gh) { gsk.cv = document.createElement('canvas'); gsk.cv.width = gw; gsk.cv.height = gh; gsk.c = gsk.cv.getContext('2d'); gsk.img = gsk.c.createImageData(gw, gh); gsk.d = new Float32Array(gw * gh); gsk.b = new Float32Array(gw * gh); gsk.w = gw; gsk.h = gh; }
   const D = gsk.d, B = gsk.b; D.fill(0); B.fill(0);
   let i0 = gw, j0 = gh, i1 = -1, j1 = -1;
   for (const p of gas) {
+    if (p.wait > 0) continue;
     const burning = p.burn >= 0, k = p.t / p.life;
     const a = burning ? 1 - p.burn / p.bl : (1 - k) * Math.min(1, p.jet ? 1 : p.t / 0.4) * (p.jet ? 1.4 : 1);
     const R = (burning ? p.r * (1.2 + p.burn / p.bl * 0.8) : p.r) / SMP, ci = p.x / SMP - ox, cj = p.y / SMP;
@@ -265,13 +365,29 @@ function drawGas() {
     const R2 = R * R, T = burning ? B : D;
     for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const dx = i + 0.5 - ci, dy = j + 0.5 - cj, q = 1 - (dx * dx + dy * dy) / R2; if (q > 0) T[j * gw + i] += q * a; }
   }
+  // v64: the cloud, smoothly between block centres (bilinear), so it fills the tunnels without looking blocky
+  if (gasBox) {
+    const Bx = gasBox, k = gasThick ? 16 + 4 * Math.sin(tNow * 6) : 13;
+    const a0 = Math.max(1, Math.floor((Bx.x0 - 1) * CS / SMP - ox)), a1 = Math.min(gw - 2, Math.ceil((Bx.x1 + 2) * CS / SMP - ox)), b0 = Math.max(1, Math.floor((Bx.y0 - 1) * CS / SMP)), b1 = Math.min(gh - 2, Math.ceil((Bx.y1 + 2) * CS / SMP));
+    if (a0 <= a1 && b0 <= b1) {
+      i0 = Math.min(i0, a0); i1 = Math.max(i1, a1); j0 = Math.min(j0, b0); j1 = Math.max(j1, b1);
+      const F = gasF, at = (x, y) => x < 0 || y < 0 || x >= cols || y >= rows ? 0 : F[y * cols + x];
+      for (let j = b0; j <= b1; j += 2) { const fy = ((j + 1) * SMP) / CS - 0.5, y0 = Math.floor(fy), ty = fy - y0, j2 = j + 1 <= b1;
+        for (let i = a0; i <= a1; i += 2) { const fx = ((i + ox + 1) * SMP) / CS - 0.5, x0 = Math.floor(fx), tx = fx - x0; // one sample per 2 x 2 pixels
+          const a00 = at(x0, y0), a10 = at(x0 + 1, y0), a01 = at(x0, y0 + 1), a11 = at(x0 + 1, y0 + 1); if (!(a00 + a10 + a01 + a11)) continue;
+          const v = Math.min(1.2, ((a00 * (1 - tx) + a10 * tx) * (1 - ty) + (a01 * (1 - tx) + a11 * tx) * ty) * k), n = j * gw + i;
+          D[n] += v; if (i + 1 <= a1) D[n + 1] += v; if (j2) { D[n + gw] += v; if (i + 1 <= a1) D[n + gw + 1] += v; } } }
+    }
+  }
   if (i1 < 0) return;
   const P = gsk.img.data, nzY = Math.floor(tNow * 1.6);
   if (!GAS_NZ) { GAS_NZ = new Float32Array(64 * 64); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) GAS_NZ[j * 64 + i] = (vnoise(i * 0.3 + 300, j * 0.3) - 0.5) * 0.45; } // a tile of swirl noise that drifts up
+  const th0 = gasThick; // a thick cloud turns a sicklier yellow
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const n = j * gw + i, o = n * 4, b = B[n], d = D[n], th = (BAYER[(j & 3) * 4 + ((i + ox) & 3)] / 16 - 0.5) * 0.2;
     if (b + th > 0.15) { const c = GAS_FL[b > 1.2 ? 0 : b > 0.7 ? 1 : b > 0.35 ? 2 : 3]; P[o] = c[0]; P[o + 1] = c[1]; P[o + 2] = c[2]; P[o + 3] = b > 0.35 ? 235 : 170; continue; }
-    if (d > 0.05 && d + th + GAS_NZ[((j + nzY) & 63) * 64 + ((i + ox) & 63)] > 0.16) { const top = d - D[n - gw] > 0.08; /* swirls drift through it */ P[o] = top ? 214 : 170; P[o + 1] = top ? 226 : 190; P[o + 2] = top ? 120 : 84; P[o + 3] = d > 0.7 ? 120 : d > 0.4 ? 90 : 60; continue; }
+    if (d > 0.05 && d + th + GAS_NZ[((j + nzY) & 63) * 64 + ((i + ox) & 63)] > 0.16) { const top = d - D[n - gw] > 0.08; /* swirls drift through it */
+      P[o] = top ? 214 : th0 ? 196 : 170; P[o + 1] = top ? 226 : th0 ? 200 : 190; P[o + 2] = top ? 120 : th0 ? 70 : 84; P[o + 3] = d > 0.7 ? 120 : d > 0.4 ? 90 : 60; continue; }
     P[o + 3] = 0;
   }
   gsk.c.clearRect(0, 0, gw, gh); gsk.c.putImageData(gsk.img, 0, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1);
@@ -356,20 +472,44 @@ function waterStep() {
 }
 // a rock or tool plunging in throws up a few droplets
 function splash(x, y, k) { spawnDust(x, y, 0, -120, 3 + (k * 6 | 0), 'rgb(150,206,250)'); sfx('splash', k, 0.08); }
+// v64 (Dexter: the water looked choppy): the sim still moves water a block at a time, 30 times a second, but what's
+// drawn eases toward it (wDisp), so levels rise and fall smoothly instead of jumping. The surface is one line per
+// pool, joined between blocks, with small rolling waves; highlights glide along it; falls run downward in streaks.
+let wDisp = null, wDrawT = 0;
 function drawWater() {
-  if (!wetN) return;
+  if (!wetN && !wDisp) return;
+  const N = cols * rows; if (!wDisp || wDisp.length !== N) wDisp = new Float32Array(N);
+  const dt = Math.min(0.1, Math.max(0, tNow - wDrawT)); wDrawT = tNow; const ease = 1 - Math.exp(-dt * 7);
   const x0 = Math.max(0, Math.floor(camX / CS)), x1 = Math.min(cols - 1, Math.ceil((camX + W) / CS));
-  const body = [], top = [], fall = [], shine = [], ph = Math.floor(tNow * 5);
+  const body = [], top = [], fall = [], fallL = [], shine = [], deep = [];
+  const lvl = i => wDisp[i] < 0.03 || grid[i] ? 0 : wDisp[i];
+  let any = false;
+  for (let i = 0; i < N; i++) { const w = water[i], d = wDisp[i]; if (w || d) { const v = d + (w - d) * ease; wDisp[i] = v < 0.004 && w < 0.004 ? 0 : v; if (wDisp[i]) any = true; } }
+  if (!any) { wDisp = null; return; }
+  const wave = (X) => Math.round(Math.sin(tNow * 2.6 + X * 0.21) * 0.8 + Math.sin(tNow * 1.7 - X * 0.13) * 0.6); // in 2 px steps
   for (let y = 0; y < rows; y++) for (let x = x0; x <= x1; x++) {
-    const i = y * cols + x, w = water[i]; if (w < 0.03 || grid[i]) continue;
-    const X = x * CS, Y = y * CS, above = y > 0 ? water[i - cols] : 0, below = y < rows - 1 && !grid[i + cols] ? water[i + cols] : 1;
-    if (below < 0.85 && w < 0.85 && above < 0.05) { fall.push(X + 2 + ((hash(x, y + ph) * 2) | 0) * 2, Y, 2 + (w > 0.3 ? 2 : 0), CS); continue; } // a trickle running down
-    const full = above > 0.05 || w > 0.9, h = full ? CS : Math.max(2, Math.round(w * CS / 2) * 2);
-    body.push(X, Y + CS - h, CS, h);
-    if (!full) { top.push(X, Y + CS - h, CS, 2); if (hash(x * 3 + 1, ph) > 0.82) shine.push(X + ((hash(x, ph + 3) * 4) | 0) * 2, Y + CS - h); }
+    const i = y * cols + x, w = lvl(i); if (!w) continue;
+    const X = x * CS, Y = y * CS, above = y > 0 ? lvl(i - cols) : 0, below = y < rows - 1 && !grid[i + cols] ? lvl(i + cols) : 1;
+    if (below < 0.85 && w < 0.85 && above < 0.05) { // a trickle running down: streaks scroll down it
+      const wd = w > 0.3 ? 4 : 2, fx = X + 2 + (x & 1) * 2; fall.push(fx, Y, wd, CS);
+      const s = (Math.floor((tNow * 60 + x * 5 + y * CS) / 2) * 2) % CS; fallL.push(fx + (wd > 2 ? 1 : 0), Y + s, 2, 2); continue; }
+    const full = above > 0.05 || w > 0.92;
+    if (full) { body.push(X, Y, CS, CS); if (above >= 0.05) continue; } // a full block with nothing above is still the surface
+    // the surface: this block's level, joined to its neighbours' half way across, plus the waves
+    const lh = x > 0 && !grid[i - 1] && lvl(i - 1) && !(y > 0 && lvl(i - 1 - cols) > 0.05) ? lvl(i - 1) : w, rh = x < cols - 1 && !grid[i + 1] && lvl(i + 1) && !(y > 0 && lvl(i + 1 - cols) > 0.05) ? lvl(i + 1) : w;
+    for (let c = 0; c < CS; c += 2) {
+      const t = (c + 1) / CS, h0 = t < 0.5 ? w + (lh - w) * (0.5 - t) : w + (rh - w) * (t - 0.5);
+      const h = full ? CS : Math.max(2, Math.min(CS, Math.round(h0 * CS / 2) * 2 + wave(X + c) * 2));
+      const sy = Y + CS - h;
+      if (!full) body.push(X + c, sy, 2, h);
+      top.push(X + c, sy, 2, 2);
+      if (h > 4) deep.push(X + c, sy + 2, 2, 2);
+      // highlights that glide along the surface
+      if (((X + c) / 2 + Math.floor(tNow * 7)) % 23 === 0 || ((X + c) / 2 - Math.floor(tNow * 4)) % 37 === 0) shine.push(X + c, sy, 2, 2);
+    }
   }
-  const run = (a, col, w) => { if (!a.length) return; ctx.fillStyle = col; for (let k = 0; k < a.length; k += w) ctx.fillRect(a[k], a[k + 1], w === 2 ? 2 : a[k + 2], w === 2 ? 2 : a[k + 3]); };
-  run(body, 'rgba(40,104,178,.58)', 4); run(fall, 'rgba(120,186,240,.7)', 4); run(top, 'rgba(150,212,255,.8)', 4); run(shine, 'rgba(236,250,255,.95)', 2);
+  const run = (a, col) => { if (!a.length) return; ctx.fillStyle = col; for (let k = 0; k < a.length; k += 4) ctx.fillRect(a[k], a[k + 1], a[k + 2], a[k + 3]); };
+  run(body, 'rgba(40,104,178,.58)'); run(deep, 'rgba(120,190,245,.22)'); run(fall, 'rgba(120,186,240,.7)'); run(fallL, 'rgba(220,242,255,.85)'); run(top, 'rgba(150,212,255,.8)'); run(shine, 'rgba(236,250,255,.95)');
 }
 // the tool going into water splashes, once
 let toolWet = false;
