@@ -324,6 +324,7 @@ function mapDraw() {
     if (!reached && !next) { R(x - 2, y - 2, 5, 5, '#b8a07a'); continue; }
     const done = sp && !siteOpen(d); // every bone at this depth found
     R(x - 5, y - 5, 11, 11, '#3a2812'); R(x - 4, y - 4, 9, 9, !reached ? '#efe0bc' : done ? '#5a4024' : sp ? '#9a2a1a' : '#8a7a68');
+    if (reached && done && siteFull(d)) { R(x - 5, y - 5, 11, 11, '#e8b830'); R(x - 4, y - 4, 9, 9, '#a87010'); } // gold: Complete, every bone at 100%
     if (reached && done) { R(x - 3, y, 2, 2, '#efe0bc'); R(x - 1, y + 2, 2, 2, '#efe0bc'); R(x + 1, y - 2, 2, 4, '#efe0bc'); R(x + 3, y - 4, 1, 2, '#efe0bc'); } // a tick: nothing left to find here
     if (reached && sp && !done) { const have = sp.P.filter(P => save.bones[P.id]).length; R(x - 5, y + 7, 11, 2, '#c8b088'); R(x - 5, y + 7, Math.round(11 * have / sp.P.length), 2, '#3a2812'); }
     if (reached && siteOpen(d)) mapBone(R, x - 3, y - 1, Math.sin(tNow * 3 + d) > 0 ? '#fff6dc' : '#e8c8a0'); // a bone: this depth still holds bones
@@ -337,10 +338,10 @@ function mapInfo() {
   const d = mapS.sel, el = document.getElementById('mapTxt'), go = document.getElementById('mapGo'), deep = mapDeep();
   if (!d) { el.innerHTML = 'Tap a layer. A <b>bone</b> on a stop means that layer still holds bones.'; go.hidden = true; return; }
   const g = sitePieces(d), sp = g.length ? g[0].sp : null, E = eraOfDepth(d), here = g.filter(P => save.bones[P.id]).length, have = sp ? sp.P.filter(P => save.bones[P.id]).length : 0;
-  const what = !sp ? 'No bones here' : `${g.length > 1 ? g.length + ' bones' : 'A bone'} here, ${here} found${here ? `, kept ${Math.round(siteWorn(d) * 100)}%` : ''}${spDone(sp) ? ` (${sp.name}, complete)` : ` (mystery skeleton: ${have} of ${sp.P.length} pieces)`}`;
+  const what = !sp ? 'No bones here' : `${g.length > 1 ? g.length + ' bones' : 'A bone'} here, ${here} found${here ? `, kept ${Math.round(siteWorn(d) * 100)}%` : ''}${spDone(sp) ? ` (${sp.name}, complete)` : ` (mystery skeleton: ${have} of ${sp.P.length} pieces)`}${siteFull(d) ? ' &middot; <b>Complete</b>: every bone here is at 100%' : ''}`;
   el.innerHTML = `<b>${d > deep + 1 && !cartCan(d) ? 'Not reached yet' : placeName(d)}</b> &middot; ${d > deep ? (cartCan(d) ? 'the cart can take you there' : 'dig down to reach it') : what}`;
   // v65: a depth whose bones are all found can be redone: its same bones come back, to dig better copies
-  const redo = d <= deep && sp && !siteOpen(d) && save.redo !== d;
+  const redo = d <= deep && sp && !siteOpen(d) && !siteFull(d) && save.redo !== d; // Complete layers have nothing left to redo
   go.hidden = (d > deep && !cartCan(d)) || (d === depth && !redo); go.dataset.redo = redo ? '1' : '';
   go.textContent = redo ? (d === depth ? 'Redo this layer' : `Redo ${placeName(d)}`) : `Ride to ${placeName(d)}`;
 }

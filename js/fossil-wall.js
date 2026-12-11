@@ -51,10 +51,12 @@ const pieceLabel = P => spDone(P.sp) ? P.name : 'Mystery ' + P.short.toLowerCase
 // up to 100%. Past the last site: only pieces still missing anywhere.
 function pieceOrder() {
   const d = typeof depth === 'number' ? depth : 1, miss = P => !save.bones[P.id];
-  if (save.redo === d && d <= SITES.length) return sitePieces(d).slice();
+  if (save.redo === d && d <= SITES.length) return sitePieces(d).filter(P => !boneFull(P)); // Dexter: a piece already at 100% doesn't come back
   if (d <= SITES.length) return sitePieces(d).filter(miss);
   return shuffle(PIECES.filter(miss)).slice(0, 1);
 }
+const boneFull = P => !!save.bones[P.id] && save.bones[P.id].c >= 0.995; // shows as 100%
+const siteFull = d => { const g = sitePieces(d); return g.length > 0 && g.every(boneFull); }; // every bone here at 100%: the layer is Complete
 const siteWorn = d => { const g = sitePieces(d).filter(P => save.bones[P.id]); return g.length ? g.reduce((a, P) => a + save.bones[P.id].c, 0) / g.length : 0; }; // mean condition found here
 function placeFossils(d, face0, bandX, floorTop) {
   fossils = []; boneOf = new Int16Array(cols * rows); boneSense.t = 0; boneSense.on = false;
