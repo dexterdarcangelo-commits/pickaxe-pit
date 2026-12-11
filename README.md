@@ -95,28 +95,6 @@ You can also skip the APK: open the [browser version](https://dexterdarcangelo-c
 
 It opens without Safari's bars, works offline after the first load, and keeps its own save. There is no App Store version.
 
-## For developers
-
-The game is [`index.html`](index.html) (the page), [`css/style.css`](css/style.css) and the scripts in [`js/`](js), split by system (see [`CLAUDE.md`](CLAUDE.md) for which file holds what): a canvas, plain JavaScript and Web Audio, with no libraries and no build step. Open `index.html` in a browser to play.
-
-Everything else wraps the game:
-
-| Path | What it is |
-| --- | --- |
-| `manifest.webmanifest`, `sw.js`, `icons/` | Makes the website installable and playable offline. |
-| `android/`, `ios/`, `capacitor.config.json` | [Capacitor](https://capacitorjs.com) app projects that bundle the game. |
-| `.github/workflows/android.yml` | Builds the APK on every change to `main` and publishes it as a release. |
-
-**Build the Android app yourself** (Node 24+, JDK 21, Android SDK):
-
-```sh
-npm ci
-npm run sync          # copies the game into the apps
-cd android && ./gradlew assembleRelease
-```
-
-**Build the iOS app** needs a Mac with Xcode 27 or newer: run `npm ci && npm run sync`, open `ios/App/App.xcodeproj` in Xcode, pick your team under Signing, and run it on your phone. A free Apple ID can install it on your own phone for 7 days at a time; the App Store or TestFlight needs a paid Apple Developer account.
-
-**Signing.** APKs are signed with `android/pickaxe-pit-public.keystore`, a key that is public on purpose so every build installs over the last one. If the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set, the workflow signs with that key instead.
+## Credits
 
 The bundled Pixelify Sans font is under the SIL Open Font License.
