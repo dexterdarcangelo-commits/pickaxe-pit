@@ -46,6 +46,7 @@ Read only the file(s) for the system you're changing; grep `js/` for a name to f
 | `js/hazards.js` | Gas pockets, jets, leaked-gas cloud `gasF` (v64), water seeps (v51, v63) |
 | `js/loop.js` | Frame loop (`frame`, `tick`, `recover`), adaptive graphics, `resize`, welcome-back payout |
 | `js/meta.js` | Play-time stats / analytics (`ANALYTICS_KEY`), tutorial, settings sign, story goal (v63), dig map + lift (v64) |
+| `js/minecart.js` | Mine cart at the end of a finished depth, the cart ride between depths (v65) |
 | `js/test-hooks.js` | `window.__pit` hooks, then starts the game loop |
 
 Other: `sw.js` (offline cache), `manifest.webmanifest`, `icons/`, `scripts/copy-web.mjs` (copies the game into

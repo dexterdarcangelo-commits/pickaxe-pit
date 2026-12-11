@@ -255,12 +255,12 @@ function goalNow() {
   if (done < sp.length) {
     const cur = siteOpen(depth) ? siteSpecies(depth) : sp.find(q => !spDone(q)), have = cur.P.filter(P => save.bones[P.id]).length, cd = siteDepth(cur);
     return { id: 'wing-' + E.name + '-' + cur.id, text: `Rebuild the ${E.name} wing: ${done} of ${sp.length} skeletons`,
-      sub: !siteOpen(depth) ? (cd > depth ? `Its next bone is at depth ${cd}: dig on down` : `Its next bone is back at depth ${cd}: take the lift (map in the shop)`) : have ? `This skeleton: ${have} of ${cur.P.length} pieces` : 'Its next skeleton is somewhere in these walls', k: have / cur.P.length };
+      sub: !siteOpen(depth) ? (cd > depth ? `Its next bone is in ${placeName(cd)}: dig on down` : `Its next bone is back in ${placeName(cd)}: ride there from the map in the shop`) : have ? `This skeleton: ${have} of ${cur.P.length} pieces` : 'Its next skeleton is somewhere in these walls', k: have / cur.P.length };
   }
   const nx = ERAS.find(N => N.from > depth && !SPECIES.filter(q => N.ids.includes(q.id)).every(spDone));
-  if (nx) return { id: 'dig-' + nx.name, text: `${E.name} wing reopened! Dig down to depth ${nx.from} for ${nx.name} rock` };
+  if (nx) return { id: 'dig-' + nx.name, text: `${E.name} wing reopened! Ride the mine cart on to the ${nx.name}` };
   const left = ERAS.find(N => !SPECIES.filter(q => N.ids.includes(q.id)).every(spDone));
-  if (left) { const d = SITES.findIndex(g => g.some(P => !save.bones[P.id])) + 1; return { id: 'back-' + left.name, text: `Take the lift back to depth ${d}: the ${left.name} wing still has gaps`, sub: 'The map in the shop shows which depths still hold bones' }; }
+  if (left) { const d = SITES.findIndex(g => g.some(P => !save.bones[P.id])) + 1; return { id: 'back-' + left.name, text: `Ride back to ${placeName(d)}: the ${left.name} wing still has gaps`, sub: 'The map in the shop shows which depths still hold bones' }; }
   return { id: 'end', text: 'Every wing is open. Dig for better bones and rarer gems' };
 }
 const goal = { cur: null, t: 0, hideT: 0, pending: false };
@@ -305,9 +305,9 @@ function mapDraw() {
     for (let r = p.r + 1; r < rowsN; r++) { const y = top + rowH * r; for (let x = xL - dx / 2; x < xR + dx / 2; x += 2) R(x, y + (hash(x, r) - 0.5) * 4, 2, 2, '#9c8460'); } }
   // the ground, and the town with its museum (on the first page; later pages say where they carry on from)
   R(px0 + 3, top - 2, pw - 6, 2, '#5a4024');
-  const mx = px0 + 14, my = top - 2; if (P0) { c.textBaseline = 'top'; c.font = '8px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = '#5a4024'; c.fillText(`from depth ${P0} \u2193`, mx, my - 14); } else { R(mx, my - 16, 46, 16, '#7a5a34'); R(mx - 2, my - 20, 50, 4, '#5a4024'); for (let k = 0; k < 5; k++) R(mx + 3 + k * 9, my - 14, 3, 13, '#efe0bc');
+  const mx = px0 + 14, my = top - 2; if (P0) { c.textBaseline = 'top'; c.font = '8px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = '#5a4024'; c.fillText(`from ${placeName(P0)} \u2193`, mx, my - 14); } else { R(mx, my - 16, 46, 16, '#7a5a34'); R(mx - 2, my - 20, 50, 4, '#5a4024'); for (let k = 0; k < 5; k++) R(mx + 3 + k * 9, my - 14, 3, 13, '#efe0bc');
   c.fillStyle = '#5a4024'; c.beginPath(); c.moveTo(mx - 4, my - 20); c.lineTo(mx + 23, my - 30); c.lineTo(mx + 50, my - 20); c.fill(); }
-  c.textBaseline = 'top'; c.font = '700 12px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = '#3a2812'; c.fillText("Grandpa's dig map", px0 + pw * 0.36, py0 + 8); c.font = '8px "Pixelify Sans", system-ui, sans-serif'; c.fillText(`depths ${D1}-${D9}  \u00b7  page ${mapS.page + 1} of ${MAP_PAGES()}`, px0 + pw * 0.36, py0 + 24);
+  c.textBaseline = 'top'; c.font = '700 12px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = '#3a2812'; c.fillText("Grandpa's dig map", px0 + pw * 0.36, py0 + 8); c.font = '8px "Pixelify Sans", system-ui, sans-serif'; c.fillText(`page ${mapS.page + 1} of ${MAP_PAGES()}`, px0 + pw * 0.36, py0 + 24);
   const lbl = (t, x, y, col) => { c.font = '8px "Pixelify Sans", system-ui, sans-serif'; const wd = c.measureText(t).width; R(x - 2, y - 1, wd + 4, 10, '#e4d2aa'); R(x - 2, y + 9, wd + 4, 1, '#a88a5c'); c.fillStyle = col; c.fillText(t, x, y); };
   // era names over the first stop of each era (and again where an era runs on into the next row)
   for (let d = D1; d <= D9; d++) { const p = pos(d), E = eraOfDepth(d); if (d > D1 && eraOfDepth(d - 1) === E && pos(d - 1).r === p.r) continue;
@@ -327,7 +327,7 @@ function mapDraw() {
     if (reached && done) { R(x - 3, y, 2, 2, '#efe0bc'); R(x - 1, y + 2, 2, 2, '#efe0bc'); R(x + 1, y - 2, 2, 4, '#efe0bc'); R(x + 3, y - 4, 1, 2, '#efe0bc'); } // a tick: nothing left to find here
     if (reached && sp && !done) { const have = sp.P.filter(P => save.bones[P.id]).length; R(x - 5, y + 7, 11, 2, '#c8b088'); R(x - 5, y + 7, Math.round(11 * have / sp.P.length), 2, '#3a2812'); }
     if (reached && siteOpen(d)) mapBone(R, x - 3, y - 1, Math.sin(tNow * 3 + d) > 0 ? '#fff6dc' : '#e8c8a0'); // a bone: this depth still holds bones
-    c.font = '8px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = reached ? '#3a2812' : '#8a7050'; c.textAlign = 'center'; c.fillText(String(d), x, y + 10 + (reached && sp && !done ? 2 : 0)); c.textAlign = 'left';
+    c.font = '8px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = reached ? '#3a2812' : '#8a7050'; c.textAlign = 'center'; c.fillText(String(layerOf(d)), x, y + 10 + (reached && sp && !done ? 2 : 0)); c.textAlign = 'left';
     if (d === depth) { c.strokeStyle = '#9a2a1a'; c.lineWidth = 1; c.beginPath(); c.arc(x + 0.5, y + 0.5, 8 + Math.sin(tNow * 4), 0, 6.283); c.stroke(); }
     if (d === mapS.sel) { c.strokeStyle = '#1e5a8a'; c.lineWidth = 2; c.strokeRect(x - 8, y - 8, 17, 17); }
   }
@@ -335,19 +335,26 @@ function mapDraw() {
 }
 function mapInfo() {
   const d = mapS.sel, el = document.getElementById('mapTxt'), go = document.getElementById('mapGo'), deep = mapDeep();
-  if (!d) { el.innerHTML = 'Tap a depth. A <b>bone</b> on a stop means that depth still holds bones.'; go.hidden = true; return; }
+  if (!d) { el.innerHTML = 'Tap a layer. A <b>bone</b> on a stop means that layer still holds bones.'; go.hidden = true; return; }
   const g = sitePieces(d), sp = g.length ? g[0].sp : null, E = eraOfDepth(d), here = g.filter(P => save.bones[P.id]).length, have = sp ? sp.P.filter(P => save.bones[P.id]).length : 0;
-  const what = !sp ? 'No new bones: the worst-kept ones turn up again' : `${g.length > 1 ? g.length + ' bones' : 'A bone'} here, ${here} found${spDone(sp) ? ` (${sp.name}, complete)` : ` (mystery skeleton: ${have} of ${sp.P.length} pieces)`}`;
-  el.innerHTML = `<b>Depth ${d}</b> &middot; ${d > deep + 1 ? 'not reached yet' : E.name} &middot; ${d > deep ? 'dig down to reach it' : what}`;
-  go.hidden = d > deep || d === depth; go.textContent = `Take the lift to depth ${d}`;
+  const what = !sp ? 'No bones here' : `${g.length > 1 ? g.length + ' bones' : 'A bone'} here, ${here} found${here ? `, kept ${Math.round(siteWorn(d) * 100)}%` : ''}${spDone(sp) ? ` (${sp.name}, complete)` : ` (mystery skeleton: ${have} of ${sp.P.length} pieces)`}`;
+  el.innerHTML = `<b>${d > deep + 1 && !cartCan(d) ? 'Not reached yet' : placeName(d)}</b> &middot; ${d > deep ? (cartCan(d) ? 'the cart can take you there' : 'dig down to reach it') : what}`;
+  // v65: a depth whose bones are all found can be redone: its same bones come back, to dig better copies
+  const redo = d <= deep && sp && !siteOpen(d) && save.redo !== d;
+  go.hidden = (d > deep && !cartCan(d)) || (d === depth && !redo); go.dataset.redo = redo ? '1' : '';
+  go.textContent = redo ? (d === depth ? 'Redo this layer' : `Redo ${placeName(d)}`) : `Ride to ${placeName(d)}`;
 }
 function mapLoop() { if (!mapS.open) return; mapDraw(); mapS.raf = setTimeout(mapLoop, 100); }
-function mapOpen() { if (!W) return; mapS.open = true; mapS.sel = depth; mapS.page = Math.floor((depth - 1) / MAP_PAGE); document.getElementById('mapv').hidden = false; mapInfo(); mapLoop(); sfx('click', 1, 0.05); }
-function mapClose() { mapS.open = false; document.getElementById('mapv').hidden = true; clearTimeout(mapS.raf); }
-function liftTo(d) {
-  if (!W || depthSlide || d < 1 || d > mapDeep() || d === depth) return false;
-  mapClose(); setDepth(d, false); depthBanner = 2.2; buzz(60); sfx('depth', 1, 0.5); track('lift', { d });
-  popups.push({ x: camX + W / 2, y: H * 0.3, text: `Lift to depth ${d}`, t: 0, big: true, life: 2 });
+// the cart (from a finished era) can also take you to the first layer of the next era
+const cartCan = d => mapS.cart && nextEra(depth) && d === nextEra(depth).from;
+function mapOpen(fromCart) { if (!W) return; mapS.open = true; mapS.cart = !!fromCart; mapS.sel = fromCart && nextEra(depth) ? nextEra(depth).from : depth; mapS.page = Math.floor((mapS.sel - 1) / MAP_PAGE); document.getElementById('mapv').hidden = false; mapInfo(); mapLoop(); sfx('click', 1, 0.05); }
+function mapClose(riding) { if (mapS.cart && !riding) cartUnload(); mapS.cart = false; mapS.open = false; document.getElementById('mapv').hidden = true; clearTimeout(mapS.raf); }
+// v65: the way between depths is a short ride in a mine cart (rideTo in minecart.js); redo brings the bones back
+function liftTo(d, redo) {
+  if (!W || depthSlide || ride.on || d < 1 || (d > mapDeep() && !cartCan(d)) || (d === depth && !redo)) return false;
+  mapClose(true); track('lift', { d, redo: redo ? 1 : 0 });
+  if (redo) { save.redo = d; persist(); }
+  rideTo(d, redo);
   return true;
 }
 { const cv = document.getElementById('mapCv');
@@ -355,12 +362,12 @@ function liftTo(d) {
     let best = null, bd = 1e9; for (const s of mapS.stops) { const dd = Math.hypot(s.x - x, s.y - y); if (dd < bd) { bd = dd; best = s; } }
     if (best && bd < Math.max(12, best.r)) { mapS.sel = best.d; mapInfo(); sfx('tick', 1, 0.02); } });
   document.getElementById('mapX').addEventListener('click', () => { mapClose(); sfx('click', 1, 0.05); });
-  document.getElementById('mapGo').addEventListener('click', () => liftTo(mapS.sel));
+  document.getElementById('mapGo').addEventListener('click', e => liftTo(mapS.sel, !!e.currentTarget.dataset.redo));
   const turn = k => { const n = clamp(mapS.page + k, 0, MAP_PAGES() - 1); if (n === mapS.page) return; mapS.page = n; sfx('tick', 1, 0.02); };
   document.getElementById('mapPrev').addEventListener('click', () => turn(-1)); document.getElementById('mapNext').addEventListener('click', () => turn(1));
   document.getElementById('mapBtn').addEventListener('click', () => mapOpen());
   document.getElementById('devMap').addEventListener('click', () => { setgClose(); mapOpen(); }); }
-function goalBusy() { return mapS.open || tut.on || !document.getElementById('intro').hidden || setg.open || tree.open || mu.open || so.open || gd.open || fg.open || wb.open || !!depthSlide || !W; }
+function goalBusy() { return mapS.open || ride.on || tut.on || !document.getElementById('intro').hidden || setg.open || tree.open || mu.open || so.open || gd.open || fg.open || wb.open || !!depthSlide || !W; }
 function goalShow(g, auto) {
   const el = document.getElementById('goal'); g = g || goalNow(); goal.cur = g;
   document.getElementById('goalK').textContent = g.story && auto ? 'The museum needs you' : 'Next goal';
