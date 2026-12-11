@@ -31,7 +31,7 @@ function gfxFrame(now) {
   if (gfx.mode !== 'auto') return;
   if (gfx.prev) { // judge the last change
     const p = gfx.prev; gfx.prev = null;
-    if (p.down && avg > p.avg * 0.9) { gfx.stuck = now + 120000; gfxSet(p.from); return; } // no better: resolution isn't the problem here (for now)
+    if (p.down && avg > p.avg * 0.9) { gfx.stuck = now + 120000; gfxSet(p.from); return; } // no better: resolution isn't the problem here
     if (!p.down && avg > 25) { gfx.upT = now + 120000; gfxSet(p.from); return; } // too slow at the higher level: back down, for a while
   }
   if (avg > 25 && gfx.lv < GFX_DPR.length - 1 && !(gfx.stuck > now)) { if (++gfx.slow >= 2) { gfx.slow = 0; gfx.prev = { from: gfx.lv, avg, down: true }; gfx.upT = now + 60000; gfxSet(gfx.lv + 1); } }
@@ -167,7 +167,7 @@ function tick(now) {
   }
   if (!isFinite(pick.cx + pick.cy + pick.th) || !bag.pts.every(p => isFinite(p.x + p.y))) recover();
   else if (pick.cx < -SW - 60 || pick.cx > W + 60 || pick.cy < -60 || pick.cy > H + 60) resetPick();
-  // v57 (Dexter: low fps on the sorting table): the mine was still drawn every frame under the sorting table and the
+  // v57 (low fps on the sorting table): the mine was still drawn every frame under the sorting table and the
   // geode bench, which cover the whole screen. Two full-screen canvases a frame; now only the one you can see.
   if (!so.open && !gd.open) render();
 }

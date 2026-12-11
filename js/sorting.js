@@ -31,11 +31,11 @@ function sortOpen() {
   }
   const src = rocks.filter(r => r.inside), pk = bag.pocket || { em: 0, ru: 0 }; if (!src.length && !pk.em && !pk.ru) return;
   document.getElementById('sorter').hidden = false; sortResize();
-  // v54 (Dexter: too many rocks on the table): the pouch is grouped into about SORT_TABLE_N table rocks with the same mix
+  // v54 (too many rocks on the table): the pouch is grouped into about SORT_TABLE_N table rocks with the same mix
   // of kinds. Each table rock stands for n pouch rocks and is paid as n; every kind present gets at least one.
   const per = Math.max(1, Math.round(src.length / SORT_TABLE_N)), byKind = {}, groups = [];
   for (const r of src) (byKind[sortKind(r)] = byKind[sortKind(r)] || []).push(r);
-  // v57 (Dexter: gems in the bag but none on the table): gems tucked in the sack's gem pocket aren't rocks in the sack
+  // v57 (gems in the bag but none on the table): gems tucked in the sack's gem pocket aren't rocks in the sack
   // any more, so the table never saw them. They come out onto the table now too (and every kind present gets at least one)
   for (const [k, ruby] of [['em', false], ['ru', true]]) for (let i = 0; i < pk[k]; i++) (byKind[k] = byKind[k] || []).push(soGemRock(ruby));
   for (const k in byKind) { const A = byKind[k], m = Math.max(1, Math.round(A.length / per));
@@ -70,7 +70,7 @@ function soQuote() {
   let coins = 0, sortedVal = 0, em = 0, ru = 0, lost = 0, plain = 0; const tm = tradeMul(), base = { stone: PRICE.stone * tm, hard: PRICE.hard * tm, gold: PRICE.gold * tm, em: 0, ru: 0 };
   const inTray = {}; for (const T of SORT_TRAYS) inTray[T.k] = so.items.filter(it => it.where === T.k);
   const mixed = {}; for (const T of SORT_TRAYS) mixed[T.k] = inTray[T.k].some(it => it.kind !== T.k);
-  for (const it of so.items) { const n = it.n || 1; // v54: a table rock stands for n pouch rocks (not shown, per Dexter)
+  for (const it of so.items) { const n = it.n || 1; // v54: a table rock stands for n pouch rocks (not shown)
     plain += base[it.kind] * n;
     if (it.where === 'lava') { if (it.kind !== 'stone') lost += n; else { coins += base.stone * n; sortedVal += base.stone * n; } continue; }
     if (it.kind === 'em') em += n; if (it.kind === 'ru') ru += n;
@@ -338,7 +338,7 @@ function soDraw() {
   c.imageSmoothingEnabled = false; c.drawImage(so.bg, 0, 0, so.bg.width * SP, so.bg.height * SP);
   soDrawLava(c, L);
   // what's in the bins, and what's sinking; then the rocks on the table, through a third-size buffer so their edges
-  // come out pixelated (Dexter wants those kept)
+  // come out pixelated (kept on purpose)
   const pv = so.pix || (so.pix = document.createElement('canvas')); if (pv.width !== Math.ceil(W2 / SP) || pv.height !== Math.ceil(H2 / SP)) { pv.width = Math.ceil(W2 / SP); pv.height = Math.ceil(H2 / SP); }
   const pc = pv.getContext('2d'); pc.__pix = true; pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, pv.width, pv.height); pc.setTransform(1 / SP, 0, 0, 1 / SP, 0, 0);
   for (const it of so.items) {
@@ -368,7 +368,7 @@ function soDraw() {
 }
 // a black copy of a sprite, cached on it (canvas filters are slow or missing on older Safari)
 function silhouette(cv) { if (cv.__sil && cv.__silW === cv.width) return cv.__sil; const t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height; const q = t.getContext('2d'); q.drawImage(cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#000'; q.fillRect(0, 0, t.width, t.height); cv.__sil = t; cv.__silW = cv.width; return t; }
-// v53 (Dexter: "too pixelated on the table"): the table is a close-up, so its rocks are rendered at the screen's own
+// v53 (too pixelated on the table): the table is a close-up, so its rocks are rendered at the screen's own
 // resolution with smooth light from the upper left, a soft rim, fine grain and, for dark rock, a glassy glint.
 function soSprite(it) {
   const q = so.dpr || 1, key = q + ':' + it.r.toFixed(2);
@@ -400,10 +400,10 @@ function soSprite(it) {
   it.ssp = cv; it.sspK = key; it.sspSh = sil; it.sspHot = hot; it.sspH = half;
   return cv;
 }
-// v56 (Dexter: table rocks "too shimmery when they move"): the smooth sprite was squeezed into the third-size buffer at
+// v56 (table rocks too shimmery when they move): the smooth sprite was squeezed into the third-size buffer at
 // a fresh sub-pixel spot every frame, so each art pixel's colour changed as a rock slid. Rocks are drawn straight in art
 // pixels, cached, and moved in whole art pixels.
-// v57 (Dexter: "make them rotate and spin on the table"): one cached sprite per 1/64 turn. The light stays fixed
+// v57 (make them rotate and spin on the table): one cached sprite per 1/64 turn. The light stays fixed
 // (upper left) while the rock's shape, grain and specks turn with it, sampled 2x2 per art pixel so edges stay clean.
 const SO_ANG = 64;
 function soPix(it, s) {

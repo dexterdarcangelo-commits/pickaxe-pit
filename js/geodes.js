@@ -12,7 +12,7 @@ const GEO_TIERS = [
   { name: 'Epic', col: [186, 98, 255], hi: [232, 196, 255] },
   { name: 'Legendary', col: [255, 190, 60], hi: [255, 244, 190] }];
 const GEO_VAL = [8, 20, 50, 120, 300]; // what a duplicate is worth, in coins
-// v42 (Dexter): one kind for now. Every geode starts Common; each of its 5 hits may push it up a tier. Hitting the
+// v42: one kind of geode. Every geode starts Common; each of its 5 hits may push it up a tier. Hitting the
 // glowing weak spot is a perfect strike, with much better odds. The lucky meter, when full, doubles every hit's odds.
 const GEO_TYPES = [{ k: 'rough', name: 'Geode', price: 50, hits: 5, shell: [122, 112, 100], size: 1 }];
 const GEO_PITY = 12;

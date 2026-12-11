@@ -365,7 +365,7 @@ function treeDraw() {
 // always works out; how well you do sets the piece's quality (plain, fine or masterwork), a small lasting bonus.
 //   smelt (picks):   heat  -> pour   -> quench
 //   forge (chisels): heat  -> hammer -> quench
-const forgeKind = n => null; // v40: the forge mini-game is gone (Dexter asked to remove it); buying a chisel level just unlocks it
+const forgeKind = n => null; // v40: the forge mini-game is gone; buying a chisel level just unlocks it
 const QUALITY = [{ stars: 1, name: 'Plain', bonus: 0 }, { stars: 2, name: 'Fine', bonus: 0.05 }, { stars: 3, name: 'Masterwork', bonus: 0.1 }];
 const qualOf = k => ((save.q || {})[k === 'pick' ? 'pick' : 'chisel'] || 0);
 const fg = { open: false, cv: null, ctx: null, raf: 0, kind: null, node: null, done: null, stage: 0, t: 0, heat: 0.15, prog: 0, hot: 0, scores: [], fx: [], pump: 0, tilt: 0, holding: false, fill: 0, flow: 0, dry: 0, marks: [], mi: 0, strike: 0, temp: 1, drag: null, piece: null, quenched: 0, result: null, msg: '' };

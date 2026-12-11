@@ -233,7 +233,7 @@ function damageCell(gx, gy, dmg, vx, vy) {
     grid[i] = 0; broken++;
     if (Math.random() < 0.6) spawnSmoke(gx * CS + CS / 2, gy * CS + CS / 2, 1);
     const gl = chiselling ? (save.lv.gold || 0) : 0; // the prospector's chisels get more out of gold and gems
-    // v51 (Dexter: the chisel dropped too much): a plain chisel no longer splits gems, the prospector's splits one in four,
+    // v51 (the chisel dropped too much): a plain chisel no longer splits gems, the prospector's splits one in four,
     // the assayer's every one in two (was 2 and 3 pieces). Gold: 45% / 67% / every block, and only the assayer's doubles, one in three
     if (chiselling && isGem(m) && (gl >= 2 || (gl === 1 && Math.random() < 0.25))) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m);
     if (isGem(m) || Math.random() < (chiselling && m === 3 ? (gl >= 2 ? 1 : gl ? 0.67 : 0.45) : m === 1 ? stoneDrop() : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);

@@ -89,7 +89,7 @@ function drawCell(x, y) {
   if (geoAt && geoAt[i] && xraySees(i, 'geode')) fogGeodeMark(X, Y, 1); // v61: x-ray finds the geode inside the stone
 }
 
-// ---------- v61: fog of war (Dexter: you can't see past the outer rock of the wall, and vision upgrades let you) ----------
+// ---------- v61: fog of war (you can't see past the outer rock of the wall, and vision upgrades let you) ----------
 // fogD[i] = how far block i is from open air, in blocks (straight-line, from the nearest open block). Your light reaches
 // fogS blocks in (1.5 with no lamp: the face of the wall and its corners); past that the rock is dark and shows nothing:
 // no gold, gems, dark rock, bones, gas or water. Light only ever spreads: dig a block out and everything within fogS of
