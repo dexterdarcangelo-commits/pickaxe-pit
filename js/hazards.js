@@ -11,15 +11,19 @@
 // Water: a seep opened to the air trickles water, which runs down and pools in the low holes you've dug. Rocks in it sink
 // slowly and drift with the current, a burning haze goes out over it, and a fuse or a match in it is soaked.
 // It drains off the floor toward the shop and slowly soaks away.
+// v66: wet rock. Rock that water stands against soaks it up, a block or two deep (and rock round a seep is damp
+// already), and goes dark and glossy. Soaked rock breaks with less, up to 2.5x per hit, but a hard swing, a charged
+// strike, a hard chisel ram or a blast turns it to mud: it slumps away and anything in it (gold, a gem) is lost.
+// It dries out over a couple of minutes once the water's gone.
 const GAS_FROM = 5, WATER_FROM = 7;
 const pockets = [], gas = [], springs = [];
 let gasOf = null, water = null, wnx = null, wetN = 0, wT = 0, wFlip = 0, gasT = 0, gasNearT = 0, springT = 0, gasHurtT = 0;
 const waterIdx = (px, py) => { const x = Math.floor(px / CS), y = Math.floor(py / CS); return (x < 0 || y < 0 || x >= cols || y >= rows) ? -1 : y * cols + x; };
 const wetAt = (px, py) => { if (!wetN || !water) return 0; const i = waterIdx(px, py); return i < 0 ? 0 : water[i]; };
-function hazardArrays() { const N = cols * rows; gasOf = new Int16Array(N); gasF = new Float32Array(N); gasF2 = new Float32Array(N); water = new Float32Array(N); wnx = new Float32Array(N); }
+function hazardArrays() { const N = cols * rows; gasOf = new Int16Array(N); gasF = new Float32Array(N); gasF2 = new Float32Array(N); water = new Float32Array(N); wnx = new Float32Array(N); soak = new Float32Array(N); }
 function placeHazards(d, face0, bandX, floorTop) {
   if (!gasOf || gasOf.length !== cols * rows) hazardArrays();
-  pockets.length = 0; gas.length = 0; springs.length = 0; gasOf.fill(0); water.fill(0); wnx.fill(0); wetN = 0; gasF.fill(0); gasSum = 0; gasBox = null; gasThick = false; grayZone = null;
+  pockets.length = 0; gas.length = 0; springs.length = 0; gasOf.fill(0); water.fill(0); wnx.fill(0); wetN = 0; soak.fill(0); soakN = 0; soakT = 0; gasF.fill(0); gasSum = 0; gasBox = null; gasThick = false; grayZone = null;
   if (d < GAS_FROM && d < WATER_FROM) return;
   // a spot with solid rock all round it (no air, bone, boulder, gems or other hazards within two blocks)
   const ok = (x, y, R) => { for (let dy = -R - 2; dy <= R + 2; dy++) for (let dx = -R - 2; dx <= R + 2; dx++) {
@@ -470,6 +474,45 @@ function waterStep() {
   }
   wetN = wet;
 }
+// ---- v66: wet rock ----
+const SOAK_MIN = 0.25, WET_HARD_S = 900; // soaked enough to count; a pick swing faster than this (px/s) is too hard
+let soakN = 0, soakT = 0, wetHard = false, wetTipT = 0, mudLostT = 0;
+const soakLv = s => s < SOAK_MIN ? 0 : s < 0.5 ? 1 : s < 0.75 ? 2 : 3;
+function soakTick(dt) {
+  if (!soak || !water || (!springs.length && !soakN)) return;
+  if ((soakT += dt) < 0.25) return; const st = Math.min(1, soakT); soakT = 0;
+  let n = 0;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const i = y * cols + x, m = grid[i], s = soak[i];
+    if (!m || UNBREAKABLE(m) || m === 8 || m === 11 || m === 5) { if (s) soak[i] = 0; continue; }
+    let t = 0; // how wet its neighbours keep it: open water soaks it right through, seep rock and soaked rock less
+    const nb = j => { const g = grid[j], v = !g ? (water[j] > 0.15 ? 1 : 0) : g === 11 ? 0.6 : soak[j] * 0.55; if (v > t) t = v; };
+    if (y > 0) nb(i - cols); if (y < rows - 1) nb(i + cols); if (x > 0) nb(i - 1); if (x < cols - 1) nb(i + 1);
+    if (!s && !t) continue;
+    const s2 = t > s ? Math.min(t, s + 0.2 * st) : t < s - 0.02 ? Math.max(0, s - 0.007 * st) : s;
+    if (s2 !== s) { soak[i] = s2; if (soakLv(s2) !== soakLv(s)) markDirty(x, y); }
+    if (s2) n++;
+  }
+  soakN = n;
+}
+// a hit (gentle enough) on soaked rock: say once in a while what wet rock does
+function wetTouch(gx, gy) {
+  if (tNow - wetTipT < 20) return; wetTipT = tNow;
+  const h = save.hz || (save.hz = {}); if ((h.wetTip || 0) >= 3) return; h.wetTip = (h.wetTip || 0) + 1; persist();
+  popups.push({ x: camX + W / 2, y: H * 0.26, text: 'Wet rock breaks easy. Go gently or it turns to mud', t: 0, big: true, life: 3.4 });
+}
+// hit too hard while soaked: the block slumps into mud, and whatever was in it goes with it
+function mudCell(i, m, vx, vy) {
+  const x = i % cols, y = (i / cols) | 0, px = x * CS + CS / 2, py = y * CS + CS / 2;
+  if (m === 10 && gasOf) gasStruck(i, true);
+  grid[i] = 0; soak[i] = 0; broken++; markDirty(x, y);
+  spawnDust(px, py, -vx * 0.05, 40, 3, 'rgb(92,70,50)'); if (Math.random() < 0.5) spawnDust(px, py, -vx * 0.05, 60, 2, 'rgb(120,96,70)');
+  sfx('splash', 0.35, 0.09);
+  const lost = isGem(m) || m === 3;
+  if (lost && tNow - mudLostT > 1.2) { mudLostT = tNow; popups.push({ x: px, y: py - 14, text: isGem(m) ? 'Gem lost in the mud' : 'Gold lost in the mud', t: 0 }); }
+  const h = save.hz || (save.hz = {}); if ((h.mudTip || 0) < 3 && tNow - wetTipT > 4) { wetTipT = tNow; h.mudTip = (h.mudTip || 0) + 1; persist();
+    popups.push({ x: camX + W / 2, y: H * 0.26, text: 'Mud! Too hard for wet rock. Tap it gently', t: 0, big: true, life: 3.4 }); }
+}
 // a rock or tool plunging in throws up a few droplets
 function splash(x, y, k) { spawnDust(x, y, 0, -120, 3 + (k * 6 | 0), 'rgb(150,206,250)'); sfx('splash', k, 0.08); }
 // v64 (the water looked choppy): the sim still moves water a block at a time, 30 times a second, but what's
@@ -514,6 +557,6 @@ function drawWater() {
 // the tool going into water splashes, once
 let toolWet = false;
 function hazardTick(dt) {
-  gasTick(dt); waterTick(dt);
+  gasTick(dt); waterTick(dt); soakTick(dt);
   if (wetN) { const t = wpt(pick.tipLoc.a, pick.tipLoc.b), w = wetAt(t.x, t.y) > 0.4; if (w && !toolWet && Math.hypot(pick.vx, pick.vy) > 120) splash(t.x, t.y, 0.7); toolWet = w; }
 }
