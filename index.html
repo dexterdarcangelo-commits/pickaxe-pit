@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' https://eu.aptabase.com https://us.aptabase.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0b0807"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icons/favicon-64.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Pickaxe Pit"><meta name="description" content="A touch physics mining toy: swing a pickaxe at a pixel-art rock wall, scoop the rubble into your pouch, sell it, upgrade and dig deeper."><script>/* PWA: offline play and Add to Home Screen. Only on the real website, not inside the Android app or a preview frame. */if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!window.Capacitor&&window.top===window){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script></head><body>
 <title>Pickaxe Pit</title>
 <meta name="claude:search" content="Pickaxe Pit is a touch physics mining toy. You swing a pickaxe, chisel, drill and dynamite at a pixel-art rock wall, scoop the rubble into a soft drawstring pouch, and sell it at a rock trader stall to buy upgrades and dig deeper. It also has a geode bench, a sorting table and a dinosaur museum. Similar to idle mining and digging sandbox games.">
-<link rel="stylesheet" href="css/style.css?v=65">
+<link rel="stylesheet" href="css/style.css?v=66">
 
 <canvas id="c" aria-label="Mining area: swing the pickaxe at the stone wall, then carry rocks into the bag"></canvas>
 <div class="hud">
@@ -10,7 +10,7 @@
   <button id="reset" type="button">New wall</button>
   <button id="fs" type="button" aria-label="Full screen" hidden>&#x26F6;</button>
   <button id="nav" type="button">&#9664; Shop</button>
-  <div id="ver">v65</div>
+  <div id="ver">v66</div>
   <button id="snd" type="button" aria-label="Sound">&#9834; On</button>
   <div id="coins"><span class="coin"></span><span id="coinN">0</span><span class="gemi em" title="Emeralds"></span><span id="emN">0</span><span class="gemi ru" title="Rubies"></span><span id="ruN">0</span><span id="depthN" class="depth">Depth 1</span><span id="goalFlag" aria-hidden="true"></span></div>
   <div id="goal" hidden role="status" aria-live="polite"><b id="goalK">Next goal</b><span id="goalT"></span><span id="goalS"></span><i id="goalBar"><i></i></i></div>
@@ -109,31 +109,31 @@
   }).catch(() => { });
 })();
 </script>
-<script src="js/core.js?v=65"></script>
-<script src="js/world-extras.js?v=65"></script>
-<script src="js/pick-tools.js?v=65"></script>
-<script src="js/rocks.js?v=65"></script>
-<script src="js/sound.js?v=65"></script>
-<script src="js/fossils.js?v=65"></script>
-<script src="js/fossil-skeletons.js?v=65"></script>
-<script src="js/fossil-plaques.js?v=65"></script>
-<script src="js/fossil-wall.js?v=65"></script>
-<script src="js/fractures.js?v=65"></script>
-<script src="js/pouch.js?v=65"></script>
-<script src="js/input.js?v=65"></script>
-<script src="js/workshop.js?v=65"></script>
-<script src="js/museum.js?v=65"></script>
-<script src="js/sorting.js?v=65"></script>
-<script src="js/geodes.js?v=65"></script>
-<script src="js/geode-shell.js?v=65"></script>
-<script src="js/simulation.js?v=65"></script>
-<script src="js/power-tools.js?v=65"></script>
-<script src="js/render.js?v=65"></script>
-<script src="js/shop-draw.js?v=65"></script>
-<script src="js/hazards.js?v=65"></script>
-<script src="js/loop.js?v=65"></script>
-<script src="js/meta.js?v=65"></script>
-<script src="js/minecart.js?v=65"></script>
-<script src="js/test-hooks.js?v=65"></script>
+<script src="js/core.js?v=66"></script>
+<script src="js/world-extras.js?v=66"></script>
+<script src="js/pick-tools.js?v=66"></script>
+<script src="js/rocks.js?v=66"></script>
+<script src="js/sound.js?v=66"></script>
+<script src="js/fossils.js?v=66"></script>
+<script src="js/fossil-skeletons.js?v=66"></script>
+<script src="js/fossil-plaques.js?v=66"></script>
+<script src="js/fossil-wall.js?v=66"></script>
+<script src="js/fractures.js?v=66"></script>
+<script src="js/pouch.js?v=66"></script>
+<script src="js/input.js?v=66"></script>
+<script src="js/workshop.js?v=66"></script>
+<script src="js/museum.js?v=66"></script>
+<script src="js/sorting.js?v=66"></script>
+<script src="js/geodes.js?v=66"></script>
+<script src="js/geode-shell.js?v=66"></script>
+<script src="js/simulation.js?v=66"></script>
+<script src="js/power-tools.js?v=66"></script>
+<script src="js/render.js?v=66"></script>
+<script src="js/shop-draw.js?v=66"></script>
+<script src="js/hazards.js?v=66"></script>
+<script src="js/loop.js?v=66"></script>
+<script src="js/meta.js?v=66"></script>
+<script src="js/minecart.js?v=66"></script>
+<script src="js/test-hooks.js?v=66"></script>
 
 </body></html>
