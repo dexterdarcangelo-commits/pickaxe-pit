@@ -200,9 +200,11 @@ function muTrayTap(p) {
 function muPieceArt(c, sp, P, cx, cy, S, st) {
   const w = P.mask[0].length, h = P.mask.length; let n = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = P.mask[y][x]; if (ch === '.') continue; const X = P.x0 + x, Y = P.y0 + y, i = Y * sp.w + X;
-    const kept = st.m[n++] !== '0', v = (hash(X * 3 + sp.w, Y * 7 + 2) - 0.5) * 12, under = Y + 1 >= sp.h || !sp.g[i + sp.w];
-    const B = kept ? (sp.far[i] ? [150, 136, 110] : under ? BONE_D : BONE) : (sp.far[i] ? [110, 110, 108] : [158, 156, 150]);
-    c.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; c.fillRect(Math.round(cx + (x - w / 2) * S), Math.round(cy + (y - h / 2) * S), Math.ceil(S), Math.ceil(S)); }
+    const wc = st.m[n++], kept = wc !== '0', v = (hash(X * 3 + sp.w, Y * 7 + 2) - 0.5) * 12, under = Y + 1 >= sp.h || !sp.g[i + sp.w];
+    const B = kept ? WORN(sp.far[i] ? [150, 136, 110] : under ? BONE_D : BONE, wc) : (sp.far[i] ? [110, 110, 108] : [158, 156, 150]);
+    const px = Math.round(cx + (x - w / 2) * S), py = Math.round(cy + (y - h / 2) * S);
+    c.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; c.fillRect(px, py, Math.ceil(S), Math.ceil(S));
+    if (kept && S >= 3) { const q = S / 3; c.fillStyle = 'rgba(58,38,22,.8)'; for (let vv = 0; vv < 3; vv++) for (let uu = 0; uu < 3; uu++) if (boneCrack(wc, X, Y, uu, vv, 3)) c.fillRect(Math.round(px + uu * q), Math.round(py + vv * q), Math.ceil(q), Math.ceil(q)); } }
 }
 function muDrawTray(c, sp, a) {
   const L = muTrayLayout(sp), T = mu.tray, have = sp.P.filter(P => save.bones[P.id]).length, R = Math.round;
@@ -227,7 +229,7 @@ function muDrawTray(c, sp, a) {
     if (on) { c.strokeStyle = `rgba(255,214,120,${0.6 + 0.3 * Math.sin(mu.t * 6)})`; c.lineWidth = 2; c.strokeRect(R(s.x + 4) + 0.5, R(s.y + dy + 4) + 0.5, R(s.w - 8), R(s.h - 8)); }
     c.font = '700 11px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = '#f3e2c4'; c.fillText(pieceLabel(s.P), cx, s.y + dy + s.h - 22);
     c.font = '600 10px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = st.c >= 0.85 ? '#9fe8a8' : st.c >= 0.6 ? '#eadfce' : '#ffb08a';
-    c.fillText(`${Math.round(st.c * 100)}% kept · depth ${st.d}`, cx, s.y + dy + s.h - 9);
+    c.fillText(`${Math.round(st.c * 100)}% kept · ${placeName(st.d)}`, cx, s.y + dy + s.h - 9);
   }
   c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.globalAlpha = 1;
 }
@@ -266,7 +268,7 @@ function muPage(c, sp, k) {
   if (!shown || (ch >= 0 && ch < 0.75)) muBoard(c, sp, L, ch);
   if (!shown) { for (const f of mu.fly) if (f.P.sp === sp && f.t > 0) muFlyPiece(c, sp, L, f, false);
     if (mu.sel && mu.sel.sp === sp && save.bones[mu.sel.id]) { muOutline(c, sp, L, mu.sel); const P = mu.sel, st = save.bones[P.id];
-      muLabel(c, L, P, `${pieceLabel(P)}  ·  ${Math.round(st.c * 100)}% kept  ·  depth ${st.d}`, Math.min(1, mu.selT * 5), '#ffe2a0'); } }
+      muLabel(c, L, P, `${pieceLabel(P)}  ·  ${Math.round(st.c * 100)}% kept  ·  ${placeName(st.d)}`, Math.min(1, mu.selT * 5), '#ffe2a0'); } }
   // the plaque on the pedestal
   const pl = L.plaque; muBrass(c, pl.x0, pl.y0, pl.w, pl.h);
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#3a2208';
@@ -289,7 +291,7 @@ function muPage(c, sp, k) {
   }
   for (const tg of mu.tags) if (tg.P.sp === sp) muLabel(c, L, tg.P, tg.text, Math.min(1, tg.t * 4) * (1 - clamp((tg.t - 1.8) / 0.4, 0, 1)), '#ffe2a0');
   if (mu.sel && mu.sel.sp === sp && shown) { const P = mu.sel, st = save.bones[P.id];
-    muLabel(c, L, P, `${P.short}  ·  ${Math.round(st.c * 100)}% kept  ·  depth ${st.d}`, Math.min(1, mu.selT * 5), '#ffe2a0'); }
+    muLabel(c, L, P, `${P.short}  ·  ${Math.round(st.c * 100)}% kept  ·  ${placeName(st.d)}`, Math.min(1, mu.selT * 5), '#ffe2a0'); }
   drawSign();
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 }
@@ -310,10 +312,11 @@ function muPieceSprite(sp, P, st) {
   const art = skelArt(sp, 3), A = art.getContext('2d').getImageData(0, 0, art.width, art.height).data, Wd = art.width;
   const w = P.mask[0].length, h = P.mask.length, cv = document.createElement('canvas'); cv.width = w * 3; cv.height = h * 3;
   const c = cv.getContext('2d'), id = c.createImageData(w * 3, h * 3), D = id.data; let n = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (P.mask[y][x] === '.') continue; const kept = st.m[n++] !== '0', X = P.x0 + x, Y = P.y0 + y;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (P.mask[y][x] === '.') continue; const wc = st.m[n++], kept = wc !== '0', X = P.x0 + x, Y = P.y0 + y;
     if (sp.g[Y * sp.w + X] !== P.k + 1) continue;
     for (let v = 0; v < 3; v++) for (let u = 0; u < 3; u++) { const si = ((Y * 3 + v) * Wd + X * 3 + u) * 4; if (!A[si + 3]) continue; const di = ((y * 3 + v) * w * 3 + x * 3 + u) * 4;
       let r = A[si], g = A[si + 1], b = A[si + 2]; if (!kept) { const l = (r + g + b) / 3; r = g = b = l * 0.78 + 30; } // plaster
+      else if (wc !== '1') { [r, g, b] = WORN([r, g, b], wc); if (boneCrack(wc, X, Y, u, v, 3)) { r = r * 0.38 + 10; g = g * 0.34 + 6; b = b * 0.3 + 4; } } // v65: worn and cracked
       D[di] = r; D[di + 1] = g; D[di + 2] = b; D[di + 3] = 255; } }
   c.putImageData(id, 0, 0); sp.pc[P.id] = { key, cv }; return cv;
 }

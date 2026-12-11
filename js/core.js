@@ -78,7 +78,7 @@ function genGrid(d) {
       let m = 1;
       if (vnoise(x * 0.09 + 40, y * 0.09) > darkT(d)) m = 2; // more dark rock deeper
       if (m === 1 && vnoise(x * 0.2 + 90, y * 0.2 + 90) > oreT) m = 3;
-      if (x >= bandX + (vnoise(y * 0.2, 5.5) - 0.5) * 2) m = 5;
+      if (x >= bandX + (vnoise(y * 0.2, 5.5) - 0.5) * 2) m = typeof eraEnd === 'function' && d === eraEnd(d) ? 9 : 5; // v65: the last layer of an era ends in bedrock: the mine cart is the way on
       if (y >= rows - 2) m = 9;
       if (x < cols * 0.2 && m === 2) m = 1;
       grid[y * cols + x] = m;

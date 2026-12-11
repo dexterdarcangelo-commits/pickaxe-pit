@@ -28,6 +28,14 @@ const SITES = [], SITE_OF = {};
     const g = L.slice(k, k + n); for (const P of g) SITE_OF[P.id] = SITES.length + 1; SITES.push(g); k += n; } }
   for (const E of ERAS) { const i = SITES.findIndex(g => E.ids.includes(g[0].sp.id)); E.from = i + 1; }
   SITE_N = SITES.length; }
+// v65 (Dexter: a clearer word between depths and eras): an ERA is a long stretch of rock from one time; each era is
+// made of LAYERS (the walls you dig through one after another, the code's "depth"), numbered from 1 inside the era.
+// A boulder is the way from one layer to the next; a mine cart is the way from one era to the next.
+const layerOf = d => d - eraOfDepth(d).from + 1;
+const placeName = d => `${eraOfDepth(d).name}, layer ${layerOf(d)}`;
+const nextEra = d => ERAS[ERAS.indexOf(eraOfDepth(d)) + 1] || null;
+const eraEnd = d => { const N = nextEra(d); return N ? N.from - 1 : Infinity; }; // the last layer of d's era
+const eraDone = E => SPECIES.filter(sp => E.ids.includes(sp.id)).every(spDone);
 const sitePieces = d => d >= 1 && d <= SITES.length ? SITES[d - 1] : [];
 const siteSpecies = d => { const g = sitePieces(d); return g.length ? g[0].sp : null; };
 const siteOpen = d => sitePieces(d).some(P => !save.bones[P.id]); // this depth still holds bones
@@ -38,16 +46,21 @@ const pieceLabel = P => spDone(P.sp) ? P.name : 'Mystery ' + P.short.toLowerCase
 // which pieces the next wall holds. v64: the missing ones of this depth's site (one, now and then two or three);
 // once they're all found this depth holds no more bones (the map shows which depths still do). Past the last site:
 // any missing piece, then the worst-kept ones come round again for a better copy.
+// v65 (Dexter: bones never repeat unless you choose to redo a depth): a wall holds only pieces you haven't found yet;
+// redoing a depth from the map (save.redo) brings back that depth's own pieces, so you can dig a better copy of each,
+// up to 100%. Past the last site: only pieces still missing anywhere.
 function pieceOrder() {
   const d = typeof depth === 'number' ? depth : 1, miss = P => !save.bones[P.id];
+  if (save.redo === d && d <= SITES.length) return sitePieces(d).slice();
   if (d <= SITES.length) return sitePieces(d).filter(miss);
-  return [...shuffle(PIECES.filter(miss)).slice(0, 1), ...PIECES.filter(P => !miss(P)).sort((p, q) => save.bones[p.id].c - save.bones[q.id].c + (Math.random() - 0.5) * 0.3)];
+  return shuffle(PIECES.filter(miss)).slice(0, 1);
 }
+const siteWorn = d => { const g = sitePieces(d).filter(P => save.bones[P.id]); return g.length ? g.reduce((a, P) => a + save.bones[P.id].c, 0) / g.length : 0; }; // mean condition found here
 function placeFossils(d, face0, bandX, floorTop) {
   fossils = []; boneOf = new Int16Array(cols * rows); boneSense.t = 0; boneSense.on = false;
+  if (save.redo && save.redo !== d) { save.redo = 0; persist(); } // leaving the depth ends a redo
   const order = pieceOrder(); if (!order.length) return;
-  const want = d <= SITES.length ? order.length : 1;
-  for (const P of order) { if (fossils.length >= want) break; if (!placePiece(P, face0, bandX, floorTop, false)) placePiece(P, face0, bandX, floorTop, true); }
+  for (const P of order) if (!placePiece(P, face0, bandX, floorTop, false)) placePiece(P, face0, bandX, floorTop, true);
 }
 // v64: bone sense. After a while on a wall without uncovering its bone, a faint pale shimmer rises from the rock
 // somewhere near it (never exactly on it) so a missed bone doesn't stay lost.
@@ -147,7 +160,7 @@ const rewardText = R => [R.em ? `${R.em} emerald${R.em > 1 ? 's' : ''}` : '', R.
 const boneFly = []; // freed pieces on their way to the museum (out through the shop)
 function popFossil(f) {
   if (f.done) return; f.done = true;
-  const keep = f.cells.map(i => grid[i] === 8 ? '1' : '0').join('');
+  const keep = f.cells.map(i => grid[i] === 8 ? boneWearCh(hp[i] / maxhp[i]) : '0').join(''); // v65: how worn each block is, kept with the piece
   for (const i of f.cells) if (grid[i] === 8) { grid[i] = 0; markDirty(i % cols, (i / cols) | 0); }
   for (const i of f.cells) boneOf[i] = 0;
   const c = fossilCentre(f), res = bankPiece(f.F, f.cond, keep, depth), pct = Math.round(f.cond * 100);
@@ -237,6 +250,17 @@ function drawFossilMarks() {
   }
   ctx.restore();
 }
+// v65 (Dexter: durability should visibly damage the bone): each saved block is '1' sound, '2' cracked, '3' badly
+// cracked and stained, or '0' lost (grey plaster). Old saves only have '1' and '0'.
+const boneWearCh = r => r > 0.9 ? '1' : r > 0.55 ? '2' : '3';
+// the crack through a worn block: a jagged diagonal of art pixels (n x n per block), one or two of them
+function boneCrack(ch, bx, by, u, v, n) {
+  if (ch !== '2' && ch !== '3') return false;
+  const dir = hash(bx * 5 + 11, by * 3 + 7) > 0.5, a = dir ? u : n - 1 - u, j = Math.floor(hash(bx + 31, by * 13 + u) * 2);
+  if (v === a || (ch === '3' && Math.abs(v - a - j) === 1 && hash(bx * 7 + u, by + v * 3) > 0.4)) return true;
+  return ch === '3' && hash(bx * 3 + u * 7, by * 5 + v * 11) > 0.9; // pits
+}
+const WORN = (B, ch) => ch === '3' ? [B[0] * 0.82 | 0, B[1] * 0.78 | 0, B[2] * 0.7 | 0] : ch === '2' ? [B[0] * 0.95 | 0, B[1] * 0.93 | 0, B[2] * 0.9 | 0] : B; // stained
 // a skeleton, block by block: found pieces in bone (blocks lost to damage are filled in with grey plaster, as museums
 // do), missing pieces as a faint ghost. Used by the museum and by the case in the shop.
 function drawSkel(c, sp, ox, oy, S, o = {}) {
@@ -252,8 +276,11 @@ function drawSkel(c, sp, ox, oy, S, o = {}) {
     const kept = st.m[sp.ord[i]] !== '0', v = (hash(x * 3 + sp.w, y * 7 + 2) - 0.5) * 12;
     const under = y + 1 >= h || !g[i + w], top = y === 0 || !g[i - w];
     let B = kept ? (sp.far[i] ? [150, 136, 110] : under ? BONE_D : BONE) : (sp.far[i] ? [110, 110, 108] : [158, 156, 150]);
+    const wc = st.m[sp.ord[i]]; if (kept) B = WORN(B, wc);
     if (o.glow) B = B.map(c2 => Math.min(255, c2 + o.glow * 40));
     c.fillStyle = `rgb(${B[0] + v | 0},${B[1] + v | 0},${B[2] + v | 0})`; c.fillRect(X(x), Y(y), X(x + 1) - X(x), Y(y + 1) - Y(y));
+    if (kept && S >= 3 && (wc === '2' || wc === '3')) { const n = 3, q = S / n; c.fillStyle = 'rgba(58,38,22,.8)'; // the cracks, at a third of a block
+      for (let vv = 0; vv < n; vv++) for (let uu = 0; uu < n; uu++) if (boneCrack(wc, x, y, uu, vv, n)) c.fillRect(R(ox + x * S + uu * q), R(oy + y * S + vv * q), Math.max(1, Math.ceil(q)), Math.max(1, Math.ceil(q))); }
     if (top && S >= 4 && kept && !sp.far[i]) { c.fillStyle = 'rgba(255,250,235,.35)'; c.fillRect(X(x), Y(y), X(x + 1) - X(x), Math.max(1, S * 0.18)); }
   }
 }

@@ -147,7 +147,7 @@ function tick(now) {
   const bb = bag.bbox;
   if (bb) for (const p of pointers.values()) if (p.x > bb.x0 && p.x < bb.x1 && p.y > bb.y0 - 20 && p.y < bb.y1) over = true;
   bag.alpha += ((over ? 0.25 : 1) - bag.alpha) * Math.min(1, dt * 10);
-  updateDust(dt); updateFx(dt); updateFractures(dt); updateFossils(dt); hazardTick(dt);
+  updateDust(dt); updateFx(dt); updateFractures(dt); updateFossils(dt); hazardTick(dt); cartTick(dt);
   if ((settleT -= dt) <= 0 && broken !== settleBroken) { settleT = 0.12; settleBroken = broken; settleGrid(); }
   if (depthBanner > 0) depthBanner -= dt;
   // dug all the way through the boulder at the far right: on to the next depth

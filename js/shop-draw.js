@@ -482,7 +482,9 @@ function render() {
   drawFractures();
   if (camX > -SW + 0.5 && !depthSlide) { drawFossilMarks(); drawBoneSense(); }
   drawFx(); if (camX > -SW + 0.5) { drawGas(); drawJets(); } drawGeoFly();
+  if (camX > -SW + 0.5) drawCartBack();
   if (!dyn.mode) { drawHose(); drawTool(); }
+  if (camX > -SW + 0.5) drawCartFront();
   drawItems();
   if (!pick.held && !dyn.mode) {
     const g = wpt(0, 0), pr = 11 + Math.sin(tNow * 4) * 2.5;
@@ -505,7 +507,7 @@ function render() {
     const a = Math.min(1, depthBanner / 0.5, (2.2 - depthBanner) / 0.3);
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '700 34px "Pixelify Sans", system-ui, sans-serif'; ctx.fillStyle = '#f3c25a';
-    pxText(ctx, `Depth ${depth}`, camX + W / 2, H * 0.36, '#2a1606', 3);
+    pxText(ctx, placeName(depth), camX + W / 2, H * 0.36, '#2a1606', 3);
     const gems = goldCells.some(g => g.gem && !g.ruby && grid[g.i]), rubies = goldCells.some(g => g.ruby && grid[g.i]);
     ctx.font = '600 14px "Pixelify Sans", system-ui, sans-serif'; ctx.fillStyle = rubies ? '#ff8aa0' : gems ? '#7dffb8' : '#eadfce';
     pxText(ctx, rubies ? (gems ? 'Rubies and emeralds in this wall' : 'Rubies in this wall') : gems ? 'Emeralds in this wall' : 'More gold in this wall', camX + W / 2, H * 0.36 + 30);

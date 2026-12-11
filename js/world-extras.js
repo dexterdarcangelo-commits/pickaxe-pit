@@ -80,6 +80,12 @@ function drawCell(x, y) {
     for (let j = 0; j < 4; j++) if (path[j] >= 0) wctx.fillRect(bx + Math.min(3, path[j]) * 2, by + j * 2, 2, 2);
     if (frac < 0.45) { wctx.fillStyle = 'rgba(255,240,215,.12)'; wctx.fillRect(bx + Math.min(3, path[1]) * 2 + 2, by + 2, 2, 2); }
   }
+  if (m === 8 && frac < 0.92) { // v65: bone shows every knock: hairline cracks first, then chips knocked out of its corners
+    wctx.fillStyle = `rgba(70,44,24,${(0.45 + (1 - frac) * 0.5).toFixed(2)})`;
+    const o = Math.floor(hash(x + 41, y + 9) * 3); for (let j = 0; j < 4; j++) if (j < 2 || frac < 0.7) wctx.fillRect(X + Math.min(3, (o + j) % 4) * 2, Y + j * 2, 2, 2);
+    if (frac < 0.6) { const cx = hash(x, y + 5) > 0.5 ? CS - 2 : 0, cy = hash(x + 3, y) > 0.5 ? CS - 2 : 0; wctx.fillStyle = 'rgba(30,20,14,.85)'; wctx.fillRect(X + cx, Y + cy, 2, 2);
+      if (frac < 0.45) wctx.fillRect(X + (cx ? cx - 2 : 2), Y + cy, 2, 2); }
+  }
   if (geoAt && geoAt[i] && xraySees(i, 'geode')) fogGeodeMark(X, Y, 1); // v61: x-ray finds the geode inside the stone
 }
 

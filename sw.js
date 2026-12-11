@@ -1,7 +1,7 @@
 // Pickaxe Pit service worker: lets the game open with no internet once it has loaded once.
 // Network first, so a new version shows up as soon as you are online; the cached copy is the fallback.
-const CACHE = 'pickaxe-pit-v2';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'js/core.js', 'js/world-extras.js', 'js/pick-tools.js', 'js/rocks.js', 'js/sound.js', 'js/fossils.js', 'js/fossil-skeletons.js', 'js/fossil-plaques.js', 'js/fossil-wall.js', 'js/fractures.js', 'js/pouch.js', 'js/input.js', 'js/workshop.js', 'js/museum.js', 'js/sorting.js', 'js/geodes.js', 'js/geode-shell.js', 'js/simulation.js', 'js/power-tools.js', 'js/render.js', 'js/shop-draw.js', 'js/hazards.js', 'js/loop.js', 'js/meta.js', 'js/test-hooks.js',
+const CACHE = 'pickaxe-pit-v3';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'js/core.js', 'js/world-extras.js', 'js/pick-tools.js', 'js/rocks.js', 'js/sound.js', 'js/fossils.js', 'js/fossil-skeletons.js', 'js/fossil-plaques.js', 'js/fossil-wall.js', 'js/fractures.js', 'js/pouch.js', 'js/input.js', 'js/workshop.js', 'js/museum.js', 'js/sorting.js', 'js/geodes.js', 'js/geode-shell.js', 'js/simulation.js', 'js/power-tools.js', 'js/render.js', 'js/shop-draw.js', 'js/hazards.js', 'js/loop.js', 'js/meta.js', 'js/minecart.js', 'js/test-hooks.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-64.png'];
 
 self.addEventListener('install', e => {

@@ -190,7 +190,7 @@ document.getElementById('reset').addEventListener('click', () => { if (W) setDep
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => setTimeout(() => { W = 0; resize(); }, 300));
 const navEl = document.getElementById('nav');
 function updateHud() {
-  document.getElementById('depthN').textContent = `Depth ${depth}`;
+  document.getElementById('depthN').textContent = `${eraOfDepth(depth).name} · layer ${layerOf(depth)}`;
   document.getElementById('coinN').textContent = save.coins;
   document.getElementById('emN').textContent = save.emeralds || 0; document.getElementById('ruN').textContent = save.rubies || 0;
   buildWheel();
