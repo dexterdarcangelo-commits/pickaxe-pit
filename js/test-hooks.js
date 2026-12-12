@@ -88,7 +88,6 @@ window.__pit = {
   chiselCell: (gx, gy, k) => { chiselHit(gx * CS + CS / 2, gy * CS + CS / 2, 300, 0, 130 + k * 1000, matAt(gx * CS + CS / 2, gy * CS + CS / 2)); },
   cellMat: (gx, gy) => grid[gy * cols + gx],
   spawnOre: (x, y) => { chiselling = true; spawnRock(x, y, 0, 0, 3); chiselling = false; },
-  forgeState: () => fg.open ? { kind: fg.kind, stage: fg.stage, heat: +fg.heat.toFixed(2), prog: +fg.prog.toFixed(2), fill: +fg.fill.toFixed(2), flow: +fg.flow.toFixed(2), mi: fg.mi, mark: fg.marks[fg.mi] ? +fg.marks[fg.mi].t.toFixed(2) : null, temp: +fg.temp.toFixed(2), piece: fg.piece && { x: fg.piece.x | 0, y: fg.piece.y | 0 }, barrel: (() => { const b = forgeLayout().barrel; return { x: b.x + b.w / 2 | 0, y: b.y + 10 | 0 }; })(), scores: fg.scores.map(x => +x.toFixed(2)), result: fg.result && fg.result.Q.name } : null,
   quality: () => save.q || {},
   gems: (e, r) => { save.emeralds = e; save.rubies = r; persist(); updateHud(); },
   lv: () => Object.assign({}, save.lv),

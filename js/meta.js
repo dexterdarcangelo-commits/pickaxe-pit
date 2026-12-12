@@ -368,7 +368,7 @@ function liftTo(d, redo) {
   document.getElementById('mapPrev').addEventListener('click', () => turn(-1)); document.getElementById('mapNext').addEventListener('click', () => turn(1));
   document.getElementById('mapBtn').addEventListener('click', () => mapOpen());
   document.getElementById('devMap').addEventListener('click', () => { setgClose(); mapOpen(); }); }
-function goalBusy() { return mapS.open || ride.on || tut.on || !document.getElementById('intro').hidden || setg.open || tree.open || mu.open || so.open || gd.open || fg.open || wb.open || !!depthSlide || !W; }
+function goalBusy() { return mapS.open || ride.on || tut.on || !document.getElementById('intro').hidden || setg.open || tree.open || mu.open || so.open || gd.open || wb.open || !!depthSlide || !W; }
 function goalShow(g, auto) {
   const el = document.getElementById('goal'); g = g || goalNow(); goal.cur = g;
   document.getElementById('goalK').textContent = g.story && auto ? 'The museum needs you' : 'Next goal';
@@ -406,3 +406,15 @@ document.getElementById('goal').addEventListener('click', () => goalHide());
 document.getElementById('goal').addEventListener('pointerdown', e => e.stopPropagation());
 
 // test hooks
+
+// ---------- v67: dynamite is bought at the stall, a stick at a time, up to what the belt carries ----------
+function dynBtnShow() {
+  const el = document.getElementById('dynBtn'), n = save.dynamite || 0, mx = dynMax();
+  el.textContent = n >= mx ? `Dynamite ${n}/${mx} · belt full` : `Buy dynamite ${n}/${mx} · ${DYN_PRICE}`;
+  el.disabled = n >= mx || save.coins < DYN_PRICE;
+}
+document.getElementById('dynBtn').addEventListener('click', () => {
+  audioInit();
+  if ((save.dynamite || 0) >= dynMax() || save.coins < DYN_PRICE) { sfx('clang', 0.15, 0.2); dynBtnShow(); return; }
+  save.coins -= DYN_PRICE; save.dynamite = (save.dynamite || 0) + 1; persist(); updateHud(); buzz(15); sfx('buy', 1, 0.05); dynBtnShow();
+});

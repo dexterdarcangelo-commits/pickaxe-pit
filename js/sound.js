@@ -220,7 +220,13 @@ let shake = 0, hurtT = 0, holeY = null, holeT = 0;
 // v40: plain stone leaves fewer loose rocks, except to the fists, and fewer still once the floor is cluttered
 let punching = false;
 // v56: only LOOSE rocks count here. Rocks in the pouch used to count too, so a full sack halved stone drops on its own.
-function stoneDrop() { return (punching ? 0.28 : 0.12) * (rocks.length - (bag.count || 0) > 70 ? 0.5 : 1); }
+// v67: gold that breaks without dropping a nugget says so: a burst of gold dust, and a word the first few times
+function goldShatter(x, y) {
+  spawnDust(x, y, 0, -60, 6, '#e8b84a'); spawnSparks(x, y, 0, -80, 3, true);
+  const h = save.hz || (save.hz = {}); if ((h.shatTip || 0) < 4 && !(goldShatter.t > tNow - 1.5)) { goldShatter.t = tNow; h.shatTip = (h.shatTip || 0) + 1; persist();
+    popups.push({ x, y: y - 10, text: h.shatTip <= 2 ? 'Gold shattered! The chisel saves more of it' : 'Shattered', t: 0, life: 1.8 }); }
+}
+function stoneDrop() { return (punching ? 0.55 : 0.12) * (rocks.length - (bag.count || 0) > 70 ? 0.5 : 1); }
 function damageCell(gx, gy, dmg, vx, vy) {
   if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return false;
   const i = gy * cols + gx, m = grid[i];
@@ -236,7 +242,9 @@ function damageCell(gx, gy, dmg, vx, vy) {
     // v51 (the chisel dropped too much): a plain chisel no longer splits gems, the prospector's splits one in four,
     // the assayer's every one in two (was 2 and 3 pieces). Gold: 45% / 67% / every block, and only the assayer's doubles, one in three
     if (chiselling && isGem(m) && (gl >= 2 || (gl === 1 && Math.random() < 0.25))) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m);
-    if (isGem(m) || Math.random() < (chiselling && m === 3 ? (gl >= 2 ? 1 : gl ? 0.67 : 0.45) : m === 1 ? stoneDrop() : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
+    const dropped = isGem(m) || Math.random() < (chiselling && m === 3 ? (gl >= 2 ? 1 : gl ? 0.67 : 0.45) : m === 1 ? stoneDrop() : 0.28);
+    if (!dropped && m === 3) goldShatter(gx * CS + CS / 2, gy * CS + CS / 2);
+    if (dropped) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
     if (chiselling && m === 3 && gl >= 2 && Math.random() < 0.34) { spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 180, -120 - Math.random() * 100, m); spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -150, 4, true); }
     if (isGem(m)) { spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -200, 10, false); buzz(25); sfx('gem', m === 7 ? 0.7 : 1, 0.12); }
     return true;

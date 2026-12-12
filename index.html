@@ -20,19 +20,13 @@
   <button id="storeBtn" type="button">Upgrades</button>
   <button id="museumBtn" type="button">Museum</button>
   <button id="mapBtn" type="button">Map</button>
+  <button id="dynBtn" type="button">Dynamite</button>
   <button id="sortBtn" type="button">Sort it on the table</button>
   <div id="tree" role="dialog" aria-modal="true" aria-label="Upgrades" hidden>
     <canvas id="treeCv" aria-label="Upgrade tree: drag to look around, tap a node to see it"></canvas><canvas id="treeTx" aria-hidden="true"></canvas>
     <div id="treeTop"><b>Upgrades</b><div id="treeCoins"></div></div>
     <button id="treeX" type="button" aria-label="Close">&#10005;</button>
     <div id="treePanel"><div id="treeScroll"><div id="treeInfo"></div><div id="treeCost"></div><div id="treePath"></div></div><div class="row"><button id="treeBuy" type="button">Hold to unlock</button><button id="treeEquip" type="button">Equip</button></div></div>
-  </div>
-  <div id="forge" role="dialog" aria-modal="true" aria-label="Forge" hidden>
-    <canvas id="forgeCv" aria-label="The forge"></canvas>
-    <div id="forgeTop"><b id="forgeT"></b><div id="forgeStep"></div></div>
-    <div id="forgeHint"></div>
-    <button id="forgeSkip" type="button">Skip (plain quality)</button>
-    <div id="forgeDone" hidden><div class="card"><div class="stars"></div><div class="name"></div><div class="bonus"></div><button id="forgeOk" type="button">Done</button></div></div>
   </div>
   <div id="sorter" role="dialog" aria-modal="true" aria-label="Sorting table" hidden>
     <canvas id="sortCv" aria-label="The sorting table: drag, flick or sweep the rocks into the trays"></canvas>

@@ -5,7 +5,8 @@ const PRICE = { stone: 1, hard: 3, gold: 10, gem: 40 };
 // Sorting is a small extra now, not a chore on every trip: the table opens only for a full pouch or a buyer's order,
 // sorting pays 10% more (15% for a clean table), and the sorting machine upgrade does it for you on every sale.
 const SORT_BONUS = 0.10, CLEAN_BONUS = 0.15;
-const autoSortRate = () => (save.lv.sorter || 0) >= 2 ? CLEAN_BONUS : (save.lv.sorter || 0) >= 1 ? SORT_BONUS : 0;
+const MACHINE_BONUS = [0, 0.20, 0.25]; // v67: the machine pays more than a clean table, or it isn't worth buying
+const autoSortRate = () => MACHINE_BONUS[Math.min(2, save.lv.sorter || 0)];
 const canSort = () => bagFull() || !!save.order;
 // now and then a buyer leaves an order on the stall: so much gold, sorted, for a tip
 function maybeNewOrder() {

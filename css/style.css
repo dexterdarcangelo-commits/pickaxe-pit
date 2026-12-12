@@ -119,28 +119,6 @@ body{position:relative}
 #muPrev{left:calc(22px + env(safe-area-inset-left,0px))}#muNext{right:calc(22px + env(safe-area-inset-right,0px))}
 #museumX:active,.muArrow:active{transform:translateY(2px);box-shadow:0 1px 0 #1a0f07}
 .muArrow:active{transform:translateY(calc(-50% + 2px))}
-#forge{position:absolute;inset:0;pointer-events:auto;background:#140d09;font-family:var(--display)}
-#forge[hidden]{display:none}
-#forgeCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#forgeTop{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:14px;pointer-events:none}
-#forgeTop b{font-size:15px;letter-spacing:.04em;color:var(--lamp)}
-#forgeStep{display:flex;gap:6px}
-#forgeStep span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;border:1px solid rgba(234,223,206,.2);color:var(--muted)}
-#forgeStep span.on{border-color:var(--lamp);color:var(--lamp)}
-#forgeStep span.ok{background:rgba(243,181,74,.2);color:#ffe2a0;border-color:transparent}
-#forgeHint{position:absolute;left:50%;transform:translateX(-50%);top:calc(48px + env(safe-area-inset-top,0px));max-width:min(560px,80vw);text-align:center;background:var(--panel);padding:7px 14px;border-radius:10px;font-size:13px;line-height:1.35;pointer-events:none}
-#forgeSkip{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));font:600 12px var(--display);color:var(--muted);background:var(--panel);border:1px solid rgba(234,223,206,.18);border-radius:8px;padding:8px 10px;min-height:36px}
-#forgeSkip[hidden]{display:none}
-#forgeDone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,6,4,.55)}
-#forgeDone[hidden]{display:none}
-#forgeDone .card{background:#1d1510;border:2px solid #5a3d22;border-radius:12px;padding:18px 22px;text-align:center;min-width:260px;max-width:80vw}
-#forgeDone .stars{display:flex;justify-content:center;gap:10px;margin-bottom:10px}
-#forgeDone .stars i{width:26px;height:26px;background:#3a2c20;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
-#forgeDone .stars i.on{background:linear-gradient(#ffe8a0,#f3b54a);animation:starpop .45s cubic-bezier(.2,1.6,.4,1) both}
-@keyframes starpop{from{transform:scale(0) rotate(-40deg)}to{transform:scale(1) rotate(0)}}
-#forgeDone .name{font-size:18px;font-weight:700;color:#ffe2a0}
-#forgeDone .bonus{font-size:13px;color:var(--ink);margin:6px 0 14px}
-#forgeOk{font:700 14px var(--display);border-radius:8px;min-height:44px;padding:8px 28px;color:var(--lamp);border:1px solid var(--lamp);background:rgba(243,181,74,.14)}
 #fs{pointer-events:auto;position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));font:600 16px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(234,223,206,.18);border-radius:8px;min-width:40px;min-height:36px}
 #nav{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));
   font:500 13px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.35);
@@ -208,24 +186,24 @@ body{position:relative}
    knocked out (pixel-rounded), a 2 px lit top/left edge, a 2 px shaded bottom/right edge and a 2 px drop. Wood for
    things you press, dark stone for things you read. No rounded pills, no gradients that blur, no glows. */
 :root{--ol:#170d07;--wood:#6d4325;--woodhi:#9a6a3e;--woodlo:#4a2b14;--stone:#231a14;--stonehi:#3e3026;--stonelo:#140e0a;--gold:#f3c25a}
-.hud button,#tree button,#sorter button,#geo button,#museum button,#forge button{font-family:var(--display);border-radius:0!important;text-transform:uppercase;letter-spacing:.06em}
-#reset,#nav,#snd,#fs,#storeBtn,#museumBtn,#sortBtn,#treeX,#museumX,.muArrow,#forgeSkip,#forgeOk,#treeEquip,#sortBtns button,#geoBtns button{
+.hud button,#tree button,#sorter button,#geo button,#museum button{font-family:var(--display);border-radius:0!important;text-transform:uppercase;letter-spacing:.06em}
+#reset,#nav,#snd,#fs,#storeBtn,#museumBtn,#sortBtn,#treeX,#museumX,.muArrow,#treeEquip,#sortBtns button,#geoBtns button{
   font-weight:700!important;color:#f6e2bd!important;border:0!important;text-shadow:0 2px 0 var(--ol)!important;
   background:linear-gradient(var(--woodhi) 0 2px,var(--wood) 2px calc(100% - 2px),var(--woodlo) calc(100% - 2px))!important;
   box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol),inset 2px 0 0 rgba(255,220,160,.18),inset -2px 0 0 rgba(0,0,0,.25),0 4px 0 0 rgba(0,0,0,.5)!important}
-#reset:active,#nav:active,#snd:active,#fs:active,#storeBtn:active,#museumBtn:active,#sortBtn:active,#treeX:active,#museumX:active,#forgeSkip:active,#forgeOk:active,#treeEquip:active,#sortBtns button:active,#geoBtns button:active{
+#reset:active,#nav:active,#snd:active,#fs:active,#storeBtn:active,#museumBtn:active,#sortBtn:active,#treeX:active,#museumX:active,#treeEquip:active,#sortBtns button:active,#geoBtns button:active{
   transform:translateY(2px);box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol),inset 2px 0 0 rgba(255,220,160,.18),inset -2px 0 0 rgba(0,0,0,.25),0 2px 0 0 rgba(0,0,0,.5)!important}
 #sortBtn:active{transform:translate(-50%,2px)}
 .muArrow:active{transform:translateY(calc(-50% + 2px))!important}
 /* the "go" buttons are gold plates */
-#storeBtn,#sortBtn,#sortBtns #sortSell,#forgeOk{color:#3a2208!important;text-shadow:0 2px 0 rgba(255,240,200,.55)!important;
+#storeBtn,#sortBtn,#sortBtns #sortSell{color:#3a2208!important;text-shadow:0 2px 0 rgba(255,240,200,.55)!important;
   background:linear-gradient(#ffe8a0 0 2px,#e1b552 2px calc(100% - 2px),#a87a26 calc(100% - 2px))!important}
 #geoBtns #geoBook{color:#2c1640!important;text-shadow:0 2px 0 rgba(255,240,255,.5)!important;background:linear-gradient(#f0d8ff 0 2px,#b98ae6 2px calc(100% - 2px),#7c4fa8 calc(100% - 2px))!important}
 #reset,#nav,#snd{padding:7px 12px;font-size:13px}
 #snd{font-size:12px;padding:5px 10px}
 #ver{font-weight:400;color:rgba(243,181,74,.55)}
 /* panels you read: dark stone */
-#hint,#coins,#treeCoins,#forgeHint,#treePanel,#forgeDone .card{border-radius:0!important;border:0!important;
+#hint,#coins,#treeCoins,#treePanel{border-radius:0!important;border:0!important;
   background:var(--stone)!important;box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol),inset 0 2px 0 var(--stonehi),inset 0 -2px 0 var(--stonelo),0 4px 0 0 rgba(0,0,0,.45)!important}
 #hint{font-size:13px;font-weight:400;padding:7px 14px;background:rgba(35,26,20,.92)!important}
 #coins{font-weight:700;gap:6px;padding:5px 12px}
@@ -240,7 +218,6 @@ body{position:relative}
 #treePath button{border-radius:0!important;text-transform:none;letter-spacing:.02em}
 #treePath button i{transform:none;clip-path:polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%);border:0;background:rgba(234,223,206,.3);width:9px;height:9px}
 #treePath button.owned i{background:#f3b54a}#treePath button.next i{background:var(--lamp)}
-#forgeStep span{border-radius:0}
 #dev button{border-radius:0!important;font-weight:400!important;text-transform:none}
 /* pixel gem and coin icons */
 .gemi{transform:none;border-radius:0;width:10px;height:10px;clip-path:polygon(40% 0,60% 0,60% 20%,80% 20%,80% 40%,100% 40%,100% 60%,80% 60%,80% 80%,60% 80%,60% 100%,40% 100%,40% 80%,20% 80%,20% 60%,0 60%,0 40%,20% 40%,20% 20%,40% 20%)}
@@ -285,6 +262,8 @@ body{position:relative}
 .mapPg{position:absolute;top:50%;transform:translateY(-50%);font:700 14px var(--display);color:var(--ink);background:var(--panel);border:0;padding:10px 8px;border-radius:6px}
 #mapPrev{left:calc(2px + env(safe-area-inset-left,0px))}#mapNext{right:calc(2px + env(safe-area-inset-right,0px))}
 #mapBtn{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));font:600 12px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(243,181,74,.45);padding:8px 12px;border-radius:8px;letter-spacing:.03em;min-height:36px;display:none}
+#dynBtn{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(56px + env(safe-area-inset-top,0px));font:600 12px var(--display);color:var(--ink);background:var(--panel);border:1px solid rgba(234,223,206,.35);padding:8px 12px;border-radius:8px;letter-spacing:.03em;min-height:36px;display:none}
+#dynBtn:disabled{opacity:.55}
 #mapX{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));font:400 12px var(--display);color:var(--ink);background:var(--panel);border:0;padding:7px 12px}
 /* v63: the next goal: a slim plate that drops in at the top when the goal changes, then tucks into the coin plate */
 #goalFlag{width:10px;height:12px;margin-left:2px;background:linear-gradient(#f3c25a 0 0) 2px 0/2px 12px no-repeat,linear-gradient(#e0603a 0 0) 4px 0/6px 6px no-repeat;opacity:.85}

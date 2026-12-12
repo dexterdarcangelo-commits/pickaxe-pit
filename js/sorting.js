@@ -78,7 +78,7 @@ function soQuote() {
     if (it.where && !mixed[it.where] && it.kind === it.where) sortedVal += base[it.kind] * n;
   }
   const left = so.items.filter(it => !it.where).length, anyMixed = SORT_TRAYS.some(T => mixed[T.k]);
-  coins = Math.round(coins); const clean = left === 0 && !anyMixed, bonus = Math.round(clean ? coins * CLEAN_BONUS : sortedVal * SORT_BONUS);
+  coins = Math.round(coins); const clean = left === 0 && !anyMixed, bonus = Math.max(Math.round(clean ? coins * CLEAN_BONUS : sortedVal * SORT_BONUS), Math.round(coins * autoSortRate())); // the machine's cut if it's more
   const O = save.order, orderOk = !!O && !mixed.gold && inTray.gold.reduce((a, it) => a + (it.n || 1), 0) >= O.n, tip = orderOk ? O.tip : 0;
   return { coins, bonus, tip, total: coins + bonus + tip, em, ru, lost, left, mixed, clean, plain, orderOk };
 }
@@ -86,7 +86,7 @@ function soUi() {
   const q = soQuote();
   document.getElementById('sortSell').textContent = `Sell for ${q.total}`;
   const O = save.order, ord = O ? (q.orderOk ? ` · order filled: +${q.tip}` : ` · order: ${O.n} gold in the gold tray`) : '';
-  document.getElementById('sortSum').textContent = (q.clean ? `Clean table: +${q.bonus} (15%)` : q.left ? `${q.left} left on the table · sorted so far +${q.bonus}` : `A bin has the wrong thing in it · +${q.bonus}`) + ord + (so.fined ? ` · wrong bins: -${so.fined}` : '');
+  document.getElementById('sortSum').textContent = (q.clean ? `Clean table: +${q.bonus}` : q.left ? `${q.left} left on the table · sorted so far +${q.bonus}` : `A bin has the wrong thing in it · +${q.bonus}`) + ord + (so.fined ? ` · wrong bins: -${so.fined}` : '');
 }
 function sortClose(sellIt) {
   if (sellIt) {

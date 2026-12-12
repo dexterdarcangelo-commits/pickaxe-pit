@@ -163,7 +163,7 @@ function stepRocks() {
   if (grabAt && grabPtr !== null && Math.hypot(grabAt.x - bag.mouth.x, grabAt.y - bag.mouth.y) < 26 + bag.gap) {
     for (const r of rocks) if (r.held) { r.held = false; r.feed = 3; r.px = r.x - (r.x - r.px) * 0.3; r.py = r.y - (r.y - r.py) * 0.3; }
   }
-  const magR = save.lv.magnet && bag.cen.x >= 0 && !bag.spill && !bagFull() && bag.carry === null ? lvOf('magnet').R + 15 * rankSum('magnet') : 0;
+  const magR = save.lv.vacuum && bag.cen.x >= 0 && !bag.spill && !bagFull() && bag.carry === null ? lvOf('vacuum').mag + 12 * rankSum('vacuum') : 0; // the vacuum's draught pulls gold and gems into the pouch
   const fullNow = bagFull(), pocketNow = pouchLv().pocket;
   for (let k = 0; k < n; k++) {
     const r = rocks[k];
@@ -258,10 +258,7 @@ function stepRocks() {
     if (r.inside) { const cx = r.x - bx0, cy = r.y - by0, c = Math.hypot(cx, cy), BC = 0.5;
       if (c > BC) { r.px += cx - cx * BC / c; r.py += cy - cy * BC / c; } }
     collideRockGrid(r);
-    // plain rock rattles straight through the sieve's mesh; only gold and gems stay on it
-    const sifted = pick.tool === 'sieve' && !valuable(r);
-    if (sifted && !r.inside && !r.held && Math.hypot(r.x - pick.cx, r.y - pick.cy) < pick.Ls && Math.hypot(pick.vx, pick.vy) > 150) sfx('sift', 1, 0.07);
-    if (!r.inside && !r.sh && !sifted && !(r.feed > 0 && isScoop())) rockVsPick(r, caps); // rocks tipped off the shovel into the pouch pass the blade
+    if (!r.inside && !r.sh && !(r.feed > 0 && isScoop())) rockVsPick(r, caps); // rocks tipped off the shovel into the pouch pass the blade
     if (!r.held && (r.floor || r.touch)) {
       let vx = r.x - r.px, vy = r.y - r.py;
       const f = r.floor ? 0.6 : (r.inside ? 0.975 : r.onR ? 0.7 : 0.85); // rocks in the pouch slide over each other, so a full pouch slumps (v52: rubble resting on rubble grips a bit more)
