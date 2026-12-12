@@ -287,11 +287,11 @@ body{position:relative}
 #setg .srow .sub{display:block;margin-top:1px;font-size:10px;line-height:1.25}
 #storeBtn.tutGlow,#nav.tutGlow{animation:tutGlow 1s ease-in-out infinite}
 @keyframes tutGlow{50%{box-shadow:0 0 0 3px #ffe08a,0 0 18px 4px rgba(255,210,110,.7)}}
-#intro,#setg{position:absolute;inset:0;z-index:45;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:rgba(8,5,3,.6);font-family:var(--display)}
-#intro[hidden],#setg[hidden]{display:none}
-#intro .card,#setg .card{background:var(--stone);padding:14px 18px 16px;text-align:center;max-width:min(92vw,440px);max-height:94vh;overflow:auto;color:var(--ink);
+#intro,#setg,#toolTip{position:absolute;inset:0;z-index:45;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:rgba(8,5,3,.6);font-family:var(--display)}
+#intro[hidden],#setg[hidden],#toolTip[hidden]{display:none}
+#intro .card,#setg .card,#toolTip .card{background:var(--stone);padding:14px 18px 16px;text-align:center;max-width:min(92vw,440px);max-height:94vh;overflow:auto;color:var(--ink);
   box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol),inset 0 2px 0 var(--stonehi),inset 0 -2px 0 var(--stonelo),0 4px 0 0 rgba(0,0,0,.45);animation:wbIn .35s cubic-bezier(.2,1.5,.4,1) both}
-#intro .wbT,#setg .wbT{display:block;font-size:20px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);text-shadow:0 2px 0 var(--ol)}
+#intro .wbT,#setg .wbT,#toolTip .wbT{display:block;font-size:20px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);text-shadow:0 2px 0 var(--ol)}
 #intro p{margin:8px 0 0;font-size:14px;line-height:1.4}
 #intro .small,#setg .small{font-size:11px;color:#bfae96;line-height:1.4;margin-top:8px}
 #intro a,#setg a{color:#ffd27a}
@@ -311,7 +311,10 @@ body{position:relative}
 #setg .sbox b{display:block;color:var(--gold);font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
 #setg .foot{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
 #setg .foot .goldBtn{margin-top:8px}
-@media (max-height:380px){#intro .card,#setg .card{padding:8px 14px 10px}#setg .srow{padding:4px 0}}
+@media (max-height:380px){#intro .card,#setg .card,#toolTip .card{padding:8px 14px 10px}#setg .srow{padding:4px 0}}
 
 #rideCv{position:absolute;inset:0;width:100%;height:100%;z-index:60;image-rendering:pixelated;pointer-events:auto;background:#000}
 #rideCv[hidden]{display:none}
+
+#toolTip ul{margin:10px 0 12px;padding:0 0 0 18px;text-align:left;font-size:14px;line-height:1.45}
+#toolTip li{margin:4px 0}

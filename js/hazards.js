@@ -2,15 +2,15 @@
 // Part of Pickaxe Pit. All js/ files share one global scope, loaded in the order index.html lists them. See CLAUDE.md.
 // ---------- v51: depth hazards: gas pockets (from depth 5) and water seeps (from depth 7) ----------
 // Both sit in the wall like any other rock and give themselves away only by a tell: gas rock is stone with a few
-// yellow-green flecks, seep rock is a damp blue-grey. Neither ever takes anything away from you; they change how you dig.
+// yellow-green flecks, seep rock is a damp blue-grey. They change how you dig.
 // Gas: break into a pocket (or lay it open) and it hisses out as a drifting yellow haze. Sparks set the haze alight
 // (gold and dark rock throw sparks, so do charged strikes, fuses and lit matches; plain stone and the chisel on stone
 // don't). A burning haze flashes through, scorches the rock round it and knocks the tool out of your hand; if the flame
 // reaches the pocket, the pocket itself goes off like a small stick of dynamite. Dynamite near a pocket sets it off too.
 // Or you vent it: wait for the haze to thin out, or suck it up with the vacuum. A vented pocket turns to plain stone.
-// Water: a seep opened to the air trickles water, which runs down and pools in the low holes you've dug. Rocks in it sink
-// slowly and drift with the current, a burning haze goes out over it, and a fuse or a match in it is soaked.
-// It drains off the floor toward the shop and slowly soaks away.
+// Water: a seep opened to the air runs until it's dry, and the water fills the pit from the bottom up and stays (v67).
+// Rocks in it sink slowly, a burning haze goes out over it, a fuse or a match in it is soaked, and a tool under it
+// hits soft. The pump and the vacuum get it out.
 const GAS_FROM = 5, WATER_FROM = 7;
 const pockets = [], gas = [], springs = [];
 let gasOf = null, water = null, wnx = null, wetN = 0, wT = 0, wFlip = 0, gasT = 0, gasNearT = 0, springT = 0, gasHurtT = 0;
@@ -19,7 +19,7 @@ const wetAt = (px, py) => { if (!wetN || !water) return 0; const i = waterIdx(px
 function hazardArrays() { const N = cols * rows; gasOf = new Int16Array(N); gasF = new Float32Array(N); gasF2 = new Float32Array(N); water = new Float32Array(N); wnx = new Float32Array(N); }
 function placeHazards(d, face0, bandX, floorTop) {
   if (!gasOf || gasOf.length !== cols * rows) hazardArrays();
-  pockets.length = 0; gas.length = 0; springs.length = 0; gasOf.fill(0); water.fill(0); wnx.fill(0); wetN = 0; gasF.fill(0); gasSum = 0; gasBox = null; gasThick = false; grayZone = null;
+  pockets.length = 0; gas.length = 0; springs.length = 0; gasOf.fill(0); water.fill(0); wnx.fill(0); wetN = 0; wVol = 0; wFill = 0; wFillT = 0; wOut.length = 0; gasF.fill(0); gasSum = 0; gasBox = null; gasThick = false; grayZone = null;
   if (d < GAS_FROM && d < WATER_FROM) return;
   // a spot with solid rock all round it (no air, bone, boulder, gems or other hazards within two blocks)
   const ok = (x, y, R) => { for (let dy = -R - 2; dy <= R + 2; dy++) for (let dx = -R - 2; dx <= R + 2; dx++) {
@@ -41,7 +41,7 @@ function placeHazards(d, face0, bandX, floorTop) {
     const P = { cells, amt: Math.min(36, Math.round(cells.length * 1.2)), max: 0, open: false, x: (x + 0.5) * CS, y: (y + 0.5) * CS, jet: null, jetAcc: 0, torch: -1, hole: 0, careless: false, fuse: false, near: 0, rad: Math.sqrt(cells.length) * CS * 0.6 }; P.max = P.amt;
     pockets.push(P); for (const i of cells) gasOf[i] = pockets.length; });
   if (d >= WATER_FROM) place(Math.min(3, 1 + Math.floor((d - WATER_FROM) / 3)), 11, 1.4, 2.4, 3, Math.max(5, floorTop * 0.55), cells => {
-    springs.push({ cells, res: Math.min(46, cells.length * 4), open: false }); });
+    springs.push({ cells, res: Math.min(360, cells.length * 30), open: false, out: -1 }); }); // v67: enough to flood a few rows of the pit
 }
 // ---- gas ----
 // v64: a punctured pocket just keeps leaking. What leaks out hangs in the dug-out rock as a cloud (gasF: how
@@ -143,7 +143,7 @@ function gasBlast(x, y, R, fill) {
     const i = gy * cols + gx, d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y);
     if (grid[i] === 8) { if (d < R * 1.8) damageCell(gx, gy, 0.85 * (1 - d / (R * 1.8)) * MAT[8].hp, 0, 0); continue; } // the shock cracks bone (v63: harder and farther)
     if (d < R * (0.62 + 0.35 * vnoise(gx * 0.45 + x, gy * 0.45))) breakLoose(i, 0.25);
-    if (water && water[i] && d < R) { water[i] *= 0.3; }
+    if (water && water[i] && d < R) waterTake(i, 0.7);
   }
   fireDmg = false;
   for (const r of rocks) { if (r.inside) continue; const dx = r.x - x, dy = r.y - y, d = Math.hypot(dx, dy); if (d > R * 2 || d < 1) continue;
@@ -417,58 +417,74 @@ function drawJets() {
   }
 }
 // ---- water ----
-const SOAK = 0.0007; // per 1/30 s step: a full block soaks away in about 50 s
+// v67 (water was barely an obstacle): an opened seep keeps running until it's dry, and the water stays. It fills the
+// pit from the lowest open block up, so a flooded seep rises over the floor and up the wall you're digging. Nothing
+// soaks it away: you pump it out (the pump upgrade) or suck it up with the vacuum. A tool under water hits soft.
+// Cost: there's no per-block flow sim any more. The pit holds one volume (wVol, in blocks of water); a few times a
+// second, and only when the volume or the rock changed, one lowest-first flood from the seeps' outlets decides which
+// open blocks are under water. That's one pass over the open blocks, a handful of times a second at most.
+let wVol = 0, wFill = 0, wFillT = 0, wBroken = -1, wOut = [], wLevel = 0;
+const SEEP_FLOW = 3;     // blocks of water a second from one running seep (a row of the pit floor is ~80 blocks)
+const WATER_SOFT = 0.35; // how hard a tool hits under water
+const pumpRate = () => (save.lv.pump ? lvOf('pump').rate : 0);
+const wetSoft = () => (toolWet ? WATER_SOFT : 1);
+function waterTake(i, f) { if (!water || !water[i]) return; wVol = Math.max(0, wVol - water[i] * f); wFillT = 0; }
 function waterTick(dt) {
   if (!water) return;
-  if (springs.length && (springT -= dt) <= 0) {
-    springT = 0.05;
-    for (const S of springs) {
-      if (S.res <= 0) continue;
-      let out = 0;
-      for (const i of S.cells) {
-        if (S.res <= 0) break;
-        const x = i % cols, y = (i / cols) | 0;
-        if (grid[i] !== 11) { // broken out: what it held gushes out right there
-          const add = Math.min(S.res, 0.25, Math.max(0, 1.2 - water[i])); water[i] += add; S.res -= add; out += add; continue; }
-        for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
-          const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue; const j = yy * cols + xx; if (grid[j]) continue;
-          const add = Math.min(S.res, 0.07, Math.max(0, 1 - water[j])); if (add <= 0) continue; water[j] += add; S.res -= add; out += add;
-          if (Math.random() < 0.15) spawnDust(xx * CS + CS / 2, yy * CS + 2, dx * 30, 20, 1, 'rgb(150,200,240)');
-          break;
-        }
-      }
-      if (out > 0) { wetN = Math.max(wetN, 1);
-        if (!S.open) { S.open = true; sfx('splash', 0.6, 0.3); const h = save.hz || (save.hz = {}); if ((h.waterTip || 0) < 3) { h.waterTip = (h.waterTip || 0) + 1; persist(); popups.push({ x: camX + W / 2, y: H * 0.26, text: h.waterTip === 1 ? 'Water! It pools in low holes and soaks fuses' : 'Water seeping in', t: 0, big: true, life: 3.2 }); } }
-        if (Math.random() < 0.08) sfx('drip', 1, 0.25); }
-      if (S.res <= 0) for (const i of S.cells) if (grid[i] === 11) { grid[i] = 1; markDirty(i % cols, (i / cols) | 0); }
+  // the seeps: one broken open (or with open air beside it) runs till it's dry
+  for (const S of springs) {
+    if (S.res <= 0) continue;
+    let out = -1;
+    for (const i of S.cells) {
+      if (grid[i] !== 11) { out = i; break; }
+      const x = i % cols, y = (i / cols) | 0;
+      for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue; const j = yy * cols + xx; if (!grid[j]) { out = j; break; } }
+      if (out >= 0) break;
     }
+    S.out = out; if (out < 0) continue;
+    const add = Math.min(S.res, SEEP_FLOW * dt * (S.cells.some(i => grid[i] !== 11) ? 1.6 : 1)); S.res -= add; wVol += add;
+    if (Math.random() < 0.3) spawnDust((out % cols) * CS + CS / 2, ((out / cols) | 0) * CS + 2, 0, 30, 1, 'rgb(150,200,240)');
+    if (!S.open) { S.open = true; sfx('splash', 0.6, 0.3); const h = save.hz || (save.hz = {}); if ((h.waterTip || 0) < 3) { h.waterTip = (h.waterTip || 0) + 1; persist();
+      popups.push({ x: camX + W / 2, y: H * 0.26, text: h.waterTip === 1 ? 'Water! It will fill the pit. Tools hit soft under water: pump or vacuum it out' : 'A seep is running', t: 0, big: h.waterTip === 1, life: 3.4 }); } }
+    if (Math.random() < dt * 1.5) sfx('drip', 1, 0.25);
+    if (S.res <= 0) for (const i of S.cells) if (grid[i] === 11) { grid[i] = 1; markDirty(i % cols, (i / cols) | 0); }
   }
-  if (!wetN) return;
-  wT += dt; let n = 0;
-  while (wT >= 1 / 30 && n < 3) { wT -= 1 / 30; waterStep(); n++; }
-  if (n >= 3) wT = 0;
+  // the pump drains it steadily
+  if (wVol > 0 && pumpRate()) { wVol = Math.max(0, wVol - pumpRate() * dt); if (Math.random() < dt * 2) sfx('drip', 0.6, 0.2); }
+  // re-pour the volume into the pit when it changed enough, or the rock did (4 times a second at most)
+  wFillT -= dt;
+  if (wFillT <= 0 && (Math.abs(wVol - wFill) > 0.05 || wBroken !== broken)) { wFillT = 0.25; waterPour(); }
 }
-function waterStep() {
-  const N = cols * rows; wFlip ^= 1; let wet = 0;
-  wnx.fill(0);
-  for (let y = rows - 1; y >= 0; y--) {
-    const ltr = ((y + wFlip) & 1) === 1;
-    for (let xx = 0; xx < cols; xx++) {
-      const x = ltr ? xx : cols - 1 - xx, i = y * cols + x; let w = water[i]; if (w <= 0) continue;
-      if (grid[i]) { water[i] = 0; if (y > 0 && !grid[i - cols]) water[i - cols] += w; continue; } // rock where water was: it's pushed up
-      w -= SOAK; if (x === 0) w *= 0.8; // soaks away, and runs off the floor toward the shop
-      if (w < 0.004) { water[i] = 0; continue; }
-      if (y < rows - 1 && !grid[i + cols]) { const m = Math.min(w, Math.max(0, 1 - water[i + cols])); water[i + cols] += m; w -= m; }
-      if (w > 0.005) {
-        const l = x > 0 && !grid[i - 1] ? i - 1 : -1, r = x < cols - 1 && !grid[i + 1] ? i + 1 : -1;
-        if (l >= 0 && water[l] < w) { const t = (w - water[l]) / 3; water[l] += t; w -= t; wnx[i] -= t; }
-        if (r >= 0 && water[r] < w) { const t = (w - water[r]) / 3; water[r] += t; w -= t; wnx[i] += t; }
-      }
-      if (w > 1 && y > 0 && !grid[i - cols]) { water[i - cols] += w - 1; w = 1; } // squeezed up
-      water[i] = w; if (w > 0.01) wet++;
-    }
+// lowest-first flood from every seep outlet: rows are filled from the bottom of what the water can reach, so it
+// spills over a lip into the next hollow only once it rises to the lip, like real water
+function waterPour() {
+  wFill = wVol; wBroken = broken;
+  water.fill(0); wnx.fill(0); wetN = 0; wOut.length = 0;
+  const outs = springs.filter(S => S.out >= 0 && S.out !== undefined && (S.open)).map(S => S.out);
+  if (!outs.length || wVol < 0.02) return;
+  // the drop from each outlet to the pool: a falling stream (drawn as a trickle; it doesn't count as volume)
+  const N = cols * rows, seen = new Uint8Array(N), byRow = []; let lowest = -1;
+  const push = j => { if (seen[j] || grid[j]) return; seen[j] = 1; const y = (j / cols) | 0; (byRow[y] || (byRow[y] = [])).push(j); if (y > lowest) lowest = y; };
+  for (const o of outs) { let j = o; while (((j / cols) | 0) < rows - 1 && !grid[j + cols]) { wOut.push(j); j += cols; } push(j); }
+  // grow the reachable set downward and sideways first: take the lowest frontier row each time
+  let left = wVol, top = rows;
+  while (left > 0 && lowest >= 0) {
+    let y = lowest; while (y >= 0 && !(byRow[y] && byRow[y].length)) y--; if (y < 0) break;
+    // spread through this row and anything lower that it opens onto
+    const row = byRow[y]; let grew = false;
+    for (let k = 0; k < row.length; k++) { const j = row[k], x = j % cols;
+      if (y < rows - 1 && !grid[j + cols] && !seen[j + cols]) { push(j + cols); grew = true; }
+      if (x > 0) push(j - 1); if (x < cols - 1) push(j + 1); }
+    if (grew) { lowest = rows - 1; continue; } // something lower opened up: fill that first
+    // this row is the lowest the water can reach now: fill it
+    const n = row.length, f = Math.min(1, left / n);
+    for (const j of row) { water[j] = f; if (y > 0) push(j - cols); }
+    left -= n * f; top = y; byRow[y] = null; wetN += n;
+    lowest = y - 1;
   }
-  wetN = wet;
+  wLevel = top < rows ? top * CS : 0;
+  for (const j of wOut) if (!water[j]) water[j] = 0.3; // the stream down from the seep
+  if (wOut.length) wetN = Math.max(wetN, 1);
 }
 // a rock or tool plunging in throws up a few droplets
 function splash(x, y, k) { spawnDust(x, y, 0, -120, 3 + (k * 6 | 0), 'rgb(150,206,250)'); sfx('splash', k, 0.08); }
@@ -515,5 +531,7 @@ function drawWater() {
 let toolWet = false;
 function hazardTick(dt) {
   gasTick(dt); waterTick(dt);
-  if (wetN) { const t = wpt(pick.tipLoc.a, pick.tipLoc.b), w = wetAt(t.x, t.y) > 0.4; if (w && !toolWet && Math.hypot(pick.vx, pick.vy) > 120) splash(t.x, t.y, 0.7); toolWet = w; }
+  if (wetN) { const t = wpt(pick.tipLoc.a, pick.tipLoc.b), w = wetAt(t.x, t.y) > 0.4; if (w && !toolWet && Math.hypot(pick.vx, pick.vy) > 120) splash(t.x, t.y, 0.7); toolWet = w;
+    if (w && !pick.stuck) { const k = Math.exp(-dt * 4); pick.vx *= k; pick.vy *= k; pick.w *= k; } } // v67: water drags on the tool
+  else toolWet = false;
 }

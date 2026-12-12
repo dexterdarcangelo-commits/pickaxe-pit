@@ -264,7 +264,7 @@ function goalNow() {
   return { id: 'end', text: 'Every wing is open. Dig for better bones and rarer gems' };
 }
 const goal = { cur: null, t: 0, hideT: 0, pending: false };
-// ---------- v64: grandpa's dig map (and the lift) ----------
+// ---------- v64: the curator's dig map (and the lift) ----------
 // A side view of the dig on old parchment: the town and the museum at the top, then your route down through the rock,
 // one stop per depth, switching back and forth in three rows. Each depth is the dig site of one skeleton, and the
 // bands behind the stops are its era's rock. Depths you've reached are inked in; a little bone by a stop means that
@@ -307,7 +307,7 @@ function mapDraw() {
   R(px0 + 3, top - 2, pw - 6, 2, '#5a4024');
   const mx = px0 + 14, my = top - 2; if (P0) { c.textBaseline = 'top'; c.font = '8px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = '#5a4024'; c.fillText(`from ${placeName(P0)} \u2193`, mx, my - 14); } else { R(mx, my - 16, 46, 16, '#7a5a34'); R(mx - 2, my - 20, 50, 4, '#5a4024'); for (let k = 0; k < 5; k++) R(mx + 3 + k * 9, my - 14, 3, 13, '#efe0bc');
   c.fillStyle = '#5a4024'; c.beginPath(); c.moveTo(mx - 4, my - 20); c.lineTo(mx + 23, my - 30); c.lineTo(mx + 50, my - 20); c.fill(); }
-  c.textBaseline = 'top'; c.font = '700 12px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = '#3a2812'; c.fillText("Grandpa's dig map", px0 + pw * 0.36, py0 + 8); c.font = '8px "Pixelify Sans", system-ui, sans-serif'; c.fillText(`page ${mapS.page + 1} of ${MAP_PAGES()}`, px0 + pw * 0.36, py0 + 24);
+  c.textBaseline = 'top'; c.font = '700 12px "Pixelify Sans", system-ui, sans-serif'; c.fillStyle = '#3a2812'; c.fillText("The curator's dig map", px0 + pw * 0.36, py0 + 8); c.font = '8px "Pixelify Sans", system-ui, sans-serif'; c.fillText(`page ${mapS.page + 1} of ${MAP_PAGES()}`, px0 + pw * 0.36, py0 + 24);
   const lbl = (t, x, y, col) => { c.font = '8px "Pixelify Sans", system-ui, sans-serif'; const wd = c.measureText(t).width; R(x - 2, y - 1, wd + 4, 10, '#e4d2aa'); R(x - 2, y + 9, wd + 4, 1, '#a88a5c'); c.fillStyle = col; c.fillText(t, x, y); };
   // era names over the first stop of each era (and again where an era runs on into the next row)
   for (let d = D1; d <= D9; d++) { const p = pos(d), E = eraOfDepth(d); if (d > D1 && eraOfDepth(d - 1) === E && pos(d - 1).r === p.r) continue;
@@ -368,7 +368,7 @@ function liftTo(d, redo) {
   document.getElementById('mapPrev').addEventListener('click', () => turn(-1)); document.getElementById('mapNext').addEventListener('click', () => turn(1));
   document.getElementById('mapBtn').addEventListener('click', () => mapOpen());
   document.getElementById('devMap').addEventListener('click', () => { setgClose(); mapOpen(); }); }
-function goalBusy() { return mapS.open || ride.on || tut.on || !document.getElementById('intro').hidden || setg.open || tree.open || mu.open || so.open || gd.open || wb.open || !!depthSlide || !W; }
+function goalBusy() { return !document.getElementById('toolTip').hidden || mapS.open || ride.on || tut.on || !document.getElementById('intro').hidden || setg.open || tree.open || mu.open || so.open || gd.open || wb.open || !!depthSlide || !W; }
 function goalShow(g, auto) {
   const el = document.getElementById('goal'); g = g || goalNow(); goal.cur = g;
   document.getElementById('goalK').textContent = g.story && auto ? 'The museum needs you' : 'Next goal';
@@ -418,3 +418,31 @@ document.getElementById('dynBtn').addEventListener('click', () => {
   if ((save.dynamite || 0) >= dynMax() || save.coins < DYN_PRICE) { sfx('clang', 0.15, 0.2); dynBtnShow(); return; }
   save.coins -= DYN_PRICE; save.dynamite = (save.dynamite || 0) + 1; persist(); updateHud(); buzz(15); sfx('buy', 1, 0.05); dynBtnShow();
 });
+
+// ---------- v67: how each tool works, the first time you hold it ----------
+// The tools have rules you can't see by looking (the pick charges by spinning, glows with heat, its flat side cracks
+// dark rock...). The first time a tool is in your hand, in a quiet moment, a card says how it works.
+const TOOL_TIPS = {
+  fist: ['Fists', ['Quick jabs into plain grey stone knock chips loose.', 'Fists can\'t break gold or dark rock: save up for the chisel in Upgrades.']],
+  chisel: ['Chisel', ['It points itself at the wall. Ram it in: the harder the ram, the more breaks off.', 'Chiselled gold drops its nugget more often than smashed gold, and the chisel works round bones without breaking them.', 'Twist a second finger round the first to turn it.']],
+  shovel: ['Shovel', ['Slide the blade under loose rocks to scoop them up.', 'Hold it over the pouch opening and they slide in.']],
+  pick: ['Pickaxe', ['Swing it hard into the wall.', 'Spin it a full turn to charge it, then strike for a big blast.', 'Hits heat it up. While it glows, its flat side cracks dark rock.', 'Some strikes start a crack: hit the crack again to split off a big piece.']],
+  drill: ['Drill', ['Push it into rock and it bores straight in, dark rock too.', 'It heats up, fastest in dark rock. Ease off before the red line and let it cool.', 'Twist a second finger to turn it.']],
+  vacuum: ['Vacuum', ['Hold the nozzle near loose rocks and they go up the hose into the pouch.', 'Dip it in water to suck the pit dry.', 'While you own it, loose gold and gems near the pouch roll in by themselves.']]
+};
+function toolTipShow(k) {
+  const T = TOOL_TIPS[k]; if (!T) return;
+  save.toolTips = save.toolTips || {}; save.toolTips[k] = 1; persist();
+  document.getElementById('ttT').textContent = T[0];
+  const ul = document.createElement('ul'); for (const line of T[1]) { const li = document.createElement('li'); li.textContent = line; ul.appendChild(li); }
+  const b = document.getElementById('ttB'); b.innerHTML = ''; b.appendChild(ul);
+  document.getElementById('toolTip').hidden = false; pickPtr = null; pick.held = false; document.getElementById('ttOk').focus();
+}
+document.getElementById('ttOk').addEventListener('click', () => { audioInit(); sfx('click', 1, 0.05); document.getElementById('toolTip').hidden = true; });
+setInterval(() => {
+  if (!W || typeof save === 'undefined' || !save.tut || goalBusy() || camTarget < 0 || dyn.mode) return;
+  const k = pick.tool; if (TOOL_TIPS[k] && !(save.toolTips || {})[k]) toolTipShow(k);
+}, 800);
+// v67: money paid back for upgrades that were merged away (the sieve, the magnet, the canary and dowsing rod)
+if (save.refund67) setTimeout(() => { const r = save.refund67; delete save.refund67; persist();
+  popups.push({ x: camX + W / 2, y: H * 0.3, text: `Upgrades changed: ${r.c} coins${r.e ? `, ${r.e} emerald${r.e > 1 ? 's' : ''}` : ''}${r.r ? `, ${r.r} rub${r.r > 1 ? 'ies' : 'y'}` : ''} paid back`, t: 0, big: true, life: 5 }); }, 2500);

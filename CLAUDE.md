@@ -34,7 +34,7 @@ Read only the file(s) for the system you're changing; grep `js/` for a name to f
 | `js/fractures.js` | Pickaxe critical hits / cracks |
 | `js/pouch.js` | Pouch/sack physics, gem pocket, sifting mesh |
 | `js/input.js` | Pointer/touch input, tool belt |
-| `js/workshop.js` | Skill tree (upgrades screen) and forge |
+| `js/workshop.js` | Skill tree (upgrades screen) |
 | `js/museum.js` | Museum halls, case zoom, bone tray |
 | `js/sorting.js` | Sorting table: input, simulation, lava trough, drawing |
 | `js/geodes.js` | Geode buying/rolling, bench screen input/sim/drawing |
@@ -43,9 +43,9 @@ Read only the file(s) for the system you're changing; grep `js/` for a name to f
 | `js/power-tools.js` | Drill (heat), vacuum hose, dynamite |
 | `js/render.js` | Mine rendering, pixel-art sack |
 | `js/shop-draw.js` | Shop stall and lava pit drawing |
-| `js/hazards.js` | Gas pockets, jets, leaked-gas cloud `gasF` (v64), water seeps (v51, v63) |
+| `js/hazards.js` | Gas pockets, jets, leaked-gas cloud `gasF` (v64), water seeps and the flooding pit (`wVol`, `waterPour`, v67) |
 | `js/loop.js` | Frame loop (`frame`, `tick`, `recover`), adaptive graphics, `resize`, welcome-back payout |
-| `js/meta.js` | Play-time stats / analytics (`ANALYTICS_KEY`), tutorial, settings sign, story goal (v63), dig map + lift (v64) |
+| `js/meta.js` | Play-time stats / analytics (`ANALYTICS_KEY`), tutorial, settings sign, story goal (v63), dig map + lift (v64), stall dynamite button + tool tip cards (v67) |
 | `js/minecart.js` | Mine cart at the end of a finished depth, the cart ride between depths (v65) |
 | `js/test-hooks.js` | `window.__pit` hooks, then starts the game loop |
 

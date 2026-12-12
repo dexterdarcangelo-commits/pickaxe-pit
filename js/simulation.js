@@ -237,7 +237,7 @@ function punch(x, y, vx, vy, s) {
   shake = Math.min(5, shake + 0.5); buzz(8); sfx('punch', clamp((s - 240) / 900, 0, 1), 0.05);
   crackHit(x, y, 1);
   if (m !== 1) return;
-  punching = true; damageCell(Math.floor(x / CS), Math.floor(y / CS), 0.5 + Math.min(0.45, (s - 240) / 1000), vx, vy); // v67: fists were far too slow to start with punching = false;
+  punching = true; damageCell(Math.floor(x / CS), Math.floor(y / CS), (0.5 + Math.min(0.45, (s - 240) / 1000)) * wetSoft(), vx, vy); // v67: fists were far too slow to start with punching = false;
 }
 // which way the nearest wall is from the chisel's grip (rays pointing down at the floor count for less)
 function wallAngle() {
@@ -275,7 +275,7 @@ function chiselTip(blocks) {
 }
 function chiselHit(x, y, vx, vy, along, mat) {
   // a gentle ram flakes a cell or two; a hard one splits off a big piece
-  const k = Math.pow(Math.min(1, (along - 130) / 1000), 1.4), rad = CS * (0.45 + k * 2.6) * (1 + qualOf('chisel'));
+  const k = Math.pow(Math.min(1, (along - 130) / 1000), 1.4) * wetSoft(), rad = CS * (0.45 + k * 2.6) * (1 + qualOf('chisel')); // v67: under water it rams soft
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
   if (save.lv.chisel >= 2) { // the hard chisel's point cuts dark rock: a smaller bite than stone
     for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {

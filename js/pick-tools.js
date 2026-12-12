@@ -111,6 +111,10 @@ const LADDERS = {
     { name: 'Rock vacuum', price: 350, em: 1, info: 'A nozzle on a hose that runs into the pouch. Hold it near loose rocks or water and it sucks them up. Its draught also pulls loose gold and gems near the pouch in by themselves.', R: 70, pow: 1, mag: 60, wat: 1 },
     { name: 'Turbo vacuum', price: 900, ru: 1, info: 'Sucks much harder, from further away, drains water twice as fast, and pulls gold and gems into the pouch from further.', R: 105, pow: 1.8, mag: 90, wat: 2 },
     { name: 'Storm vacuum', price: 1800, em: 3, ru: 2, info: 'The strongest pull: drains a flooded pit in seconds, and gold and gems roll into the pouch from twice as far.', R: 125, pow: 2, mag: 120, wat: 3.5 }],
+  // v67: water stays in the pit until it's pumped out (or vacuumed). rate = blocks of water a second
+  pump: [
+    { name: 'Hand pump', price: 100, info: 'A pump by the pouch with a hose down into the pit: it drains standing water, about two blocks a second.', rate: 2 },
+    { name: 'Steam pump', price: 280, em: 1, info: 'Drains water three times as fast.', rate: 6 }],
   // v61: fog of war. Your light only reaches the outer rock; each lamp lights further in (S = extra blocks of light)
   lamp: [
     { name: 'Tallow candle', price: 25, info: 'A candle stub on your helmet. Your light reaches one block further into the rock.', S: 1 },
@@ -323,7 +327,7 @@ function readSave(k) {
   for (const k of ['lv', 'rk', 'bones', 'boneDone']) if (save[k] !== undefined && (typeof save[k] !== 'object' || save[k] === null || Array.isArray(save[k]))) delete save[k];
   for (const k of ['boneNew', 'boneOrder']) if (save[k] !== undefined && !Array.isArray(save[k])) delete save[k]; }
 // levels: 0 = don't have it yet. Older saves: owning a tool means level 1; the old separate sieve becomes the shovel's sieve level.
-save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0, drill: 0, vacuum: 0, lamp: 0, xray: 0, senses: 0 }, save.lv || {});
+save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0, drill: 0, vacuum: 0, lamp: 0, xray: 0, senses: 0, pump: 0 }, save.lv || {});
 if (save.owned.includes('sieve')) { save.lv.shovel = 3; if (!save.owned.includes('shovel')) save.owned.push('shovel'); save.owned = save.owned.filter(k => k !== 'sieve'); if (save.tool === 'sieve') save.tool = 'shovel'; }
 // v67: the sieve (shovel level 3), the magnet and the canary/dowsing rod are gone: sifting is the sacks' job, the
 // magnet's pull is part of the vacuum, and the x-ray shows gas and water. Whatever was paid for them is paid back once.

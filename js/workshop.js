@@ -16,6 +16,7 @@ const TREE_BRANCHES = [
   { k: 'luck', ang: -0.62, icon: 'clover', from: 'pick:1' },
   { k: 'drill', ang: 0.62, icon: 'drill', from: 'pick:2' },
   { k: 'vacuum', ang: -0.3, icon: 'vacuum', from: 'shovel:2' },
+  { k: 'pump', ang: Math.PI, icon: 'pump' }, // v67: drains the water out of the pit
   { k: 'lamp', ang: 2.64, icon: 'lamp', d0: 175 }, // v61: starts further out, in the gap between the belt and the left side
   { k: 'xray', ang: -3.1, icon: 'eye', from: 'lamp:2' }
 ];
@@ -230,7 +231,7 @@ function treeIcon(c, icon, r, col) {
   else if (icon === 'dyn' || icon === 'stick') { c.save(); c.rotate(-0.6); c.fillRect(-10, -4, 20, 8); c.restore(); c.beginPath(); c.moveTo(-8, 5); c.quadraticCurveTo(-13, 9, -12, 13); c.lineWidth = 1.6; c.stroke(); if (icon === 'stick') { c.beginPath(); c.arc(-12, 13, 2.5, 0, Math.PI * 2); c.fill(); } }
   else if (icon === 'gold') { c.beginPath(); c.moveTo(-9, 4); c.lineTo(-4, -6); c.lineTo(5, -7); c.lineTo(10, 2); c.lineTo(4, 9); c.lineTo(-6, 8); c.closePath(); c.fill(); c.save(); c.globalAlpha = 0.5; c.fillStyle = '#fff'; c.fillRect(-3, -4, 4, 3); c.restore(); }
   else if (icon === 'bone') { c.lineWidth = 4; c.beginPath(); c.moveTo(-7, 7); c.lineTo(7, -7); c.stroke(); for (const [x, y] of [[-9, 5], [-5, 9], [9, -5], [5, -9]]) { c.beginPath(); c.arc(x, y, 3.2, 0, Math.PI * 2); c.fill(); } }
-  else if (icon === 'magnet') { c.lineWidth = 5; c.beginPath(); c.arc(0, -1, 8, Math.PI, 0); c.lineTo(8, 9); c.moveTo(-8, -1); c.lineTo(-8, 9); c.stroke(); c.save(); c.globalAlpha = 0.6; c.fillStyle = '#fff'; c.fillRect(-11, 6, 6, 4); c.fillRect(5, 6, 6, 4); c.restore(); }
+  else if (icon === 'pump') { c.lineWidth = 3; c.beginPath(); c.moveTo(0, -11); c.quadraticCurveTo(9, 1, 7, 5); c.arc(0, 5, 7, 0, Math.PI); c.quadraticCurveTo(-9, 1, 0, -11); c.closePath(); c.stroke(); c.save(); c.globalAlpha = 0.6; c.fillStyle = '#fff'; c.fillRect(-4, 2, 3, 4); c.restore(); }
   else if (icon === 'sorter') { c.beginPath(); c.moveTo(-11, -9); c.lineTo(11, -9); c.lineTo(3, 1); c.lineTo(3, 6); c.lineTo(-3, 6); c.lineTo(-3, 1); c.closePath(); c.stroke(); for (const [x, y] of [[-8, 12], [0, 12], [8, 12]]) { c.beginPath(); c.arc(x, y, 2.4, 0, Math.PI * 2); c.fill(); } }
   else if (icon === 'coin') { c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.stroke(); c.font = '700 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 0, 1); }
   else if (icon === 'clover') { for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2 + Math.PI / 4); c.beginPath(); c.arc(0, -6, 4.5, 0, Math.PI * 2); c.fill(); c.restore(); } c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(3, 9, 7, 12); c.stroke(); }

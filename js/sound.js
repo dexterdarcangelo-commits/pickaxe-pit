@@ -252,6 +252,7 @@ function damageCell(gx, gy, dmg, vx, vy) {
   return false;
 }
 function impact(x, y, vx, vy, s, charge) {
+  if (toolWet) { s = IMPACT + (s - IMPACT) * WATER_SOFT; charge = 0; } // v67: a swing under water lands soft, and a charge fizzles
   const power = ((s - IMPACT) / 700 + 0.25) * (1 + charge * 3.2) * (pick.tool === 'pick' ? lvOf('pick').mul * (1 + qualOf('pick')) * (1 + 0.08 * rankSum('pick')) : pick.tool === 'chisel' ? 1 + 0.1 * rankSum('chisel') : 1);
   pick.heat = Math.min(1.4, pick.heat + 0.11 + Math.min(0.12, power * 0.04));
   const rad = CS * (0.9 + Math.min(4.2, power * 0.55));
