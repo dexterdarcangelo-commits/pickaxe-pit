@@ -27,7 +27,7 @@ function drawTool() {
     drawDrillGauge(); }
   else if (pick.tool === 'vacuum') { const L = Math.round(pick.Lv); drawSprite(ctx, sprGet('vac:' + L, () => sprVacuum(L)), G0.x, G0.y, pick.th);
     if (pick.held) { const m = wpt(L, 0), R = vacReach(); ctx.strokeStyle = 'rgba(220,235,230,.10)'; ctx.lineWidth = 1; ctx.setLineDash([3, 6]); for (const da of [-0.6, 0, 0.6]) { const a = pick.th + da; ctx.lineDashOffset = tNow * 60; ctx.beginPath(); ctx.moveTo(m.x + Math.cos(a) * R, m.y + Math.sin(a) * R); ctx.lineTo(m.x + Math.cos(a) * 8, m.y + Math.sin(a) * 8); ctx.stroke(); } ctx.setLineDash([]); } }
-  else if (isScoop()) { const sv = pick.tool === 'sieve'; drawSprite(ctx, sprGet('shovel:' + Math.round(pick.Ls) + sv, () => sprShovel(pick.Ls, pick.blade0, pick.blade1, sv)), G0.x, G0.y, pick.th); }
+  else if (isScoop()) { drawSprite(ctx, sprGet('shovel:' + Math.round(pick.Ls), () => sprShovel(pick.Ls, pick.blade0, pick.blade1, false)), G0.x, G0.y, pick.th); }
   fingerGuide();
 }
 // v45: the drill's heat gauge, over the drill: green, then amber, then red past the line where it starts to slow

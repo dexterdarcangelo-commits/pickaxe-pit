@@ -220,12 +220,18 @@ let shake = 0, hurtT = 0, holeY = null, holeT = 0;
 // v40: plain stone leaves fewer loose rocks, except to the fists, and fewer still once the floor is cluttered
 let punching = false;
 // v56: only LOOSE rocks count here. Rocks in the pouch used to count too, so a full sack halved stone drops on its own.
-function stoneDrop() { return (punching ? 0.28 : 0.12) * (rocks.length - (bag.count || 0) > 70 ? 0.5 : 1); }
+// v67: gold that breaks without dropping a nugget says so: a burst of gold dust, and a word the first few times
+function goldShatter(x, y) {
+  spawnDust(x, y, 0, -60, 6, '#e8b84a'); spawnSparks(x, y, 0, -80, 3, true);
+  const h = save.hz || (save.hz = {}); if ((h.shatTip || 0) < 4 && !(goldShatter.t > tNow - 1.5)) { goldShatter.t = tNow; h.shatTip = (h.shatTip || 0) + 1; persist();
+    popups.push({ x, y: y - 10, text: h.shatTip <= 2 ? 'Gold shattered! The chisel saves more of it' : 'Shattered', t: 0, life: 1.8 }); }
+}
+function stoneDrop() { return (punching ? 0.55 : 0.12) * (rocks.length - (bag.count || 0) > 70 ? 0.5 : 1); }
 function damageCell(gx, gy, dmg, vx, vy) {
   if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return false;
   const i = gy * cols + gx, m = grid[i];
   if (!m || UNBREAKABLE(m)) return false;
-  if (m !== 8 && soak && soak[i] >= SOAK_MIN) { // v66: wet rock breaks with less, but a hard hit turns it to mud
+  if (m !== 8 && soak && soak[i] >= SOAK_MIN) { // v68: wet rock breaks with less, but a hard hit turns it to mud
     if (wetHard) { mudCell(i, m, vx, vy); return true; }
     dmg *= 1 + 1.5 * soak[i]; wetTouch(gx, gy);
   }
@@ -240,7 +246,9 @@ function damageCell(gx, gy, dmg, vx, vy) {
     // v51 (the chisel dropped too much): a plain chisel no longer splits gems, the prospector's splits one in four,
     // the assayer's every one in two (was 2 and 3 pieces). Gold: 45% / 67% / every block, and only the assayer's doubles, one in three
     if (chiselling && isGem(m) && (gl >= 2 || (gl === 1 && Math.random() < 0.25))) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 160, -140, m);
-    if (isGem(m) || Math.random() < (chiselling && m === 3 ? (gl >= 2 ? 1 : gl ? 0.67 : 0.45) : m === 1 ? stoneDrop() : 0.28)) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
+    const dropped = isGem(m) || Math.random() < (chiselling && m === 3 ? (gl >= 2 ? 1 : gl ? 0.67 : 0.45) : m === 1 ? stoneDrop() : 0.28);
+    if (!dropped && m === 3) goldShatter(gx * CS + CS / 2, gy * CS + CS / 2);
+    if (dropped) spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, -vx * 0.1 + (Math.random() - 0.5) * 200, -vy * 0.1 - 100 - Math.random() * 160, m);
     if (chiselling && m === 3 && gl >= 2 && Math.random() < 0.34) { spawnRock(gx * CS + CS / 2, gy * CS + CS / 2, (Math.random() - 0.5) * 180, -120 - Math.random() * 100, m); spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -150, 4, true); }
     if (isGem(m)) { spawnSparks(gx * CS + CS / 2, gy * CS + CS / 2, 0, -200, 10, false); buzz(25); sfx('gem', m === 7 ? 0.7 : 1, 0.12); }
     return true;
@@ -248,12 +256,13 @@ function damageCell(gx, gy, dmg, vx, vy) {
   return false;
 }
 function impact(x, y, vx, vy, s, charge) {
+  if (toolWet) { s = IMPACT + (s - IMPACT) * WATER_SOFT; charge = 0; } // v67: a swing under water lands soft, and a charge fizzles
   const power = ((s - IMPACT) / 700 + 0.25) * (1 + charge * 3.2) * (pick.tool === 'pick' ? lvOf('pick').mul * (1 + qualOf('pick')) * (1 + 0.08 * rankSum('pick')) : pick.tool === 'chisel' ? 1 + 0.1 * rankSum('chisel') : 1);
   pick.heat = Math.min(1.4, pick.heat + 0.11 + Math.min(0.12, power * 0.04));
   const rad = CS * (0.9 + Math.min(4.2, power * 0.55));
   const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(rad / CS) + 1;
   const centreMat = matAt(x, y);
-  wetHard = charge >= 0.9 || s > WET_HARD_S; // v66: judged by the swing itself, so a better pick isn't punished
+  wetHard = charge >= 0.9 || s > WET_HARD_S; // v68: judged by the swing itself, so a better pick isn't punished
   for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) {
     const d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y);
     if (d > rad) continue;
@@ -287,7 +296,7 @@ function breakLoose(i, chance) {
   let m = grid[i]; if (!m || m === 9) return;
   const x = i % cols, y = (i / cols) | 0, px = x * CS + CS / 2, py = y * CS + CS / 2;
   if (m !== 8 && typeof grayOut === 'function' && grayOut(px, py)) m = 1; // v64: a gas blast leaves only grey rock
-  if (m !== 8 && soak && soak[i] >= SOAK_MIN) { mudCell(i, m, 0, 0); return; } // v66: shaken loose while soaked: it slumps into mud
+  if (m !== 8 && soak && soak[i] >= SOAK_MIN) { mudCell(i, m, 0, 0); return; } // v68: shaken loose while soaked: it slumps into mud
   grid[i] = 0; broken++; markDirty(x, y);
   if (m === 8) { boneHit(i, true); return; }
   if (isGem(m) || Math.random() < chance * (m === 1 ? 0.5 : 1)) spawnRock(px, py, (Math.random() - 0.5) * 140, -60 - Math.random() * 90, m);

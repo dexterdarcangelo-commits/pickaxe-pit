@@ -22,7 +22,7 @@ function gfxCycle() { const order = ['auto', 'High', 'Medium', 'Low'], m = order
   gfx.mode = m; save.gfx = m; persist(); gfx.stuck = 0; gfx.prev = null; gfx.slow = 0; gfx.upT = 0; if (m !== 'auto') gfxSet(GFX_NAME.indexOf(m)); else gfxSet(0); gfxUi(); }
 function gfxFrame(now) {
   const d = gfx.lastNow ? now - gfx.lastNow : 0; gfx.lastNow = now;
-  const busy = document.hidden || so.open || tree.open || mu.open || gd.open || fg.open || wb.open || depthSlide || !W;
+  const busy = document.hidden || so.open || tree.open || mu.open || gd.open || wb.open || depthSlide || !W;
   if (d <= 0 || d > 250 || busy) { gfx.acc = gfx.n = 0; return; } // a pause, a hidden tab or another screen: don't count it
   gfx.acc += d; gfx.n++; gfx.ms = gfx.ms ? gfx.ms * 0.95 + d * 0.05 : d;
   if (gfx.show && (gfx.fpsT += d) > 500) { gfx.fpsT = 0; const el = document.getElementById('fps'); el.textContent = `${Math.round(1000 / gfx.ms)} fps  ${gfx.ms.toFixed(1)} ms\nrocks ${rocks.length} (${rocks.filter(r => r.sl).length} resting)\nres ${DPR}x ${GFX_NAME[gfx.lv]}${gfx.mode === 'auto' ? ' auto' : ''}`; }
@@ -129,7 +129,7 @@ function tick(now) {
     navEl.innerHTML = inShop ? 'Mine &#9654;' : '&#9664; Shop';
     navEl.style.left = inShop ? 'auto' : ''; navEl.style.right = inShop ? 'calc(12px + env(safe-area-inset-right,0px))' : '';
     document.getElementById('reset').style.display = inShop ? 'none' : '';
-    storeBtn.style.display = museumBtn.style.display = document.getElementById('mapBtn').style.display = inShop ? 'block' : 'none'; }
+    storeBtn.style.display = museumBtn.style.display = document.getElementById('mapBtn').style.display = document.getElementById('dynBtn').style.display = inShop ? 'block' : 'none'; dynBtnShow(); }
   { const q = shop.quote, show = camTarget < 0 && Math.abs(camX - camTarget) < 4 && !so.open && q && shop.quoteT > 0.5 && (q.stone + q.hard + q.gold + q.gem + q.ruby) > 0 && canSort() && !q.machine;
     setStyle(sortBtn, 'display', show ? 'block' : 'none');
     if (show) { const wx = (shop.benchX0 + shop.benchX1) / 2 * CS, wy = (shop.benchRow + 2) * CS + 14; setStyle(sortBtn, 'left', `${Math.round(vox + (wx - camX) * vs)}px`); setStyle(sortBtn, 'top', `${Math.round(voy + wy * vs)}px`); } }

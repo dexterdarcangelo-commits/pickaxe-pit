@@ -98,7 +98,7 @@ function geoReward(T, t) {
   if (t === 1) { if (r < 0.3) return coins(1.1, 1.8); if (r < 0.45) return { kind: 'gems', em: 1, ru: 0, n: 0 }; if (r < 0.62) { const sk = geoPickSkin(1); if (sk) return { kind: 'skin', slot: sk[0], id: sk[1].id }; } return { kind: 'item', id: geoPickItem(1) }; }
   if (t === 2) {
     if (r < 0.25) return Math.random() < 0.5 ? { kind: 'gems', em: 2, ru: 0, n: 0 } : { kind: 'gems', em: 0, ru: 1, n: 0 };
-    if (r < 0.45) { const miss = PIECES.filter(P => !save.bones[P.id]); if (miss.length) return { kind: 'bone', id: pickOne(miss).id }; return coins(2, 3); }
+    if (r < 0.45) return coins(2, 3); // v67: no skeleton pieces from geodes: bones come out of their own layer's rock
     if (r < 0.8) return { kind: 'item', id: geoPickItem(2) };
   }
   if (t === 3 && r < 0.25) return { kind: 'gems', em: 0, ru: 1 + (Math.random() < 0.4 ? 1 : 0), n: Math.round(p * 3) };

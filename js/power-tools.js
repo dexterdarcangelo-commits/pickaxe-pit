@@ -69,6 +69,8 @@ function vacuumStep() {
     vac.q.splice(k, 1); const r = it.r, M = bag.mouth; r.x = r.px = M.x; r.y = r.py = M.y - 2; r.held = false; r.sh = null; r.feed = 3; r.noFeed = 0; if (rocks.length < MAX_ROCKS) rocks.push(r); sfx('vacPlop', 1, 0.05); }
   if (pick.tool !== 'vacuum' || !pick.held || dyn.mode) return;
   const L = pick.Lv, mo = wpt(L + 2, 0), ux = Math.cos(pick.th), uy = Math.sin(pick.th), R = vacReach(), pw = vacLv().pow, filt = vacLv().filter;
+  // v67: with the nozzle in water it drinks the pit dry (the water runs out the far end of the hose; it takes no room)
+  if (wVol > 0 && wetAt(mo.x, mo.y) > 0.3) { wVol = Math.max(0, wVol - 3 * (vacLv().wat || 1) * DT); wFillT = Math.min(wFillT, 0.1); if (Math.random() < 0.3) spawnDust(mo.x, mo.y, -ux * 200, -uy * 200, 1, 'rgb(150,206,250)'); if (Math.random() < 0.05) sfx('splash', 0.3, 0.1); }
   const room = Math.floor(bagMax() - (bag.used || 0)) - vac.q.length;
   sfx('vac', room > 0 ? 1 : 0.4, 0.14);
   if (room <= 0) { if ((vac.t -= DT) <= 0) { vac.t = 1.5; popups.push({ x: mo.x, y: Math.max(40, mo.y - 30), text: 'The pouch is full', t: 0 }); } return; }
@@ -163,7 +165,7 @@ function stepRocks() {
   if (grabAt && grabPtr !== null && Math.hypot(grabAt.x - bag.mouth.x, grabAt.y - bag.mouth.y) < 26 + bag.gap) {
     for (const r of rocks) if (r.held) { r.held = false; r.feed = 3; r.px = r.x - (r.x - r.px) * 0.3; r.py = r.y - (r.y - r.py) * 0.3; }
   }
-  const magR = save.lv.magnet && bag.cen.x >= 0 && !bag.spill && !bagFull() && bag.carry === null ? lvOf('magnet').R + 15 * rankSum('magnet') : 0;
+  const magR = save.lv.vacuum && bag.cen.x >= 0 && !bag.spill && !bagFull() && bag.carry === null ? lvOf('vacuum').mag + 12 * rankSum('vacuum') : 0; // the vacuum's draught pulls gold and gems into the pouch
   const fullNow = bagFull(), pocketNow = pouchLv().pocket;
   for (let k = 0; k < n; k++) {
     const r = rocks[k];
@@ -258,10 +260,7 @@ function stepRocks() {
     if (r.inside) { const cx = r.x - bx0, cy = r.y - by0, c = Math.hypot(cx, cy), BC = 0.5;
       if (c > BC) { r.px += cx - cx * BC / c; r.py += cy - cy * BC / c; } }
     collideRockGrid(r);
-    // plain rock rattles straight through the sieve's mesh; only gold and gems stay on it
-    const sifted = pick.tool === 'sieve' && !valuable(r);
-    if (sifted && !r.inside && !r.held && Math.hypot(r.x - pick.cx, r.y - pick.cy) < pick.Ls && Math.hypot(pick.vx, pick.vy) > 150) sfx('sift', 1, 0.07);
-    if (!r.inside && !r.sh && !sifted && !(r.feed > 0 && isScoop())) rockVsPick(r, caps); // rocks tipped off the shovel into the pouch pass the blade
+    if (!r.inside && !r.sh && !(r.feed > 0 && isScoop())) rockVsPick(r, caps); // rocks tipped off the shovel into the pouch pass the blade
     if (!r.held && (r.floor || r.touch)) {
       let vx = r.x - r.px, vy = r.y - r.py;
       const f = r.floor ? 0.6 : (r.inside ? 0.975 : r.onR ? 0.7 : 0.85); // rocks in the pouch slide over each other, so a full pouch slumps (v52: rubble resting on rubble grips a bit more)
@@ -530,7 +529,7 @@ function explode(x, y, a) {
     damageCell(i % cols, (i / cols) | 0, 0.55 * (1 - d / (R * 1.8)) * MAT[8].hp, 0, 0);
   }
   gasNearBlast(x, y, R); // v51: sets off any gas pocket it reaches
-  if (wetN) for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) { const i = gy * cols + gx; if (gx >= 0 && gy >= 0 && gx < cols && gy < rows && water[i] > 0.05 && Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y) < R) { water[i] *= 0.2; if (Math.random() < 0.3) spawnDust(gx * CS + CS / 2, gy * CS + CS / 2, 0, -300, 2, 'rgb(150,206,250)'); } }
+  if (wetN) for (let gy = cy - cr; gy <= cy + cr; gy++) for (let gx = cx - cr; gx <= cx + cr; gx++) { const i = gy * cols + gx; if (gx >= 0 && gy >= 0 && gx < cols && gy < rows && water[i] > 0.05 && Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y) < R) { waterTake(i, 0.8); if (Math.random() < 0.3) spawnDust(gx * CS + CS / 2, gy * CS + CS / 2, 0, -300, 2, 'rgb(150,206,250)'); } }
   chargedBurst(x, y, 0, -400); chargedBurst(x, y, 0, 400);
   for (let k = 0; k < 14; k++) spawnSmoke(x + (Math.random() - 0.5) * R, y + (Math.random() - 0.5) * R, 2);
   flashes.push({ x, y, t: 0, R: R * 2.4 });

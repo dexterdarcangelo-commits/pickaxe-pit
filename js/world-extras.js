@@ -42,7 +42,7 @@ const inLava = (x, y) => { const gx = Math.floor(x / CS); return gx >= shop.lava
 const solidPx = (px, py) => solidCell(Math.floor(px / CS), Math.floor(py / CS));
 const matAt = (px, py) => { const x = Math.floor(px / CS), y = Math.floor(py / CS); return (x < 0 || y < 0 || x >= cols || y >= rows) ? 9 : grid[y * cols + x]; };
 
-// v66: how soaked each block of the wall is, 0..1 (see wet rock in hazards.js)
+// v68: how soaked each block of the wall is, 0..1 (see wet rock in hazards.js)
 let soak = null;
 function drawCell(x, y) {
   if (x < 0 || y < 0 || x >= cols || y >= rows) return;
@@ -60,7 +60,7 @@ function drawCell(x, y) {
   if (m === 8) [r, g, b] = boneCol(i, m);
   const hzFleck = m === 10 ? (hash(x * 5 + 7, y * 9 + 1) > 0.55 ? [176, 188, 92] : null) : m === 11 ? (hash(x * 5 + 7, y * 9 + 1) > 0.5 ? [150, 192, 226] : null) : null;
   const frac = UNBREAKABLE(m) ? 1 : Math.max(0, hp[i] / maxhp[i]);
-  const wl = soak ? soakLv(soak[i]) : 0; // v66: soaked rock goes darker and a little blue
+  const wl = soak ? soakLv(soak[i]) : 0; // v68: soaked rock goes darker and a little blue
   if (wl) { r -= 8 * wl; g -= 4 * wl; b += 4 * wl; }
   const k = (0.62 + 0.38 * frac) * (1 - 0.32 * depthT(depth)) * (1 - 0.09 * wl);
   const col = (dr, dg, db) => `rgb(${clamp((r + dr) * k, 0, 255) | 0},${clamp((g + dg) * k, 0, 255) | 0},${clamp((b + db) * k, 0, 255) | 0})`;
@@ -90,7 +90,7 @@ function drawCell(x, y) {
     if (frac < 0.6) { const cx = hash(x, y + 5) > 0.5 ? CS - 2 : 0, cy = hash(x + 3, y) > 0.5 ? CS - 2 : 0; wctx.fillStyle = 'rgba(30,20,14,.85)'; wctx.fillRect(X + cx, Y + cy, 2, 2);
       if (frac < 0.45) wctx.fillRect(X + (cx ? cx - 2 : 2), Y + cy, 2, 2); }
   }
-  if (wl) { // v66: and glossy: a wet sheen along its open faces and a glint or two
+  if (wl) { // v68: and glossy: a wet sheen along its open faces and a glint or two
     wctx.fillStyle = `rgba(190,224,255,${(0.12 + 0.1 * wl).toFixed(2)})`;
     if (up) wctx.fillRect(X, Y, CS, 2); if (lf) wctx.fillRect(X, Y, 2, CS);
     wctx.fillStyle = `rgba(225,242,255,${(0.3 + 0.15 * wl).toFixed(2)})`;
@@ -105,18 +105,20 @@ function drawCell(x, y) {
 // fogS blocks in (1.5 with no lamp: the face of the wall and its corners); past that the rock is dark and shows nothing:
 // no gold, gems, dark rock, bones, gas or water. Light only ever spreads: dig a block out and everything within fogS of
 // it lights up for good (on this wall). X-ray reaches fogX blocks further and shows only some things (see xraySees);
-// the canary and the dowsing rod show gas and water through the fog anywhere in the wall.
+// the ore glass shows gas pockets, and the x-ray goggles water seeps, through the fog anywhere in the wall.
 let fogD = null, fogOpen = null, geoAt = null, fogOn = true, fogS = 1.5, fogX = 0, fogAll = false;
 const FOG_MAXR = 24;
 function fogLevels() {
   fogS = 1.5 + (save.lv.lamp ? lvOf('lamp').S : 0) + 0.5 * rankSum('lamp');
   const xl = save.lv.xray || 0; fogX = xl ? lvOf('xray').X + rankSum('xray') : 0; fogAll = xl >= 4;
+  if (depth < FOG_FROM) fogS = 1e9; // v67: the first layers are fully lit, so a new player sees the gold and the first bone
 }
-// what the x-ray (and the senses) let you see in block i
+const FOG_FROM = 3;
+// what the x-ray lets you see in block i
 function xraySees(i, kind) {
   if (!fogD) return false;
-  if (kind === 'gas') return (save.lv.senses || 0) >= 1;
-  if (kind === 'water') return (save.lv.senses || 0) >= 2;
+  if (kind === 'gas') return (save.lv.xray || 0) >= 1;
+  if (kind === 'water') return (save.lv.xray || 0) >= 2;
   const xl = save.lv.xray || 0; if (!xl) return false;
   if ((kind === 'bone' || kind === 'geode') && xl < 2) return false;
   return fogAll || fogD[i] <= fogS + fogX;
@@ -180,7 +182,7 @@ function drawFogCell(x, y, i, m) {
       if (e === 0 ? ((px + py) & 1) === 0 : e === 1 ? ((px + py + y) & 3) === 0 : false) wctx.fillRect(X + px * 2, Y + py * 2, 2, 2);
     }
   }
-  // what the x-ray and the senses pick out
+  // what the x-ray picks out
   let g = null, pat = 1;
   if (m === 3 && hash(x + 9, y + 3) > 0.5 && xraySees(i, 'gold')) g = [212, 160, 70];
   else if (m === 6 && xraySees(i, 'gem')) g = [62, 200, 140];
