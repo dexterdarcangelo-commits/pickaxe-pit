@@ -289,7 +289,7 @@ function chiselHit(x, y, vx, vy, along, mat) {
     const d = Math.hypot(gx * CS + CS / 2 - x, gy * CS + CS / 2 - y); if (d > rad) continue;
     // the chisel works round bone; only a hard ram chips it, and never with the fine point
     if (gx >= 0 && gy >= 0 && gx < cols && gy < rows && grid[gy * cols + gx] === 8) { if (k > 0.55 && !(save.lv.fossil >= 1)) damageCell(gx, gy, 0.3 * k, vx, vy); continue; }
-    chiselling = true; damageCell(gx, gy, (0.45 + k * 3) * (1 - d * 0.6 / rad), vx, vy); chiselling = false;
+    chiselling = true; wetHard = k > 0.5; damageCell(gx, gy, (0.45 + k * 3) * (1 - d * 0.6 / rad), vx, vy); chiselling = false; wetHard = false;
   }
   if (mat === 8) { sfx('boneTick', k, 0.05); spawnDust(x, y, -vx, -vy, 2, 'rgb(226,212,180)'); }
   if (mat === 3) spawnSparks(x, y, vx, vy, 4 + (k * 10 | 0), true); else spawnSmoke(x, y, 1 + (k * 3 | 0));
