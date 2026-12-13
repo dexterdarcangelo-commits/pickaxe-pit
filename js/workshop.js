@@ -9,7 +9,6 @@ const TREE_BRANCHES = [
   { k: 'chisel', ang: -2.1, icon: 'chisel' },
   { k: 'pouch', ang: 1.0, icon: 'pouch' },
   { k: 'belt', ang: 2.15, icon: 'dyn' },
-  { k: 'magnet', ang: Math.PI, icon: 'magnet' },
   { k: 'gold', ang: -1.2, icon: 'gold', from: 'chisel:1' },
   { k: 'fossil', ang: -3.1, icon: 'bone', from: 'chisel:1' },
   { k: 'sorter', ang: 0.3, icon: 'sorter', from: 'pouch:2' },
@@ -17,9 +16,9 @@ const TREE_BRANCHES = [
   { k: 'luck', ang: -0.62, icon: 'clover', from: 'pick:1' },
   { k: 'drill', ang: 0.62, icon: 'drill', from: 'pick:2' },
   { k: 'vacuum', ang: -0.3, icon: 'vacuum', from: 'shovel:2' },
-  { k: 'lamp', ang: 2.64, icon: 'lamp', d0: 175 }, // v61: starts further out, in the gap between the belt and the magnet
-  { k: 'xray', ang: -3.1, icon: 'eye', from: 'lamp:2' },
-  { k: 'senses', ang: 1.5, icon: 'bird', from: 'lamp:3' }
+  { k: 'pump', ang: Math.PI, icon: 'pump' }, // v67: drains the water out of the pit
+  { k: 'lamp', ang: 2.64, icon: 'lamp', d0: 175 }, // v61: starts further out, in the gap between the belt and the left side
+  { k: 'xray', ang: -3.1, icon: 'eye', from: 'lamp:2' }
 ];
 function treeBuild() {
   const N = [{ id: 'root', k: null, lv: 0, x: 0, y: 0, icon: 'fist', parent: null }];
@@ -31,9 +30,7 @@ function treeBuild() {
       N.push({ id: `${b.k}:${i + 1}`, k: b.k, lv: i + 1, x: o.x + ux * d + nx * wob, y: o.y + uy * d + ny * wob, icon: b.icon, parent: i ? `${b.k}:${i}` : (b.from || 'root') });
     });
   }
-  // dynamite sticks hang off the first belt node: buy them again and again
-  const belt = N.find(n => n.id === 'belt:1'), a = 2.15 - 1.35;
-  N.push({ id: 'stick', k: 'stick', lv: 1, x: belt.x + Math.cos(a) * 95, y: belt.y + Math.sin(a) * 95, icon: 'stick', parent: 'belt:1' });
+  // v67: dynamite sticks are bought at the stall (the Dynamite button), not in the tree
   tree.nodes = N;
 }
 const treeNode = id => tree.nodes.find(n => n.id === id);
@@ -133,8 +130,6 @@ function treeInfo() {
       const sum = rankSum(n.k); if (sum) h += `<p class="dim">Extra ranks on this branch so far: ${R.tot(sum)}.</p>`;
     }
     if (st === 'locked') h += `<p class="dim">Unlock ${nodeDef(treeNode(n.parent)).name} first.</p>`;
-    if (forgeKind(n) && st !== 'owned') h += `<p class="dim">${forgeKind(n) === 'smelt' ? 'Smelted and poured at the forge' : 'Forged on the anvil'}: do it well for a better piece.</p>`;
-    if (forgeKind(n) && st === 'owned' && (n.k === 'pick' ? save.lv.pick === n.lv : true)) { const qb = qualOf(n.k), Q = QUALITY.find(x => x.bonus === qb) || QUALITY[0]; h += `<p class="dim">Your ${n.k === 'pick' ? 'pick head' : 'chisel'}: ${'\u2605'.repeat(Q.stars)}${'\u2606'.repeat(3 - Q.stars)} ${Q.name}${qb ? ` (+${Math.round(qb * 100)}%)` : ''}</p>`; }
   }
   el.innerHTML = h;
   // the whole branch as a list: tap a row to fly to that node
@@ -156,7 +151,7 @@ function treeInfo() {
     cost.innerHTML = c;
   }
   const buyable = !!bo && canAfford(bo.d);
-  hb.hidden = !bo; hb.disabled = !buyable; hb.textContent = !buyable ? 'Not enough yet' : n.k === 'stick' ? 'Tap to buy a stick' : bo.kind === 'rank' ? `Hold for rank ${rankOf(n) + 1}: ${RANK[n.k].txt}` : forgeKind(n) === 'smelt' ? 'Hold to smelt it' : forgeKind(n) ? 'Hold to forge it' : 'Hold to unlock';
+  hb.hidden = !bo; hb.disabled = !buyable; hb.textContent = !buyable ? 'Not enough yet' : bo.kind === 'rank' ? `Hold for rank ${rankOf(n) + 1}: ${RANK[n.k].txt}` : 'Hold to unlock';
   hb.style.setProperty('--p', '0');
   if (n.k === 'stick') { const k = Math.max(0, dynMax() - (save.dynamite || 0)); eq.hidden = k < 2; eq.disabled = save.coins < fillCost(); eq.textContent = `Fill the belt: ${k} for ${fillCost()}`; return; }
   eq.hidden = !(TOOLS[n.k] && st === 'owned'); eq.disabled = save.tool === n.k; if (TOOLS[n.k]) eq.textContent = save.tool === n.k ? `${toolName(n.k)} in hand` : `Equip ${toolName(n.k)}`;
@@ -171,15 +166,13 @@ function treeBuy(n) {
   }
   if (b.kind === 'stick') { save.dynamite = (save.dynamite || 0) + 1; persist(); updateHud(); buzz(15); tree.pop[n.id] = 1.2; sfx('tick', 1, 0.02); sfx('unlock', 0.4, 0.05); treeFlair(n, null, 0.25); treeInfo(); return; }
   {
-    save.lv[n.k] = n.lv; if (n.k === 'lamp' || n.k === 'xray' || n.k === 'senses') fogRefresh();
+    save.lv[n.k] = n.lv; if (n.k === 'lamp' || n.k === 'xray') fogRefresh();
     if (TOOLS[n.k]) { if (!save.owned.includes(n.k)) save.owned.push(n.k); save.tool = n.k; resetPick(); }
   }
   persist(); updateHud(); buzz(40);
   // the light runs down the branch into the node, then it bursts open
   const reveal = () => { tree.fx.push({ from: treeNode(n.parent), to: n, t: 0, em: !!d.em, ru: !!d.ru }); sfx('unlockRun', 1, 0.1); treeInfo(); };
-  const fk = forgeKind(n);
-  if (fk) { save.q = save.q || {}; save.q[n.k === 'pick' ? 'pick' : 'chisel'] = 0; persist(); treeInfo(); setTimeout(() => forgeOpen(fk, n, reveal), 250); }
-  else reveal();
+  reveal();
 }
 function treeStep(dt) {
   // gliding to a node, or coasting after a drag
@@ -238,7 +231,7 @@ function treeIcon(c, icon, r, col) {
   else if (icon === 'dyn' || icon === 'stick') { c.save(); c.rotate(-0.6); c.fillRect(-10, -4, 20, 8); c.restore(); c.beginPath(); c.moveTo(-8, 5); c.quadraticCurveTo(-13, 9, -12, 13); c.lineWidth = 1.6; c.stroke(); if (icon === 'stick') { c.beginPath(); c.arc(-12, 13, 2.5, 0, Math.PI * 2); c.fill(); } }
   else if (icon === 'gold') { c.beginPath(); c.moveTo(-9, 4); c.lineTo(-4, -6); c.lineTo(5, -7); c.lineTo(10, 2); c.lineTo(4, 9); c.lineTo(-6, 8); c.closePath(); c.fill(); c.save(); c.globalAlpha = 0.5; c.fillStyle = '#fff'; c.fillRect(-3, -4, 4, 3); c.restore(); }
   else if (icon === 'bone') { c.lineWidth = 4; c.beginPath(); c.moveTo(-7, 7); c.lineTo(7, -7); c.stroke(); for (const [x, y] of [[-9, 5], [-5, 9], [9, -5], [5, -9]]) { c.beginPath(); c.arc(x, y, 3.2, 0, Math.PI * 2); c.fill(); } }
-  else if (icon === 'magnet') { c.lineWidth = 5; c.beginPath(); c.arc(0, -1, 8, Math.PI, 0); c.lineTo(8, 9); c.moveTo(-8, -1); c.lineTo(-8, 9); c.stroke(); c.save(); c.globalAlpha = 0.6; c.fillStyle = '#fff'; c.fillRect(-11, 6, 6, 4); c.fillRect(5, 6, 6, 4); c.restore(); }
+  else if (icon === 'pump') { c.lineWidth = 3; c.beginPath(); c.moveTo(0, -11); c.quadraticCurveTo(9, 1, 7, 5); c.arc(0, 5, 7, 0, Math.PI); c.quadraticCurveTo(-9, 1, 0, -11); c.closePath(); c.stroke(); c.save(); c.globalAlpha = 0.6; c.fillStyle = '#fff'; c.fillRect(-4, 2, 3, 4); c.restore(); }
   else if (icon === 'sorter') { c.beginPath(); c.moveTo(-11, -9); c.lineTo(11, -9); c.lineTo(3, 1); c.lineTo(3, 6); c.lineTo(-3, 6); c.lineTo(-3, 1); c.closePath(); c.stroke(); for (const [x, y] of [[-8, 12], [0, 12], [8, 12]]) { c.beginPath(); c.arc(x, y, 2.4, 0, Math.PI * 2); c.fill(); } }
   else if (icon === 'coin') { c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.stroke(); c.font = '700 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 0, 1); }
   else if (icon === 'clover') { for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2 + Math.PI / 4); c.beginPath(); c.arc(0, -6, 4.5, 0, Math.PI * 2); c.fill(); c.restore(); } c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(3, 9, 7, 12); c.stroke(); }
@@ -360,250 +353,5 @@ function treeDraw() {
   const top = c.createLinearGradient(0, 0, 0, 70); top.addColorStop(0, 'rgba(12,8,6,.95)'); top.addColorStop(1, 'rgba(12,8,6,0)'); c.fillStyle = top; c.fillRect(0, 0, w, 70);
 }
 
-// ---------- the forge: new pick heads are smelted and poured, new chisels are forged on the anvil ----------
-// Unlocking a pick level or a chisel opens a short hands-on job instead of just paying. You've already paid, so it
-// always works out; how well you do sets the piece's quality (plain, fine or masterwork), a small lasting bonus.
-//   smelt (picks):   heat  -> pour   -> quench
-//   forge (chisels): heat  -> hammer -> quench
-const forgeKind = n => null; // v40: the forge mini-game is gone; buying a chisel level just unlocks it
-const QUALITY = [{ stars: 1, name: 'Plain', bonus: 0 }, { stars: 2, name: 'Fine', bonus: 0.05 }, { stars: 3, name: 'Masterwork', bonus: 0.1 }];
+// pick and chisel quality from the old forge mini-game (v35-v39 saves): a small lasting bonus, kept for those saves
 const qualOf = k => ((save.q || {})[k === 'pick' ? 'pick' : 'chisel'] || 0);
-const fg = { open: false, cv: null, ctx: null, raf: 0, kind: null, node: null, done: null, stage: 0, t: 0, heat: 0.15, prog: 0, hot: 0, scores: [], fx: [], pump: 0, tilt: 0, holding: false, fill: 0, flow: 0, dry: 0, marks: [], mi: 0, strike: 0, temp: 1, drag: null, piece: null, quenched: 0, result: null, msg: '' };
-const HEAT_BAND = [0.6, 0.82];
-function forgeOpen(kind, node, done) {
-  if (!fg.cv) {
-    fg.cv = document.getElementById('forgeCv'); fg.ctx = fg.cv.getContext('2d');
-    fg.cv.addEventListener('pointerdown', forgeDown); fg.cv.addEventListener('pointermove', forgeMove);
-    fg.cv.addEventListener('pointerup', forgeUp); fg.cv.addEventListener('pointercancel', forgeUp);
-    document.getElementById('forgeSkip').addEventListener('click', () => forgeFinish(true));
-    document.getElementById('forgeOk').addEventListener('click', forgeClose);
-  }
-  Object.assign(fg, { open: true, kind, node, done, stage: 0, t: 0, heat: 0.15, prog: 0, hot: 0, scores: [], fx: [], pump: 0, tilt: 0, holding: false, fill: 0, flow: 0, dry: 0, marks: [], mi: 0, strike: 0, temp: 1, drag: null, piece: null, quenched: 0, result: null });
-  const d = nodeDef(node);
-  document.getElementById('forgeT').textContent = `${kind === 'smelt' ? 'Smelting' : 'Forging'}: ${d.name}`;
-  document.getElementById('forge').hidden = false; document.getElementById('forgeDone').hidden = true; document.getElementById('forgeSkip').hidden = false;
-  forgeResize(); forgeStage(0);
-  cancelAnimationFrame(fg.raf); let last = performance.now();
-  const loop = now => { if (!fg.open) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; forgeStep(dt); forgeDraw(); fg.raf = requestAnimationFrame(loop); };
-  fg.raf = requestAnimationFrame(loop);
-}
-function forgeResize() { const r = fg.cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); fg.cv.width = Math.max(1, r.width * dpr | 0); fg.cv.height = Math.max(1, r.height * dpr | 0); fg.dpr = dpr; fg.w = r.width; fg.h = r.height; }
-const FORGE_HINTS = {
-  smelt: ['Tap the bellows to keep the heat in the green band until the ore melts. Too hot spoils it.', 'Hold anywhere to tip the crucible. Let go just before the mould is full: it keeps dripping for a moment.', 'Drag the glowing head into the water barrel while it is cherry red.'],
-  forge: ['Tap the bellows to bring the bar into the green band and hold it there. Too hot spoils it.', 'Tap each glowing mark as the ring closes on it to draw out the point.', 'Drag the glowing chisel into the water barrel while it is cherry red.']
-};
-function forgeStage(s) {
-  fg.stage = s; fg.t = 0;
-  const steps = fg.kind === 'smelt' ? ['Heat', 'Pour', 'Quench'] : ['Heat', 'Hammer', 'Quench'];
-  document.getElementById('forgeStep').innerHTML = steps.map((n, i) => `<span class="${i < s ? 'ok' : i === s ? 'on' : ''}">${n}</span>`).join('');
-  document.getElementById('forgeHint').textContent = FORGE_HINTS[fg.kind][s];
-  if (s === 1 && fg.kind === 'forge') { // marks along the bar, each with its own timing ring
-    fg.marks = []; for (let i = 0; i < 6; i++) fg.marks.push({ u: 0.18 + i * 0.13, t: -0.35 - i * 0.9, hit: null });
-    fg.mi = 0;
-  }
-  if (s === 2) { fg.temp = 1; fg.piece = forgeAnvilPos(); }
-}
-// where things stand, in screen units
-function forgeLayout() {
-  const w = fg.w, h = fg.h, floor = h * 0.84, u = clamp(h / 390, 0.75, 1.4);
-  return { w, h, floor, u, bel: { x: w * 0.04, y: floor - 70 * u, w: 70 * u, h: 52 * u }, fur: { x: w * 0.14, y: floor - 128 * u, w: 128 * u, h: 128 * u },
-    mould: { x: w * 0.14 + 150 * u, y: floor - 26 * u, w: 86 * u, h: 26 * u }, anvil: { x: w * 0.5, y: floor - 58 * u, w: 120 * u, h: 58 * u }, barrel: { x: w * 0.74, y: floor - 92 * u, w: 74 * u, h: 92 * u },
-    gauge: { x: w * 0.92, y: h * 0.2, w: 16 * u, h: h * 0.5 } };
-}
-function forgeAnvilPos() { const L = forgeLayout(); return { x: L.anvil.x + L.anvil.w * 0.5, y: L.anvil.y - 6 * L.u }; }
-function forgePt(e) { const r = fg.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-function forgeDown(e) {
-  if (fg.result) return;
-  fg.cv.setPointerCapture(e.pointerId);
-  const p = forgePt(e), L = forgeLayout();
-  if (fg.stage === 0) { // a pump of the bellows (anywhere left of the anvil counts, so a thumb can't miss)
-    if (p.x < L.anvil.x) { fg.heat = Math.min(1.08, fg.heat + 0.085); fg.pump = 1; sfx('bellows', 1, 0.04); for (let i = 0; i < 6; i++) fg.fx.push({ x: L.fur.x + L.fur.w * (0.3 + Math.random() * 0.4), y: L.fur.y + L.fur.h * 0.55, vx: (Math.random() - 0.5) * 60, vy: -120 - Math.random() * 160, t: 0, life: 0.6, c: '255,170,60', s: 2 }); }
-  } else if (fg.stage === 1 && fg.kind === 'smelt') { fg.holding = true; }
-  else if (fg.stage === 1 && fg.kind === 'forge') { forgeStrike(); }
-  else if (fg.stage === 2 && fg.piece && Math.hypot(p.x - fg.piece.x, p.y - fg.piece.y) < 50 * L.u) { fg.drag = { dx: fg.piece.x - p.x, dy: fg.piece.y - p.y }; sfx('grab', 1, 0.05); }
-}
-function forgeMove(e) { if (fg.drag && fg.piece) { const p = forgePt(e); fg.piece.x = p.x + fg.drag.dx; fg.piece.y = p.y + fg.drag.dy; } }
-function forgeUp() {
-  fg.holding = false;
-  if (fg.drag && fg.piece) {
-    fg.drag = null; const L = forgeLayout(), b = L.barrel;
-    if (fg.piece.x > b.x - 10 && fg.piece.x < b.x + b.w + 10 && fg.piece.y > b.y - 30) forgeQuench();
-    else { const a = forgeAnvilPos(); fg.piece.back = { x: a.x, y: a.y }; }
-  }
-}
-// hammer: the ring for the current mark closes in; a strike when it meets the mark is perfect
-function forgeStrike() {
-  const m = fg.marks[fg.mi]; if (!m) return;
-  const off = Math.abs(m.t); // 0 = the ring is right on the mark
-  const sc = off < 0.09 ? 1 : off < 0.2 ? 0.75 : off < 0.35 ? 0.45 : 0.2;
-  m.hit = sc; fg.mi++; fg.strike = 1;
-  const L = forgeLayout(), a = forgeAnvilPos(), x = a.x - 44 * L.u + m.u * 88 * L.u;
-  for (let i = 0; i < 18 + sc * 20; i++) { const an = -Math.PI * Math.random(); const s = 120 + Math.random() * 380; fg.fx.push({ x, y: a.y, vx: Math.cos(an) * s, vy: Math.sin(an) * s, t: 0, life: 0.4 + Math.random() * 0.4, c: sc >= 1 ? '255,235,160' : '255,170,70', s: 2, g: 1 }); }
-  sfx('clang', 0.3 + sc * 0.6, 0.02); buzz(10 + sc * 25);
-  fg.msg = sc >= 1 ? 'Perfect!' : sc >= 0.75 ? 'Good' : sc >= 0.45 ? 'Off' : 'Miss'; fg.msgT = 0.7;
-  if (fg.mi >= fg.marks.length) { fg.scores.push(fg.marks.reduce((a, m) => a + m.hit, 0) / fg.marks.length); setTimeout(() => { if (fg.open && fg.stage === 1) forgeStage(2); }, 500); }
-}
-function forgeQuench() {
-  const T = fg.temp, sc = clamp(1 - Math.max(0, Math.abs(T - 0.55) - 0.08) / 0.3, 0.15, 1); // cherry red is about halfway down the glow
-  fg.scores.push(sc); fg.quenched = 1; fg.piece = null;
-  const b = forgeLayout().barrel;
-  for (let i = 0; i < 40; i++) fg.fx.push({ x: b.x + b.w * (0.2 + Math.random() * 0.6), y: b.y + 6, vx: (Math.random() - 0.5) * 80, vy: -60 - Math.random() * 140, t: 0, life: 1 + Math.random(), c: '230,230,225', s: 6 + Math.random() * 8, steam: 1 });
-  sfx('quench', 1, 0.1); buzz(30);
-  fg.msg = sc > 0.85 ? 'Perfect temper' : sc > 0.55 ? 'Good temper' : 'A bit off'; fg.msgT = 1;
-  setTimeout(() => forgeFinish(false), 900);
-}
-function forgeStep(dt) {
-  if (!fg.open) return;
-  fg.t += dt; fg.pump = Math.max(0, fg.pump - dt * 4); fg.strike = Math.max(0, fg.strike - dt * 6); if (fg.msgT > 0) fg.msgT -= dt;
-  const L = forgeLayout();
-  if (fg.stage === 0 && !fg.result) {
-    fg.heat = Math.max(0, fg.heat - dt * (0.1 + fg.heat * 0.08)); // the fire dies back without air
-    const inBand = fg.heat >= HEAT_BAND[0] && fg.heat <= HEAT_BAND[1], over = fg.heat > HEAT_BAND[1];
-    if (inBand) fg.prog += dt / (fg.kind === 'smelt' ? 3.2 : 2.4);
-    if (over) { fg.hot += dt; if (Math.random() < 0.3) fg.fx.push({ x: L.fur.x + L.fur.w * 0.5, y: L.fur.y + 10, vx: (Math.random() - 0.5) * 200, vy: -200 - Math.random() * 200, t: 0, life: 0.5, c: '255,255,220', s: 2, g: 1 }); if (Math.random() < 0.1) sfx('fizz', 1, 0.15); }
-    if (fg.prog >= 1) { fg.scores.push(clamp(1 - fg.hot / 2.5, 0.2, 1)); sfx('buy', 1, 0.2); forgeStage(1); }
-  } else if (fg.stage === 1 && fg.kind === 'smelt' && !fg.result) {
-    fg.tilt += ((fg.holding ? 1 : 0) - fg.tilt) * Math.min(1, dt * (fg.holding ? 2.2 : 4));
-    const target = Math.max(0, (fg.tilt - 0.25) / 0.75); fg.flow += (target - fg.flow) * Math.min(1, dt * 3); // the stream lags behind the tip
-    fg.fill += fg.flow * dt * 0.42;
-    if (fg.flow > 0.05) sfx('pour', fg.flow, 0.09);
-    if (fg.fill > 1.02 && fg.flow > 0.05 && Math.random() < 0.4) { const m = L.mould; fg.fx.push({ x: m.x + (Math.random() < 0.5 ? 0 : m.w), y: m.y, vx: (Math.random() - 0.5) * 80, vy: -40, t: 0, life: 0.6, c: '255,140,40', s: 3, g: 1 }); }
-    if (fg.fill > 0.5 && fg.flow < 0.03 && !fg.holding) fg.dry += dt; else fg.dry = 0;
-    if (fg.fill >= 1.25 || (fg.dry > 0.5 && fg.fill >= 0.88)) { fg.scores.push(clamp(1 - Math.abs(fg.fill - 1) * 4, 0.15, 1)); fg.msg = Math.abs(fg.fill - 1) < 0.05 ? 'Right to the line!' : fg.fill > 1 ? 'Spilled a little' : 'A touch short'; fg.msgT = 1; sfx('stick', 1, 0.1); forgeStage(2); }
-  } else if (fg.stage === 1 && fg.kind === 'forge' && !fg.result) {
-    for (let i = fg.mi; i < fg.marks.length; i++) fg.marks[i].t += dt;
-    const m = fg.marks[fg.mi]; if (m && m.t > 0.4) { m.hit = 0.2; fg.mi++; fg.msg = 'Miss'; fg.msgT = 0.6; sfx('click', 1, 0.05); if (fg.mi >= fg.marks.length) { fg.scores.push(fg.marks.reduce((a, m) => a + m.hit, 0) / fg.marks.length); setTimeout(() => { if (fg.open && fg.stage === 1) forgeStage(2); }, 500); } }
-  } else if (fg.stage === 2 && fg.piece) {
-    fg.temp = Math.max(0, fg.temp - dt / 5.5); // it cools from white-hot to dark over a few seconds
-    if (fg.piece.back && !fg.drag) { fg.piece.x += (fg.piece.back.x - fg.piece.x) * Math.min(1, dt * 10); fg.piece.y += (fg.piece.back.y - fg.piece.y) * Math.min(1, dt * 10); }
-  }
-  for (let i = fg.fx.length - 1; i >= 0; i--) { const p = fg.fx[i]; p.t += dt; if (p.t > p.life) { fg.fx.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy += 900 * dt; if (p.steam) { p.vx *= 0.98; p.s += dt * 10; } }
-}
-function forgeFinish(skipped) {
-  if (fg.result) return;
-  const avg = skipped ? 0 : fg.scores.reduce((a, b) => a + b, 0) / Math.max(1, fg.scores.length);
-  const Q = skipped ? QUALITY[0] : avg >= 0.82 ? QUALITY[2] : avg >= 0.55 ? QUALITY[1] : QUALITY[0];
-  fg.result = { Q, avg };
-  save.q = save.q || {}; save.q[fg.node.k === 'pick' ? 'pick' : 'chisel'] = Q.bonus; persist();
-  if (skipped) { forgeClose(); return; }
-  document.getElementById('forgeSkip').hidden = true;
-  const d = nodeDef(fg.node), el = document.getElementById('forgeDone');
-  el.querySelector('.stars').innerHTML = [0, 1, 2].map(i => `<i class="${i < Q.stars ? 'on' : ''}" style="animation-delay:${0.15 + i * 0.25}s"></i>`).join('');
-  el.querySelector('.name').textContent = `${Q.name} ${d.name}`;
-  el.querySelector('.bonus').textContent = Q.bonus ? `+${Math.round(Q.bonus * 100)}% ${fg.node.k === 'pick' ? 'striking power' : 'chisel bite'} for as long as you use it.` : 'No bonus this time. The next one can be better.';
-  el.hidden = false;
-  for (let i = 0; i < Q.stars; i++) setTimeout(() => ping(NOTES[4 + i * 2], 0.08, 0.6, 0), 150 + i * 250);
-}
-function forgeClose() {
-  fg.open = false; cancelAnimationFrame(fg.raf); document.getElementById('forge').hidden = true;
-  const cb = fg.done; fg.done = null; if (cb) cb(fg.result ? fg.result.Q : QUALITY[0]);
-}
-// ---- drawing ----
-function fBlocks(c, x, y, w, h, base, seedN, bs) { // a slab of chunky blocks, like the rock
-  for (let by = 0; by < h; by += bs) for (let bx = 0; bx < w; bx += bs) { const v = (hash(bx + seedN, by + seedN * 3) - 0.5) * 18; c.fillStyle = `rgb(${base[0] + v | 0},${base[1] + v | 0},${base[2] + v | 0})`; c.fillRect(x + bx, y + by, Math.min(bs, w - bx), Math.min(bs, h - by)); }
-}
-function glowCol(T) { // the colour of hot metal: dark, cherry, orange, yellow, white
-  const stops = [[0, [70, 60, 58]], [0.35, [150, 30, 20]], [0.55, [220, 60, 30]], [0.75, [255, 150, 50]], [0.9, [255, 230, 140]], [1, [255, 255, 235]]];
-  for (let i = 1; i < stops.length; i++) if (T <= stops[i][0]) { const [t0, a] = stops[i - 1], [t1, b] = stops[i], k = (T - t0) / (t1 - t0); return a.map((v, j) => v + (b[j] - v) * k | 0); }
-  return [255, 255, 235];
-}
-function forgeDraw() {
-  const c = fg.ctx, dpr = fg.dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const L = forgeLayout(), { w, h, floor, u } = L, t = performance.now() / 1000;
-  // the smithy: warm dark stone, lit by the furnace
-  c.fillStyle = '#140d09'; c.fillRect(0, 0, w, h);
-  for (let y = 0; y < floor; y += 16) for (let x = 0; x < w; x += 16) { const n = vnoise(x * 0.02 + 900, y * 0.02 + 900); c.fillStyle = `rgba(${80 + n * 30 | 0},${54 + n * 20 | 0},${34 + n * 14 | 0},${0.12 + n * 0.18})`; c.fillRect(x, y, 16, 16); }
-  const fire = fg.stage === 0 ? fg.heat : 0.45, fx0 = L.fur.x + L.fur.w / 2, fy0 = L.fur.y + L.fur.h * 0.62;
-  const lg = c.createRadialGradient(fx0, fy0, 10, fx0, fy0, w * 0.6); lg.addColorStop(0, `rgba(255,140,50,${0.12 + fire * 0.3})`); lg.addColorStop(1, 'rgba(255,140,50,0)'); c.fillStyle = lg; c.fillRect(0, 0, w, h);
-  fBlocks(c, 0, floor, w, h - floor, [70, 60, 52], 7, 12 * u); c.fillStyle = 'rgba(255,220,160,.12)'; c.fillRect(0, floor, w, 2);
-  // bellows: two boards and leather, squeezed on each pump
-  const B = L.bel, sq = fg.pump * 0.5;
-  c.fillStyle = '#5a3a1e'; c.beginPath(); c.moveTo(B.x, B.y + B.h * (0.1 + sq * 0.3)); c.lineTo(B.x + B.w, B.y + B.h * 0.45); c.lineTo(B.x + B.w, B.y + B.h * 0.55); c.lineTo(B.x, B.y + B.h * (0.9 - sq * 0.3)); c.closePath(); c.fill();
-  c.fillStyle = '#8a5c30'; c.fillRect(B.x - 4, B.y + B.h * (0.06 + sq * 0.3), B.w * 0.75, 6 * u); c.fillRect(B.x - 4, B.y + B.h * (0.9 - sq * 0.3) - 6 * u, B.w * 0.75, 6 * u);
-  c.fillStyle = '#3a2615'; c.fillRect(B.x + B.w, B.y + B.h * 0.45, L.fur.x - B.x - B.w + 4, B.h * 0.1);
-  if (fg.stage === 0) { c.fillStyle = `rgba(243,181,74,${0.5 + 0.3 * Math.sin(t * 6)})`; c.font = `700 ${12 * u}px "Pixelify Sans", system-ui, sans-serif`; c.textAlign = 'center'; c.fillText('TAP', B.x + B.w * 0.4, B.y - 8); }
-  // furnace: a stone box with a fire mouth
-  const F = L.fur; fBlocks(c, F.x, F.y, F.w, F.h, [96, 86, 78], 3, 12 * u);
-  const mx = F.x + F.w * 0.2, my = F.y + F.h * 0.45, mw = F.w * 0.6, mh = F.h * 0.4;
-  c.fillStyle = '#1a0c06'; c.fillRect(mx, my, mw, mh);
-  for (let i = 0; i < 9; i++) { const fx = mx + (i + 0.5) * mw / 9, fl = (0.35 + fire * 0.65) * (0.6 + 0.4 * Math.sin(t * 9 + i * 2.3)); const col = glowCol(0.55 + fire * 0.4); c.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},.9)`; c.fillRect(fx - mw / 22, my + mh * (1 - fl), mw / 11, mh * fl); }
-  c.fillStyle = 'rgba(255,200,120,.15)'; c.fillRect(mx, my + mh - 6 * u, mw, 6 * u);
-  // what's in the fire: a crucible on top (smelting) or a bar in the coals (forging)
-  if (fg.kind === 'smelt' && fg.stage <= 1) {
-    const cx = F.x + F.w * 0.5, cy = F.y - 2, ang = fg.tilt * 1.15;
-    c.save(); c.translate(cx + 18 * u * fg.tilt, cy); c.rotate(ang);
-    c.fillStyle = '#4a3a30'; c.beginPath(); c.moveTo(-26 * u, -44 * u); c.lineTo(26 * u, -44 * u); c.lineTo(18 * u, 0); c.lineTo(-18 * u, 0); c.closePath(); c.fill();
-    const melt = fg.stage === 0 ? fg.prog : 1 - Math.min(1, fg.fill * 0.85), mc = glowCol(fg.stage === 0 ? 0.4 + fg.heat * 0.6 : 0.85);
-    if (fg.stage === 0) { for (let i = 0; i < 5; i++) { c.fillStyle = `rgb(${120 + melt * 100 | 0},${100 + melt * 40 | 0},${70})`; c.fillRect((-18 + i * 8) * u, (-46 - (i % 2) * 5) * u * (1 - melt * 0.6), 7 * u, 7 * u); } }
-    if (melt > 0.05) { c.fillStyle = `rgb(${mc[0]},${mc[1]},${mc[2]})`; c.fillRect(-22 * u, -40 * u, 44 * u, 10 * u * Math.min(1, melt + 0.2)); }
-    c.restore();
-    if (fg.stage === 1 && fg.flow > 0.02) { // the stream into the mould
-      const lipX = cx + 18 * u * fg.tilt + Math.cos(ang) * 26 * u + Math.sin(ang) * 44 * u, lipY = cy + Math.sin(ang) * 26 * u - Math.cos(ang) * 44 * u, M = L.mould;
-      const tx = M.x + M.w * 0.5, ty = M.y + M.h * (0.5 - Math.min(1, fg.fill) * 0.4);
-      c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = 'rgba(255,190,80,.95)'; c.lineCap = 'round'; c.lineWidth = 2 + fg.flow * 7 * u;
-      c.beginPath(); c.moveTo(lipX, lipY); c.quadraticCurveTo(tx + 6, lipY + 10, tx, ty); c.stroke(); c.restore();
-    }
-  } else if (fg.kind === 'forge' && fg.stage === 0) {
-    const col = glowCol(Math.min(1, 0.2 + fg.prog * 0.5 + fg.heat * 0.4));
-    c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; c.fillRect(mx + mw * 0.15, my + mh * 0.55, mw * 0.95, 7 * u);
-    c.fillStyle = '#3a2615'; c.fillRect(mx + mw * 1.1, my + mh * 0.55 - 1, 40 * u, 9 * u);
-  }
-  // the mould for a pick head
-  if (fg.kind === 'smelt') {
-    const M = L.mould; fBlocks(c, M.x - 6, M.y - 4, M.w + 12, M.h + 8, [60, 52, 46], 11, 8 * u);
-    // the cavity is the shape of a pick head; the metal fills it from the bottom
-    const cav = () => { c.beginPath(); c.moveTo(M.x + 2, M.y + M.h * 0.95); c.quadraticCurveTo(M.x + M.w / 2, M.y - M.h * 0.6, M.x + M.w - 2, M.y + M.h * 0.95); c.lineTo(M.x + M.w * 0.86, M.y + M.h); c.quadraticCurveTo(M.x + M.w / 2, M.y + M.h * 0.15, M.x + M.w * 0.14, M.y + M.h); c.closePath(); c.rect(M.x + M.w * 0.44, M.y + M.h * 0.1, M.w * 0.12, M.h * 0.9); };
-    c.fillStyle = '#120a06'; cav(); c.fill();
-    if (fg.fill > 0 && fg.stage <= 1) { const lv = Math.min(1, fg.fill), col = glowCol(0.88); c.save(); cav(); c.clip(); c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; c.fillRect(M.x, M.y + M.h * (1 - lv * 1.05), M.w, M.h * lv * 1.05 + 1); c.restore(); }
-    if (fg.stage === 1) { c.fillStyle = 'rgba(160,255,140,.9)'; c.fillRect(M.x - 8, M.y, M.w + 16, 2); c.font = `600 ${10 * u}px "Pixelify Sans", system-ui, sans-serif`; c.textAlign = 'left'; c.fillText('FULL', M.x + M.w + 10, M.y + 4); }
-  }
-  // the anvil
-  const A = L.anvil; c.fillStyle = '#3c3a40';
-  c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(A.x + A.w, A.y); c.lineTo(A.x + A.w * 0.86, A.y + A.h * 0.3); c.lineTo(A.x + A.w * 0.66, A.y + A.h * 0.36); c.lineTo(A.x + A.w * 0.72, A.y + A.h); c.lineTo(A.x + A.w * 0.28, A.y + A.h); c.lineTo(A.x + A.w * 0.34, A.y + A.h * 0.36); c.lineTo(A.x - A.w * 0.12, A.y + A.h * 0.12); c.closePath(); c.fill();
-  c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(A.x, A.y, A.w, 3);
-  // the hot piece: a bar being drawn to a point, or the cast pick head
-  const drawPiece = (x, y, T, kind) => {
-    const col = glowCol(T); c.save(); c.translate(x, y);
-    if (T > 0.5) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(0, 0, 4, 0, 0, 60 * u); g.addColorStop(0, `rgba(255,120,40,${(T - 0.5) * 0.6})`); g.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g; c.fillRect(-60 * u, -60 * u, 120 * u, 120 * u); c.restore(); }
-    c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
-    if (kind === 'smelt') { c.beginPath(); c.moveTo(-46 * u, 4 * u); c.quadraticCurveTo(0, -22 * u, 46 * u, 4 * u); c.lineTo(40 * u, 8 * u); c.quadraticCurveTo(0, -10 * u, -40 * u, 8 * u); c.closePath(); c.fill(); c.fillRect(-6 * u, -10 * u, 12 * u, 12 * u); }
-    else { const pt = fg.stage >= 2 ? 1 : fg.mi / 6; c.beginPath(); c.moveTo(-46 * u, -4 * u); c.lineTo(30 * u - pt * 4 * u, -4 * u); c.lineTo(46 * u, -1 * u + pt * 1 * u); c.lineTo(46 * u, 1 * u); c.lineTo(30 * u - pt * 4 * u, 4 * u); c.lineTo(-46 * u, 4 * u); c.closePath(); c.fill(); }
-    c.restore();
-  };
-  if (fg.kind === 'forge' && fg.stage === 1) {
-    const a = forgeAnvilPos(); drawPiece(a.x, a.y, 0.82 - fg.mi * 0.04, 'forge');
-    for (let i = 0; i < fg.marks.length; i++) { const m = fg.marks[i], x = a.x - 44 * u + m.u * 88 * u;
-      if (m.hit !== null) { c.fillStyle = m.hit >= 1 ? 'rgba(255,240,170,.9)' : m.hit >= 0.75 ? 'rgba(255,200,90,.8)' : 'rgba(160,120,90,.6)'; c.fillRect(x - 2, a.y - 10 * u, 4, 4); continue; }
-      const live = i === fg.mi, rr0 = live ? Math.max(6 * u, 6 * u + (-m.t) * 70 * u) : 0;
-      c.beginPath(); c.arc(x, a.y, 6 * u, 0, Math.PI * 2); c.fillStyle = live ? `rgba(255,240,170,${0.7 + 0.3 * Math.sin(t * 12)})` : 'rgba(255,200,120,.35)'; c.fill();
-      if (live && m.t < 0.3) { c.beginPath(); c.arc(x, a.y, rr0, 0, Math.PI * 2); c.strokeStyle = Math.abs(m.t) < 0.09 ? '#b6f5a0' : 'rgba(255,240,200,.85)'; c.lineWidth = 2.5; c.stroke(); }
-    }
-    // the hammer comes down on each strike
-    const hm = fg.marks[Math.max(0, fg.mi - 1)], hx = a.x - 44 * u + (hm ? hm.u : 0.2) * 88 * u, lift = fg.strike > 0 ? (1 - fg.strike) * 30 * u : 30 * u;
-    c.fillStyle = '#6b4625'; c.fillRect(hx + 10 * u, a.y - 30 * u - lift, 50 * u, 6 * u); c.fillStyle = '#7a7d86'; c.fillRect(hx - 8 * u, a.y - 40 * u - lift, 18 * u, 26 * u);
-  }
-  if (fg.stage === 2 && fg.piece) drawPiece(fg.piece.x, fg.piece.y, fg.temp, fg.kind);
-  // the water barrel
-  const Bb = L.barrel; c.fillStyle = '#5a3a1e'; c.fillRect(Bb.x, Bb.y, Bb.w, Bb.h); for (let i = 1; i < 5; i++) { c.fillStyle = 'rgba(30,18,8,.5)'; c.fillRect(Bb.x + i * Bb.w / 5, Bb.y, 2, Bb.h); }
-  c.fillStyle = '#2b2f36'; c.fillRect(Bb.x - 3, Bb.y + Bb.h * 0.2, Bb.w + 6, 5 * u); c.fillRect(Bb.x - 3, Bb.y + Bb.h * 0.75, Bb.w + 6, 5 * u);
-  c.fillStyle = `rgb(40,${80 + 10 * Math.sin(t * 2) | 0},110)`; c.fillRect(Bb.x + 3, Bb.y, Bb.w - 6, 7 * u);
-  if (fg.stage === 2 && fg.piece) { // the temper strip: when to quench
-    const sx = Bb.x - 10 * u, sy = Bb.y - 40 * u, sw = Bb.w + 20 * u;
-    for (let i = 0; i < 40; i++) { const col = glowCol(1 - i / 40); c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; c.fillRect(sx + i * sw / 40, sy, sw / 40 + 1, 8 * u); }
-    c.strokeStyle = 'rgba(160,255,140,.9)'; c.lineWidth = 2; c.strokeRect(sx + (1 - 0.72) * sw, sy - 2, (0.34) * sw, 8 * u + 4);
-    c.fillStyle = '#fff'; c.fillRect(sx + (1 - fg.temp) * sw - 1, sy - 5, 3, 8 * u + 10);
-  }
-  // the heat gauge
-  if (fg.stage === 0) {
-    const G0 = L.gauge; c.fillStyle = 'rgba(20,14,10,.8)'; c.fillRect(G0.x - 4, G0.y - 4, G0.w + 8, G0.h + 8);
-    for (let i = 0; i < 30; i++) { const col = glowCol(1 - i / 30); c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; c.fillRect(G0.x, G0.y + i * G0.h / 30, G0.w, G0.h / 30 + 1); }
-    const by0 = G0.y + G0.h * (1 - HEAT_BAND[1] / 1.08), by1 = G0.y + G0.h * (1 - HEAT_BAND[0] / 1.08);
-    c.strokeStyle = '#b6f5a0'; c.lineWidth = 2.5; c.strokeRect(G0.x - 6, by0, G0.w + 12, by1 - by0);
-    const ny = G0.y + G0.h * (1 - fg.heat / 1.08); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(G0.x - 14, ny - 6); c.lineTo(G0.x - 4, ny); c.lineTo(G0.x - 14, ny + 6); c.closePath(); c.fill();
-    // progress: the ore melting / the bar coming up to heat
-    c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(F.x, F.y - 70 * u, F.w, 6 * u); c.fillStyle = '#f3c25a'; c.fillRect(F.x, F.y - 70 * u, F.w * Math.min(1, fg.prog), 6 * u);
-    c.font = `600 ${10 * u}px "Pixelify Sans", system-ui, sans-serif`; c.textAlign = 'left'; c.fillStyle = 'rgba(234,223,206,.8)'; c.fillText(fg.kind === 'smelt' ? 'MELTING' : 'HEATING', F.x, F.y - 76 * u);
-  }
-  for (const p of fg.fx) { const a = 1 - p.t / p.life; c.fillStyle = `rgba(${p.c},${p.steam ? a * 0.35 : a})`; c.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
-  if (fg.msgT > 0) { c.font = `700 ${18 * u}px "Pixelify Sans", system-ui, sans-serif`; c.textAlign = 'center'; c.fillStyle = `rgba(255,226,140,${Math.min(1, fg.msgT * 2)})`; c.fillText(fg.msg, w * 0.5, h * 0.3); }
-}

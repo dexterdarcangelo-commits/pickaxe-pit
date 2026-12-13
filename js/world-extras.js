@@ -94,18 +94,20 @@ function drawCell(x, y) {
 // fogS blocks in (1.5 with no lamp: the face of the wall and its corners); past that the rock is dark and shows nothing:
 // no gold, gems, dark rock, bones, gas or water. Light only ever spreads: dig a block out and everything within fogS of
 // it lights up for good (on this wall). X-ray reaches fogX blocks further and shows only some things (see xraySees);
-// the canary and the dowsing rod show gas and water through the fog anywhere in the wall.
+// the ore glass shows gas pockets, and the x-ray goggles water seeps, through the fog anywhere in the wall.
 let fogD = null, fogOpen = null, geoAt = null, fogOn = true, fogS = 1.5, fogX = 0, fogAll = false;
 const FOG_MAXR = 24;
 function fogLevels() {
   fogS = 1.5 + (save.lv.lamp ? lvOf('lamp').S : 0) + 0.5 * rankSum('lamp');
   const xl = save.lv.xray || 0; fogX = xl ? lvOf('xray').X + rankSum('xray') : 0; fogAll = xl >= 4;
+  if (depth < FOG_FROM) fogS = 1e9; // v67: the first layers are fully lit, so a new player sees the gold and the first bone
 }
-// what the x-ray (and the senses) let you see in block i
+const FOG_FROM = 3;
+// what the x-ray lets you see in block i
 function xraySees(i, kind) {
   if (!fogD) return false;
-  if (kind === 'gas') return (save.lv.senses || 0) >= 1;
-  if (kind === 'water') return (save.lv.senses || 0) >= 2;
+  if (kind === 'gas') return (save.lv.xray || 0) >= 1;
+  if (kind === 'water') return (save.lv.xray || 0) >= 2;
   const xl = save.lv.xray || 0; if (!xl) return false;
   if ((kind === 'bone' || kind === 'geode') && xl < 2) return false;
   return fogAll || fogD[i] <= fogS + fogX;
@@ -169,7 +171,7 @@ function drawFogCell(x, y, i, m) {
       if (e === 0 ? ((px + py) & 1) === 0 : e === 1 ? ((px + py + y) & 3) === 0 : false) wctx.fillRect(X + px * 2, Y + py * 2, 2, 2);
     }
   }
-  // what the x-ray and the senses pick out
+  // what the x-ray picks out
   let g = null, pat = 1;
   if (m === 3 && hash(x + 9, y + 3) > 0.5 && xraySees(i, 'gold')) g = [212, 160, 70];
   else if (m === 6 && xraySees(i, 'gem')) g = [62, 200, 140];

@@ -88,7 +88,6 @@ window.__pit = {
   chiselCell: (gx, gy, k) => { chiselHit(gx * CS + CS / 2, gy * CS + CS / 2, 300, 0, 130 + k * 1000, matAt(gx * CS + CS / 2, gy * CS + CS / 2)); },
   cellMat: (gx, gy) => grid[gy * cols + gx],
   spawnOre: (x, y) => { chiselling = true; spawnRock(x, y, 0, 0, 3); chiselling = false; },
-  forgeState: () => fg.open ? { kind: fg.kind, stage: fg.stage, heat: +fg.heat.toFixed(2), prog: +fg.prog.toFixed(2), fill: +fg.fill.toFixed(2), flow: +fg.flow.toFixed(2), mi: fg.mi, mark: fg.marks[fg.mi] ? +fg.marks[fg.mi].t.toFixed(2) : null, temp: +fg.temp.toFixed(2), piece: fg.piece && { x: fg.piece.x | 0, y: fg.piece.y | 0 }, barrel: (() => { const b = forgeLayout().barrel; return { x: b.x + b.w / 2 | 0, y: b.y + 10 | 0 }; })(), scores: fg.scores.map(x => +x.toFixed(2)), result: fg.result && fg.result.Q.name } : null,
   quality: () => save.q || {},
   gems: (e, r) => { save.emeralds = e; save.rubies = r; persist(); updateHud(); },
   lv: () => Object.assign({}, save.lv),
@@ -139,7 +138,7 @@ window.__pit = {
   hz: () => ({ pockets: pockets.map(P => ({ amt: P.amt, open: P.open, x: P.x | 0, y: P.y | 0, n: P.cells.length })), gas: gas.length, burning: gas.filter(p => p.burn >= 0).length, springs: springs.map(S => ({ res: +S.res.toFixed(1), open: S.open, n: S.cells.length, x: (S.cells[0] % cols) * CS, y: ((S.cells[0] / cols) | 0) * CS })), wetN, water: water ? +water.reduce((a, b) => a + b, 0).toFixed(2) : 0 }),
   hzCells: (m) => { const out = []; for (let i = 0; i < grid.length; i++) if (grid[i] === m) out.push([(i % cols) * CS + 4, ((i / cols) | 0) * CS + 4]); return out; },
   gasPuffAt: (x, y, n) => { for (let k = 0; k < (n || 1); k++) gasAdd(x + (Math.random() - 0.5) * 20, y + (Math.random() - 0.5) * 20, 0.5); return +gasSum.toFixed(2); }, gasCloud: () => ({ sum: +gasSum.toFixed(2), thick: gasThick, box: gasBox, puffs: gas.length, burning: gas.filter(p => p.burn >= 0).length, boom: GAS_BOOM }), gasSpark: (x, y) => { spawnSparks(x, y, 0, -50, 6, true); return true; },
-  sparkAt: (x, y) => spawnSparks(x, y, 0, -100, 6, true), pourWater: (x, y, a) => { const i = waterIdx(x, y); water[i] += a || 1; wetN = Math.max(1, wetN); },
+  sparkAt: (x, y) => spawnSparks(x, y, 0, -100, 6, true), pourWater: (n, x, y) => { wVol += n || 1; wFillT = 0; if (x !== undefined) springs.push({ cells: [], res: 0, open: true, out: waterIdx(x, y) }); return wVol; }, waterState: () => ({ vol: +wVol.toFixed(1), filled: wetN, level: wLevel, toolWet, springs: springs.map(S => ({ res: +S.res.toFixed(1), open: S.open, out: S.out })) }),
   gasPos: () => gas.map(p => [p.x | 0, p.y | 0, p.burn >= 0 ? 1 : 0]),
   wb: () => ({ open: wb.open, total: wb.total, shown: wb.shown, owed: save.wbOwed || 0, seen: save.seen, rate: museumRate() }), wbAway: (h) => wbCheck(h * 3600000), wbCollect: () => wbCollect(),
   bodyInSolid: () => pick.samples.filter(s => { const p = wpt(s.a, s.b); return solidPx(p.x, p.y); }).length

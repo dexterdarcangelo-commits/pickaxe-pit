@@ -72,13 +72,9 @@ const LADDERS = {
   fossil: [ // off the chisel: fossil work
     { name: 'Fine point', price: 90, info: 'A needle-fine chisel point: even a hard ram never chips bone.' },
     { name: 'Field journal', price: 320, em: 1, info: 'The museum pays half again for every skeleton piece you send it.' }],
-  magnet: [ // a chore done for you: gold and gems near the pouch roll in
-    { name: 'Lodestone', price: 200, em: 1, info: 'Hangs in the pouch mouth. Loose gold and gems close by roll in by themselves.', R: 60 },
-    { name: 'Horseshoe magnet', price: 600, ru: 2, info: 'Pulls gold and gems in from twice as far.', R: 120 }],
   shovel: [
     { name: 'Shovel', price: 30, info: 'Scoops up loose rocks on its blade (18). Hold it over the pouch opening and they slide in.' },
-    { name: 'Wide shovel', price: 90, info: 'A wider blade that carries 28 rocks.' },
-    { name: 'Sieve', price: 240, ru: 1, info: 'A wire-mesh blade: plain rock falls straight through, gold and gems stay on it.' }],
+    { name: 'Wide shovel', price: 90, info: 'A wider blade that carries 28 rocks.' }],
   pick: [
     { name: 'Pickaxe', price: 80, info: 'Swing it. Spin it a full turn to charge it, then strike. The flat side cracks dark rock when glowing.', mul: 1, spin: 1, col: [[85, 92, 98], [170, 178, 186], [110, 118, 124]] },
     { name: 'Iron pick', price: 260, em: 2, info: 'Hits 40% harder.', mul: 1.4, spin: 1, col: [[62, 64, 70], [138, 142, 150], [86, 90, 96]] },
@@ -96,8 +92,8 @@ const LADDERS = {
     { name: 'Hauling sack', price: 1500, em: 4, ru: 4, info: 'Room for 86, in stiff riveted canvas that keeps its shape when full, and gold nuggets lie flat: each one takes only half a space.', cap: 86, pack: 0.84, pocket: true, sift: 1, half: true, stiff: 0.45 },
     { name: 'Ore sack', price: 3200, em: 6, ru: 6, info: 'Room for 100, and a coarser mesh: shaking it sifts out dark rock too, so only gold and gems ride home.', cap: 100, pack: 0.78, pocket: true, sift: 2, half: true, stiff: 0.35 }],
   sorter: [ // off the pouch: the sorting chore done for you
-    { name: 'Sorting machine', price: 380, em: 1, info: 'A clanking sorter beside the stall. Every sale counts as sorted (+10%), and it fills buyers\' orders without the table.' },
-    { name: 'Steam sorter', price: 1100, ru: 2, info: 'Sorts like a perfectly clean table: +15% on every sale.' }],
+    { name: 'Sorting machine', price: 380, em: 1, info: 'A clanking sorter beside the stall. Every sale gets +20%, more than a clean table pays, and it fills buyers\' orders without the table.' },
+    { name: 'Steam sorter', price: 1100, ru: 2, info: 'Faster and finer: +25% on every sale.' }],
   trade: [ // off the root: the golem pays more
     { name: 'Haggler', price: 150, info: 'The trader pays 5% more for everything you sell.', pct: 5 },
     { name: 'Silver tongue', price: 600, em: 2, info: 'He pays 10% more.', pct: 10 },
@@ -112,9 +108,13 @@ const LADDERS = {
     { name: 'Diamond-tipped drill', price: 1600, em: 3, ru: 3, info: 'A diamond bit: bores 60% faster and runs cooler still.', speed: 1.6, heat: 0.5, cool: 2.3 }],
   // v45: off the wide shovel. A nozzle on a hose into the pouch
   vacuum: [
-    { name: 'Rock vacuum', price: 350, em: 1, info: 'A nozzle on a hose that runs into the pouch. Hold it near loose rocks and they are sucked straight into the pouch.', R: 70, pow: 1 },
-    { name: 'Turbo vacuum', price: 900, ru: 1, info: 'Sucks much harder, from further away.', R: 105, pow: 1.8 },
-    { name: 'Gem filter', price: 1800, em: 3, ru: 2, info: 'A filter in the nozzle: only gold and gems get sucked up; plain rock stays where it is.', R: 125, pow: 2, filter: true }],
+    { name: 'Rock vacuum', price: 350, em: 1, info: 'A nozzle on a hose that runs into the pouch. Hold it near loose rocks or water and it sucks them up. Its draught also pulls loose gold and gems near the pouch in by themselves.', R: 70, pow: 1, mag: 60, wat: 1 },
+    { name: 'Turbo vacuum', price: 900, ru: 1, info: 'Sucks much harder, from further away, drains water twice as fast, and pulls gold and gems into the pouch from further.', R: 105, pow: 1.8, mag: 90, wat: 2 },
+    { name: 'Storm vacuum', price: 1800, em: 3, ru: 2, info: 'The strongest pull: drains a flooded pit in seconds, and gold and gems roll into the pouch from twice as far.', R: 125, pow: 2, mag: 120, wat: 3.5 }],
+  // v67: water stays in the pit until it's pumped out (or vacuumed). rate = blocks of water a second
+  pump: [
+    { name: 'Hand pump', price: 100, info: 'A pump by the pouch with a hose down into the pit: it drains standing water, about two blocks a second.', rate: 2 },
+    { name: 'Steam pump', price: 280, em: 1, info: 'Drains water three times as fast.', rate: 6 }],
   // v61: fog of war. Your light only reaches the outer rock; each lamp lights further in (S = extra blocks of light)
   lamp: [
     { name: 'Tallow candle', price: 25, info: 'A candle stub on your helmet. Your light reaches one block further into the rock.', S: 1 },
@@ -124,14 +124,10 @@ const LADDERS = {
     { name: 'Arc lamp', price: 1200, em: 2, ru: 2, info: 'A crackling arc light: six blocks further in. Little stays hidden near the face.', S: 6 }],
   // off the lantern: see some things through the dark (X = blocks past your light)
   xray: [
-    { name: 'Ore glass', price: 300, em: 1, info: 'A tinted lens: gold and gems show through 3 blocks of the dark past your light.', X: 3 },
-    { name: 'X-ray goggles', price: 700, em: 2, info: 'Sees 5 blocks past your light, and now bones and geodes inside the rock too, even in rock you can see.', X: 5 },
+    { name: 'Ore glass', price: 300, em: 1, info: 'A tinted lens: gold and gems show through 3 blocks of the dark past your light, and gas pockets show anywhere in the wall.', X: 3 },
+    { name: 'X-ray goggles', price: 700, em: 2, info: 'Sees 5 blocks past your light, and now bones and geodes inside the rock too, even in rock you can see. Water seeps show anywhere in the wall.', X: 5 },
     { name: 'Deep goggles', price: 1500, ru: 2, info: 'Sees 9 blocks past your light.', X: 9 },
     { name: "Seer's lens", price: 3000, em: 4, ru: 4, info: 'Sees right through the whole wall: every gold block, gem, bone and geode in it.', X: 99 }],
-  // off the carbide lamp: warnings about what's in the rock
-  senses: [
-    { name: 'Canary', price: 120, info: 'A canary in a little cage. Gas pockets (from depth 5) show through the dark anywhere in the wall.' },
-    { name: 'Dowsing rod', price: 260, em: 1, info: 'Water seeps (from depth 7) show through the dark anywhere in the wall too.' }],
   belt: [
     { name: 'Dynamite belt', price: 0, info: 'Carries 3 sticks.', slots: 3, R: 88 },
     { name: 'Bigger belt', price: 160, em: 1, info: 'Carries 4 sticks, and blasts are wider.', slots: 4, R: 100 },
@@ -140,7 +136,7 @@ const LADDERS = {
 };
 const save = { coins: 0, owned: ['fist'], tool: 'fist', lv: {} };
 const tree = { rings: [], flash: 0, punch: 0, banner: null, open: false, cx: 0, cy: 0, vx: 0, vy: 0, zoom: 1, sel: 'root', drag: null, glide: null, hold: null, fx: [], parts: [], pop: {}, shake: 0, nodes: [], cv: null, ctx: null, raf: 0 };
-const DYN_PRICE = 20, STICK_L = 30, FUSE_L = 11, MATCH_L = 18, FUSE_TIME = 3;
+const DYN_PRICE = 35, STICK_L = 30, FUSE_L = 11, MATCH_L = 18, FUSE_TIME = 3;
 // ---------- v43: pixel-art tools ----------
 // Each tool is a small pixel sprite (1 art pixel = TAP world px), shaded like the stall, sorting table and geode art: a dark
 // outline, a lit top edge, a shadowed bottom edge. Every frame the sprite is turned by nearest-neighbour sampling onto a
@@ -327,17 +323,30 @@ function readSave(k) {
   save.coins = num(save.coins, 0, 1e12); save.emeralds = num(save.emeralds, 0, 1e9); save.rubies = num(save.rubies, 0, 1e9);
   save.dynamite = num(save.dynamite, 0, 1e6); save.depth = num(save.depth || 1, 1, 9999);
   save.owned = save.owned.filter(k => typeof k === 'string'); if (!save.owned.includes('fist')) save.owned.unshift('fist');
-  if (typeof save.tool !== 'string' || !save.owned.includes(save.tool)) save.tool = save.owned.includes('sieve') ? 'sieve' : 'fist';
+  if (typeof save.tool !== 'string' || !save.owned.includes(save.tool)) save.tool = save.owned.includes('sieve') ? 'shovel' : 'fist';
   for (const k of ['lv', 'rk', 'bones', 'boneDone']) if (save[k] !== undefined && (typeof save[k] !== 'object' || save[k] === null || Array.isArray(save[k]))) delete save[k];
   for (const k of ['boneNew', 'boneOrder']) if (save[k] !== undefined && !Array.isArray(save[k])) delete save[k]; }
 // levels: 0 = don't have it yet. Older saves: owning a tool means level 1; the old separate sieve becomes the shovel's sieve level.
-save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0, drill: 0, vacuum: 0, lamp: 0, xray: 0, senses: 0 }, save.lv || {});
+save.lv = Object.assign({ chisel: save.owned.includes('chisel') ? 1 : 0, shovel: save.owned.includes('shovel') ? 1 : 0, pick: save.owned.includes('pick') ? 1 : 0, pouch: 1, belt: 1, gold: 0, fossil: 0, magnet: 0, sorter: 0, trade: 0, luck: 0, drill: 0, vacuum: 0, lamp: 0, xray: 0, senses: 0, pump: 0 }, save.lv || {});
 if (save.owned.includes('sieve')) { save.lv.shovel = 3; if (!save.owned.includes('shovel')) save.owned.push('shovel'); save.owned = save.owned.filter(k => k !== 'sieve'); if (save.tool === 'sieve') save.tool = 'shovel'; }
+// v67: the sieve (shovel level 3), the magnet and the canary/dowsing rod are gone: sifting is the sacks' job, the
+// magnet's pull is part of the vacuum, and the x-ray shows gas and water. Whatever was paid for them is paid back once.
+if (!save.v67) {
+  const OLD = { 'shovel:3': { price: 240, ru: 1 }, 'magnet:1': { price: 200, em: 1 }, 'magnet:2': { price: 600, ru: 2 }, 'senses:1': { price: 120 }, 'senses:2': { price: 260, em: 1 } };
+  let c = 0, e = 0, r = 0;
+  for (const id in OLD) { const [k, l] = id.split(':'); if ((save.lv[k] || 0) >= +l) { const d = OLD[id]; c += d.price; e += d.em || 0; r += d.ru || 0; }
+    const rk = (save.rk || {})[id] || 0; for (let j = 1; j <= rk; j++) c += Math.max(20, Math.round(OLD[id].price * 0.35 * j)); if (save.rk) delete save.rk[id]; }
+  if (save.lv.shovel > 2) save.lv.shovel = 2; delete save.lv.magnet; delete save.lv.senses;
+  if (c || e || r) { save.coins += c; save.emeralds = (save.emeralds || 0) + e; save.rubies = (save.rubies || 0) + r; save.refund67 = { c, e, r }; }
+  save.v67 = 1;
+}
+// v67 (the upgrades ran out long before the map did): everything past the first cheap steps costs half as much again
+for (const k in LADDERS) for (const L of LADDERS[k]) if (L.price >= 100) L.price = Math.round(L.price * 1.5 / 10) * 10;
 const lvOf = k => LADDERS[k][Math.max(0, (save.lv[k] || 1) - 1)];
 // Every hexagon has its own ranks: after unlocking a level you can top it up a few times, cheaper than the next level,
 // each rank a small step. Ranks along a branch add up.
 const RANK = { pick: { n: 3, txt: '+8% hitting power', tot: r => `+${8 * r}% hitting power` }, pouch: { n: 3, txt: '+2 rocks of room', tot: r => `+${2 * r} rocks of room` },
-  belt: { n: 2, txt: 'blasts 6 px wider', tot: r => `blasts ${6 * r} px wider` }, magnet: { n: 3, txt: 'pulls 15 px further', tot: r => `pulls ${15 * r} px further` },
+  belt: { n: 2, txt: 'blasts 6 px wider', tot: r => `blasts ${6 * r} px wider` },
   trade: { n: 3, txt: '+2% on every sale', tot: r => `+${2 * r}% on every sale` }, luck: { n: 3, txt: 'cracks start 25% more often', tot: r => `cracks start ${25 * r}% more often` },
   shovel: { n: 2, txt: '+4 rocks per scoop', tot: r => `+${4 * r} rocks per scoop` },
   drill: { n: 3, txt: 'heats up 8% slower', tot: r => `heats up ${8 * r}% slower` }, vacuum: { n: 3, txt: 'reaches 12 px further', tot: r => `reaches ${12 * r} px further` }, chisel: { n: 2, txt: '+10% chisel force', tot: r => `+${10 * r}% chisel force` },
@@ -366,7 +375,7 @@ function inertiaOf(parts) { // parts: [{m, a, b, k}] point masses with a little 
   return { m, com: { a: ca, b: cb }, I: Math.max(I, 1) };
 }
 function setupTool() {
-  const t = pick.tool = save.tool === 'shovel' && save.lv.shovel >= 3 ? 'sieve' : save.tool;
+  const t = pick.tool = save.tool;
   pick.spike = []; pick.flatOK = false; pick.fistFree = 1; pick.charge = 0; pick.locked = false; pick.assist = 0;
   if (t === 'fist') {
     const rf = clamp(H * 0.036, 10, 16); pick.rf = rf; pick.Lh = 90;
@@ -381,7 +390,7 @@ function setupTool() {
     pick.samples = [{ a: -6, b: 0 }, { a: L * 0.3, b: 0 }, { a: L * 0.65, b: 0 }];
     pick.spike = [pick.tipLoc];
     pick.aim = 0; pick.aimT = 0;
-  } else if (t === 'shovel' || t === 'sieve') { // the sieve is a shovel with a mesh blade
+  } else if (t === 'shovel') {
     const L = clamp(H * 0.3, 80, 125), bl = L * 0.26; Object.assign(pick, { Ls: L, bl, Lh: L });
     pick.blade0 = L * 0.62; pick.blade1 = L * 0.62 + bl;
     Object.assign(pick, inertiaOf([{ m: 1, a: L * 0.25, b: 0, k: L * L / 12 }, { m: 1.6, a: pick.blade0 + bl / 2, b: 0, k: bl * bl / 12 }]));
@@ -401,11 +410,11 @@ function setupTool() {
   } else return false;
   return true;
 }
-function isScoop() { return pick.tool === 'shovel' || pick.tool === 'sieve'; }
+function isScoop() { return pick.tool === 'shovel'; }
 function resetPick() {
   pick.trail = []; pick.heat = pick.heat || 0;
   if (setupTool()) {
-    pick.th = save.tool === 'chisel' ? 0 : (save.tool === 'shovel' || save.tool === 'sieve') ? -0.3 : save.tool === 'vacuum' ? Math.PI / 2 : save.tool === 'drill' ? pick.aim || 0 : 0; pick.w = 0; pick.vx = pick.vy = 0;
+    pick.th = save.tool === 'chisel' ? 0 : save.tool === 'shovel' ? -0.3 : save.tool === 'vacuum' ? Math.PI / 2 : save.tool === 'drill' ? pick.aim || 0 : 0; pick.w = 0; pick.vx = pick.vy = 0;
     const r = rel(0, 0); pick.cx = W * 0.32 - r.x; pick.cy = H * 0.62 - r.y;
     pick.held = false; pick.stuck = null; pick.spikePrev = [];
     for (const r2 of rocks) delete r2.sh;

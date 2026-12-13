@@ -22,7 +22,13 @@ function reinAim() {
   const body = pick.tool === 'pick' ? wpt(pick.Lg, 0) : isScoop() ? wpt(pick.blade0 + pick.bl * 0.5, 0) : null;
   const g = it || body || wpt(0, 0), dx = t.x - g.x, dy = t.y - g.y, d = Math.hypot(dx, dy);
   if (d <= AIM_LEAD) return;
-  const fx = g.x + dx / d * AIM_LEAD, fy = g.y + dy / d * AIM_LEAD;
+  // v67 (a quick flick punched nothing): the lead is measured from where the line to the aim first meets rock, not from
+  // the grip. Measured from the grip, a flick that put the aim in the rock while the tool was still far off pulled the aim
+  // back to just ahead of the tool, and the swing died in mid-air.
+  let s0 = 0; const ux = dx / d, uy = dy / d; while (s0 < d && !solidPx(g.x + ux * s0, g.y + uy * s0)) s0 += 3;
+  const lead = Math.min(d, Math.max(AIM_LEAD, s0 + AIM_LEAD));
+  if (d <= lead) return;
+  const fx = g.x + ux * lead, fy = g.y + uy * lead;
   padAim.x += fx - t.x; padAim.y += fy - t.y;
   fingerTo = padTarget(sp); if (!fingerFrom) fingerFrom = fingerTo;
 }
@@ -192,6 +198,7 @@ const navEl = document.getElementById('nav');
 function updateHud() {
   document.getElementById('depthN').textContent = `${eraOfDepth(depth).name} · layer ${layerOf(depth)}`;
   document.getElementById('coinN').textContent = save.coins;
+  if (typeof dynBtnShow === 'function') dynBtnShow();
   document.getElementById('emN').textContent = save.emeralds || 0; document.getElementById('ruN').textContent = save.rubies || 0;
   buildWheel();
   if (tree.open) treeInfo();
@@ -204,7 +211,7 @@ function wheelIcon(cv, icon, col) {
   if (icon === 'match') { c.strokeStyle = '#d9b37a'; c.lineWidth = w * 0.07; c.lineCap = 'round'; c.beginPath(); c.moveTo(-w * 0.2, w * 0.2); c.lineTo(w * 0.14, -w * 0.14); c.stroke(); c.fillStyle = '#d23a2a'; c.beginPath(); c.arc(w * 0.17, -w * 0.17, w * 0.08, 0, Math.PI * 2); c.fill(); return; }
   // v43: the same pixel sprites as in the hand
   const sk = typeof pickSkin === 'function' ? pickSkin() : null, hc = sk ? sk.head : lvOf('pick').col;
-  const S = icon === 'pick' ? sprPick(hc, 0) : icon === 'chisel' ? sprChisel(24) : icon === 'shovel' ? sprShovel(100, 62, 88, save.lv.shovel >= 3) : icon === 'fist' ? sprFist() : icon === 'stick' ? sprStick() : icon === 'drill' ? sprDrill(70, 0, false) : icon === 'vacuum' ? sprVacuum(84) : null;
+  const S = icon === 'pick' ? sprPick(hc, 0) : icon === 'chisel' ? sprChisel(24) : icon === 'shovel' ? sprShovel(100, 62, 88, false) : icon === 'fist' ? sprFist() : icon === 'stick' ? sprStick() : icon === 'drill' ? sprDrill(70, 0, false) : icon === 'vacuum' ? sprVacuum(84) : null;
   if (!S) { treeIcon(c, icon, w * 0.36, col); return; }
   const sc = Math.min(3.4, (w * 0.9) / S.w, (w * 0.9) / S.h), cv2 = sprCanvas(S);
   c.imageSmoothingEnabled = false; c.drawImage(cv2, -S.w * sc / 2, -S.h * sc / 2, S.w * sc, S.h * sc);
