@@ -57,7 +57,7 @@ function sortOpen() {
   const loop = now => { if (!so.open) return; const dt = Math.min(0.033, (now - last) / 1000); last = now; soStep(dt); soDraw(); so.raf = requestAnimationFrame(loop); };
   so.raf = requestAnimationFrame(loop); soUi();
 }
-function sortResize() { const r = so.cv.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1); // v57: 1.5 like the mine (it is all 3 px art pixels; was 2)
+function sortResize() { const r = so.cv.getBoundingClientRect(), dpr = Math.max(1, Math.floor(SP * Math.min(1.5, window.devicePixelRatio || 1))) / SP; // v57: at most 1.5 like the mine. v66: rounded down so an art pixel is a whole number of canvas pixels (4, not 4.5): at 4.5 the pixels came out 4 and 5 wide by turns, so a sliding rock's pixels thinned and fattened as it moved
   so.cv.width = Math.max(1, r.width * dpr | 0); so.cv.height = Math.max(1, r.height * dpr | 0); so.dpr = dpr; so.W = r.width; so.H = r.height; }
 // the table fills the screen between the top bar and the trays; the lava chute runs down its far (right) end
 function soLayout() {
@@ -356,7 +356,7 @@ function soDraw() {
   }
   // glints on gold and gems, drawn sharp on top
   for (const it of so.items) { if (it.where === 'lava' || !(it.kind === 'gold' || it.kind === 'em' || it.kind === 'ru')) continue; const g = Math.pow(Math.max(0, Math.sin(so.t * 2.2 + it.ph)), 6); if (g < 0.05) continue;
-    const x = Math.round((it.x - it.r * 0.3) / SP) * SP, y = Math.round((it.y - it.r * 0.3) / SP) * SP, l = Math.round(1 + g * 2) * SP; c.fillStyle = `rgba(255,250,220,${g})`; c.fillRect(x - l, y, l * 2 + SP, SP); c.fillRect(x, y - l, SP, l * 2 + SP); }
+    const x = (Math.round(it.x / SP - 0.5) - Math.round(it.r * 0.3 / SP)) * SP, y = (Math.round(it.y / SP - 0.5) - Math.round(it.r * 0.3 / SP)) * SP, l = Math.round(1 + g * 2) * SP; c.fillStyle = `rgba(255,250,220,${g})`; c.fillRect(x - l, y, l * 2 + SP, SP); c.fillRect(x, y - l, SP, l * 2 + SP); }
   if (so.sweep) { c.beginPath(); c.arc(so.sweep.x, so.sweep.y, 24, 0, Math.PI * 2); c.strokeStyle = 'rgba(243,181,74,.45)'; c.lineWidth = 2; c.stroke(); }
   for (const f of so.fx) { const a = Math.max(0, 1 - f.t / f.life); c.globalAlpha = a;
     if (f.smoke) { const k = f.t / f.life; c.fillStyle = `rgba(${f.shade},${f.shade - 8},${f.shade - 16},${(1 - k) * (k < 0.15 ? k / 0.15 : 1) * 0.35})`; c.globalAlpha = 1; c.beginPath(); c.arc(f.x, f.y, f.r + k * 16, 0, Math.PI * 2); c.fill(); continue; }
@@ -423,9 +423,12 @@ function soPix(it, s) {
   const toL = (px, py) => [(px * cs + py * sn) / s, (-px * sn + py * cs) / s]; // world -> the rock's own frame
   for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
     // covered if at least 2 of 4 samples are inside (clean edges at every turn); the colour is worked out once, at the centre
-    let cnt = 0; const px = (i - m) * SP, py = (j - m) * SP;
+    // grain and specks are averaged over the same 4 samples, so as the rock turns they fade between art pixels instead of
+    // blinking on and off (v66: specks finer than an art pixel flickered at every 1/64 turn)
+    let cnt = 0, gsum = 0, spk = 0; const px = (i - m) * SP, py = (j - m) * SP;
     if (px * px + py * py > (R * 1.3 + SP) ** 2) continue;
-    for (const oy of [-0.25, 0.25]) for (const ox of [-0.25, 0.25]) { const q = toL(px + ox * SP, py + oy * SP); if (ins(q[0], q[1])) cnt++; }
+    for (const oy of [-0.25, 0.25]) for (const ox of [-0.25, 0.25]) { const q = toL(px + ox * SP, py + oy * SP); if (ins(q[0], q[1])) cnt++;
+      gsum += vnoise(q[0] * 0.16 + seed, q[1] * 0.16); if (hard || gold) spk += clamp((vnoise(q[0] * 0.13 + seed * 3, q[1] * 0.13 + 50) - (gold ? 0.78 : 0.82)) / 0.12, 0, 1); }
     if (cnt < 2) continue;
     const [lx, ly] = toL(px, py); let ed = 1e9;
     for (let k = 0, l = n - 1; k < n; l = k++) { const xi = sh[k * 2], yi = sh[k * 2 + 1], xj = sh[l * 2], yj = sh[l * 2 + 1], dx = xj - xi, dy = yj - yi, L2 = dx * dx + dy * dy, t = clamp(((lx - xi) * dx + (ly - yi) * dy) / (L2 || 1), 0, 1), ex = xi + dx * t - lx, ey = yi + dy * t - ly; ed = Math.min(ed, ex * ex + ey * ey); }
@@ -433,10 +436,9 @@ function soPix(it, s) {
     const lgt = clamp(0.55 + (-px * 0.55 - py * 0.8) / (R * 1.25), 0, 1), rim = clamp(ed / (R * 0.35), 0, 1);
     let col = lgt > 0.5 ? mixc(base, lit, (lgt - 0.5) * 1.6) : mixc(dark, base, 0.35 + lgt * 1.3);
     col = mixc(dark, col, 0.35 + 0.65 * rim);
-    const gn = (vnoise(lx * 0.32 + seed, ly * 0.32) - 0.5) * (hard ? 22 : 34); col = [col[0] + gn, col[1] + gn, col[2] + gn];
-    if (hard || gold) { const sp = vnoise(lx * 0.7 + seed * 3, ly * 0.7 + 50);
-      if (hard && sp > 0.92 && lgt > 0.45) col = [170, 176, 196]; // glints in the dark rock
-      if (gold && sp > 0.9) col = [255, 246, 200]; }
+    const gn = (gsum / 4 - 0.5) * (hard ? 26 : 40); col = [col[0] + gn, col[1] + gn, col[2] + gn];
+    if (spk && hard && lgt > 0.45) col = mixc(col, [170, 176, 196], Math.min(1, spk / 3)); // glints in the dark rock
+    if (spk && gold) col = mixc(col, [255, 246, 200], Math.min(1, spk / 3));
     if (gem || hard) { const hx = px + R * 0.35, hy = py + R * 0.4, hd = Math.hypot(hx, hy) / (R * 0.45); if (hd < 1) col = mixc(col, gem ? [255, 255, 255] : [220, 228, 255], (1 - hd) * (gem ? 0.8 : 0.45)); }
     const d = (j * w + i) * 4; D[d] = col[0]; D[d + 1] = col[1]; D[d + 2] = col[2]; D[d + 3] = 255;
   }
